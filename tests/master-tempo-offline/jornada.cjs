@@ -33,7 +33,7 @@ const allowed=new Set([18111,18112,18113].map(p=>'http://127.0.0.1:'+p));
  console.log('PASS: Android Chromium, resposta real de fixture após 21 s atravessou dois frames; valores fictícios sumiram 15 s após aparecer.');
  await page.goto(web+'?modo=sem-retorno');
  await page.clock.install();
- await consultar.click();
+ await Promise.all([page.waitForResponse(r=>r.url()==='http://127.0.0.1:18112/sem-retorno'),consultar.click()]);
  await page.getByText('Consultando…').waitFor({timeout:2500});
  await page.clock.fastForward(61000);
  await page.getByText('O servidor não respondeu a tempo. Nenhum valor foi exibido.').waitFor({timeout:5000});
