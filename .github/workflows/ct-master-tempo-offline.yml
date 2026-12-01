@@ -9,7 +9,7 @@ permissions:
 jobs:
   mobile-offline:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'lab/master-tempo-mobile-20261201'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
