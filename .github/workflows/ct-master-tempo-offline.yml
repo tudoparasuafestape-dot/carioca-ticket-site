@@ -1,0 +1,29 @@
+name: Master resumo temporizado offline
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ct-master-tempo-offline.yml'
+      - 'tests/master-tempo-offline/**'
+permissions:
+  contents: read
+jobs:
+  mobile-offline:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'lab/master-tempo-mobile-20261201'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Testar Android em três origens de loopback
+        run: |
+          python3 tests/master-tempo-offline/servidor.py > "$RUNNER_TEMP/master-hml.log" &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/master-hml.log"' EXIT
+          for i in 1 2 3 4 5; do curl -fsS http://127.0.0.1:18111/ >/dev/null && break; sleep 1; done
+          node tests/master-tempo-offline/jornada.cjs
