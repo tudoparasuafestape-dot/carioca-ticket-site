@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Resumo de vendas | Carioca Ticket</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#141414;color:#f6f2e8}
+main{max-width:36rem;margin:5vh auto;padding:1.3rem}
+small,a{color:#f3cf7b}button{font:inherit;font-weight:700;background:#f3cf7b;color:#141414;border:0;border-radius:.45rem;padding:.8rem 1rem;margin-right:.4rem;margin-top:.35rem}
+button:disabled{opacity:.55}button:focus-visible,a:focus-visible{outline:3px solid white;outline-offset:4px}
+section{border:1px solid #655434;padding:1rem;margin-top:1rem;border-radius:.65rem}dt{font-weight:700}dd{margin:0 0 .8rem}
+</style>
+<main>
+<small>Carioca Ticket · Master</small>
+<h1>Resumo de vendas</h1>
+<p>Consulta de teste, somente leitura. Nenhum repasse pode ser feito nesta tela.</p>
+<button id="consultar" type="button">Consultar resumo</button>
+<button id="ocultar" type="button" hidden>Ocultar valores</button>
+<p id="status" role="status"></p>
+<section id="resumo" hidden aria-label="Totais conferidos">
+<dl><dt>Vendas a clientes</dt><dd id="vendas"></dd>
+<dt>Compras internas de teste</dt><dd id="testes"></dd>
+<dt>Repasse</dt><dd id="repasse"></dd></dl>
+</section>
+<a href="/backoffice/">Voltar ao Backoffice</a>
+</main>
+<script>
+(function(){
+'use strict';
+const destino=/*CT_MASTER_CONFIG*/null;
+const $=id=>document.getElementById(id);
+const consultar=$('consultar'),ocultar=$('ocultar'),status=$('status'),resumo=$('resumo');
+const armazenamento='CT_PORTAL_PRODUTOR_PROD_SESSION_V1';
+const moeda=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+let pendente=null,prazo=0;
+const ESPERA_MS=60000, VISIVEL_MS=15000;
+const demorado='O servidor não respondeu a tempo. Nenhum valor foi exibido.';
+const generico='Resumo indisponível para esta sessão. Nenhum valor foi exibido.';
+function sessao(){
+ try{
+  const raw=sessionStorage.getItem(armazenamento)||localStorage.getItem(armazenamento);
+  const s=JSON.parse(raw);
+  if(!s||typeof s.token!=='string'||!s.token||s.token.length>500||s.token!==s.token.trim())return null;
+  if(s.expiraEm&&!(Date.parse(s.expiraEm)>Date.now()))return null;
+  return s.token;
+ }catch(_){return null;}
+}
+function soltar(){
+ if(!pendente)return;
+ pendente.frame.remove();
+ pendente=null;
+ consultar.disabled=false;
+}
+function limpar(m=''){
+ soltar();clearTimeout(prazo);ocultar.hidden=true;resumo.hidden=true;
+ ['vendas','testes','repasse'].forEach(k=>$(k).textContent='');
+ status.textContent=m;
+}
+function numero(x){return Number.isSafeInteger(x)&&x>=0;}
+function grupo(g){return g&&['pedidos','ingressos','brutoCentavos'].every(k=>numero(g[k]));}
+function origemPermitida(origin){
+ return origin==='https://script.google.com'||/^https:\/\/[a-z\d-]+-script\.googleusercontent\.com$/.test(origin);
+}
+function pertence(source,frame){
+ try{
+  for(let i=0;i<4&&source&&source!==window;i++){
+   if(source===frame.contentWindow)return true;
+   const parent=source.parent;
+   if(parent===source)return false;
+   source=parent;
+  }
+ }catch(_){}
+ return false;
+}
+window.addEventListener('message',event=>{
+ const p=pendente,x=event.data;
+ if(!p||!origemPermitida(event.origin)||!pertence(event.source,p.frame)||!x||
+    x.ctMinhaCariocaPost!==true||x.id!==p.id)return;
+ if(performance.now()>=p.monotonic||Date.now()>=p.deadline){limpar(demorado);return;}
+ if(document.visibilityState!=='visible'||sessao()!==p.token){limpar(generico);return;}
+ const r=x.resultado;
+ if(x.ok!==true||!r||r.ok!==true||r.eventoId!==destino.evento||r.produtorId!==destino.produtor||
+    r.vendas!=='CONFERIDAS'||r.detalhamento!=='TOTAL_APROVADO'||r.repasse!=='EM_REVISAO'||
+    r.disponivelCentavos!==null||!grupo(r.comercial)||!grupo(r.testes)){limpar(generico);return;}
+ soltar();clearTimeout(prazo);
+ prazo=setTimeout(()=>limpar('O resumo foi ocultado por segurança. Consulte novamente se precisar.'),VISIVEL_MS);
+ const descricao=g=>moeda.format(g.brutoCentavos/100)+' · '+g.pedidos+' pedido(s) · '+g.ingressos+' ingresso(s)';
+ $('vendas').textContent=descricao(r.comercial);
+ $('testes').textContent=descricao(r.testes);
+ $('repasse').textContent='Em revisão';
+ resumo.hidden=false;ocultar.hidden=false;status.textContent='Resumo conferido.';
+});
+consultar.addEventListener('click',()=>{
+ limpar();
+ const token=sessao();
+ if(!token||!destino||!window.crypto?.randomUUID||document.visibilityState!=='visible'){limpar(generico);return;}
+ try{
+  const id='CTFIN-'+window.crypto.randomUUID(), frame=document.createElement('iframe'), form=document.createElement('form');
+  frame.hidden=true;frame.name=id;frame.setAttribute('title','Resposta da consulta');
+  form.hidden=true;form.method='POST';form.action=destino.app;form.target=id;
+  const data={ctMinhaCariocaAction:'portalRpc',ctMinhaCariocaRequestId:id,metodo:'ctFechamentoVendasPortalLeituraPROD',
+    argsJson:JSON.stringify([token,destino.produtor,destino.evento])};
+  for(const [k,v] of Object.entries(data)){
+   const input=document.createElement('input');input.type='hidden';input.name=k;input.value=v;form.appendChild(input);
+  }
+  pendente={id,frame,token,deadline:Date.now()+ESPERA_MS,monotonic:performance.now()+ESPERA_MS};
+  prazo=setTimeout(()=>limpar(demorado),ESPERA_MS);
+  status.textContent='Consultando…';consultar.disabled=true;
+  document.body.append(frame,form);
+  try{form.submit();}finally{form.remove();}
+ }catch(_){limpar(generico);}
+});
+ocultar.addEventListener('click',()=>limpar());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')limpar();});
+window.addEventListener('pagehide',()=>limpar());
+window.addEventListener('pageshow',e=>{if(e.persisted)limpar();});
+window.addEventListener('storage',e=>{if(e.key===armazenamento||e.key===null)limpar();});
+})();
+</script>
+</html>
