@@ -7,6 +7,8 @@ base = '7e0ce8bd678c8ff97b286c87488f1690eec69912'
 
 base_artifact = 15235889943
 base_run = 46079186719
+failed_attempt_sha = '26fb94ba6590e54a478a9d9c8656d979010882f4'
+failed_attempt_run = '46610407152'
 base_zip_sha = 'da1566a63990d5d046f74a5307ea3aa4e66bf0670fd565b0316093e7460eb2cf'
 base_zip_size = 64338058
 origin = 'https://cariocaticket.com.br'
@@ -88,6 +90,11 @@ def live(sha,run,post=False):
                 ('/actions/runs/'+run) in (s.get('log_url') or '') and
                 s.get('environment_url') in [origin,origin+'/'],'release not recorded as active')
             return
+        if dep.get('sha')==failed_attempt_sha:
+            check(s.get('state') in ['failure','error'] and
+                re.search(r'/actions/runs/'+failed_attempt_run+r'(?:/|$)',s.get('log_url') or ''),
+                'failed attempt cannot be verified as terminal')
+            continue
         if dep.get('sha')==base:
             check(dep.get('sha')==base and s.get('state')=='success' and
                 re.search(r'/actions/runs/'+str(base_run)+r'(?:/|$)', s.get('log_url') or '') and
@@ -115,17 +122,24 @@ def current_public(entries,post=False):
 def candidate(prior,output):
     names=subprocess.check_output(['git','diff','--name-only',base,'HEAD'],text=True).splitlines()
     check(set(names)=={wf,here,added},'files outside reviewed scope')
+    retry_diff=subprocess.check_output(['git','diff','--name-only',failed_attempt_sha,'HEAD'],text=True).splitlines()
+    check(retry_diff==[here],'retry changes beyond packaging guard')
     desired=pathlib.Path(added).read_bytes()
     check(sh(desired)==expected_hash,'candidate payload hash')
     target='./'+added
-    check(target not in prior,'baseline already contains target')
+    folder=target.rsplit('/',1)[0]
+    parent=folder.rsplit('/',1)[0]
+    check(target not in prior and folder not in prior,'baseline already contains target')
+    check(parent in prior and prior[parent][0].isdir(),'existing Backoffice directory absent')
     with tarfile.open(output,'x',format=tarfile.PAX_FORMAT) as tf:
         for item,(m,data) in prior.items():
             tf.addfile(m,io.BytesIO(data) if data is not None else None)
+        directory=tarfile.TarInfo(folder);directory.type=tarfile.DIRTYPE;directory.mode=0o755
+        tf.addfile(directory)
         m=tarfile.TarInfo(target);m.size=len(desired);m.mode=0o644
         tf.addfile(m,io.BytesIO(desired))
     cand=readtar(pathlib.Path(output).read_bytes())
-    check(set(cand)==set(prior)|{target},'extra or missing paths')
+    check(set(cand)==set(prior)|{target,folder} and cand[folder][0].isdir(),'extra or missing paths')
     check(all(cand[name][1]==data for name,(_,data) in prior.items()),'unrelated bytes changed')
     check(cand[target][1]==desired,'target bytes changed')
     return cand
