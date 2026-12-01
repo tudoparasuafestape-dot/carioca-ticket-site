@@ -35,6 +35,8 @@ const consultar=$('consultar'),ocultar=$('ocultar'),status=$('status'),resumo=$(
 const armazenamento='CT_PORTAL_PRODUTOR_PROD_SESSION_V1';
 const moeda=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 let pendente=null,prazo=0;
+const ESPERA_MS=60000, VISIVEL_MS=15000;
+const demorado='O servidor não respondeu a tempo. Nenhum valor foi exibido.';
 const generico='Resumo indisponível para esta sessão. Nenhum valor foi exibido.';
 function sessao(){
  try{
@@ -76,12 +78,14 @@ window.addEventListener('message',event=>{
  const p=pendente,x=event.data;
  if(!p||!origemPermitida(event.origin)||!pertence(event.source,p.frame)||!x||
     x.ctMinhaCariocaPost!==true||x.id!==p.id)return;
- if(document.visibilityState!=='visible'||performance.now()>=p.monotonic||Date.now()>=p.deadline||sessao()!==p.token){limpar(generico);return;}
+ if(performance.now()>=p.monotonic||Date.now()>=p.deadline){limpar(demorado);return;}
+ if(document.visibilityState!=='visible'||sessao()!==p.token){limpar(generico);return;}
  const r=x.resultado;
  if(x.ok!==true||!r||r.ok!==true||r.eventoId!==destino.evento||r.produtorId!==destino.produtor||
     r.vendas!=='CONFERIDAS'||r.detalhamento!=='TOTAL_APROVADO'||r.repasse!=='EM_REVISAO'||
     r.disponivelCentavos!==null||!grupo(r.comercial)||!grupo(r.testes)){limpar(generico);return;}
- soltar();
+ soltar();clearTimeout(prazo);
+ prazo=setTimeout(()=>limpar('O resumo foi ocultado por segurança. Consulte novamente se precisar.'),VISIVEL_MS);
  const descricao=g=>moeda.format(g.brutoCentavos/100)+' · '+g.pedidos+' pedido(s) · '+g.ingressos+' ingresso(s)';
  $('vendas').textContent=descricao(r.comercial);
  $('testes').textContent=descricao(r.testes);
@@ -101,8 +105,8 @@ consultar.addEventListener('click',()=>{
   for(const [k,v] of Object.entries(data)){
    const input=document.createElement('input');input.type='hidden';input.name=k;input.value=v;form.appendChild(input);
   }
-  pendente={id,frame,token,deadline:Date.now()+15000,monotonic:performance.now()+15000};
-  prazo=setTimeout(()=>limpar('Tempo da consulta encerrado. Consulte novamente se precisar.'),15000);
+  pendente={id,frame,token,deadline:Date.now()+ESPERA_MS,monotonic:performance.now()+ESPERA_MS};
+  prazo=setTimeout(()=>limpar(demorado),ESPERA_MS);
   status.textContent='Consultando…';consultar.disabled=true;
   document.body.append(frame,form);
   try{form.submit();}finally{form.remove();}
