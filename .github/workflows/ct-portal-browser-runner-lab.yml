@@ -1,0 +1,29 @@
+name: Preparar navegador para homologação local
+on:
+  push:
+    branches: ['lab/portal-browser-runner-20261201']
+    paths: ['.github/workflows/ct-portal-browser-runner-lab.yml']
+permissions: {}
+jobs:
+  browser:
+    if: github.ref == 'refs/heads/lab/portal-browser-runner-20261201' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Preparar somente o Chromium do Playwright
+        run: |
+          set -euo pipefail
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/ct-browsers"
+          export npm_config_yes=true
+          npx --package playwright@1.57.0 playwright install --only-shell chromium
+          test "$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell | wc -l)" = 1
+          d="$(dirname "$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell)")"
+          tar -C "$d" -czf "$RUNNER_TEMP/ct-chromium-public.tar.gz" .
+          sha256sum "$RUNNER_TEMP/ct-chromium-public.tar.gz"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ct-chromium-public
+          path: ${{ runner.temp }}/ct-chromium-public.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
