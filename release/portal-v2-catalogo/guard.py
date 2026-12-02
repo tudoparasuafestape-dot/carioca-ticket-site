@@ -109,7 +109,12 @@ def current_public(entries,post=False):
 
 def candidate(prior,output):
     names=subprocess.check_output(['git','diff','--name-only',base,'HEAD'],text=True).splitlines()
-    check(set(names)=={wf,here,added},'files outside reviewed scope')
+    ci='.github/workflows/public-login-polish-isolated.yml'
+    check(set(names)=={wf,here,added,ci},'files outside reviewed scope')
+    old_ci=subprocess.check_output(['git','show',base+':'+ci])
+    check(old_ci.count(b'runs-on: ubuntu-latest')==1 and
+          pathlib.Path(ci).read_bytes()==old_ci.replace(b'runs-on: ubuntu-latest',b'runs-on: ubuntu-24.04',1),
+          'CI change must only fix the runner')
     desired=pathlib.Path(added).read_bytes()
     check(sh(desired)==expected_hash,'candidate payload hash')
     target='./'+added
