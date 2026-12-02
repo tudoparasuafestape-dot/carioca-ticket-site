@@ -812,6 +812,13 @@ box-shadow:0 18px 45px rgba(0,0,0,.22)
 .onboarding-status{margin:0 0 16px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--card2);color:var(--text);line-height:1.45}
 .onboarding-actions{display:flex;justify-content:flex-end;margin-top:18px}
 @media(max-width:720px){.onboarding-grid{grid-template-columns:1fr}.onboarding-grid .field.full{grid-column:auto}.onboarding-actions .refresh-btn{width:100%}}
+#ctFinResumo[hidden], #ctFinOcultar[hidden], #ctFinValores[hidden] { display:none !important }
+#ctFinResumo h2 { font-size:1.1rem; margin:0 0 .5rem }
+#ctFinResumo p { margin:.5rem 0 }
+#ctFinResumo button { margin:.25rem .4rem .25rem 0 }
+#ctFinValores { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.6rem .75rem; margin:.75rem 0 }
+#ctFinValores dd { margin:0; text-align:right; font-weight:700 }
+
 </style>
 </head>
 <body>
@@ -863,6 +870,7 @@ box-shadow:0 18px 45px rgba(0,0,0,.22)
     pending[id]={
       frame:frame,
       form:form,
+      financeiro:method==='ctResumoVendasEventoPortalV2PROD',
       success:typeof success==='function'?success:function(){},
       failure:typeof failure==='function'?failure:function(){},
       timer:setTimeout(function(){
@@ -878,6 +886,12 @@ box-shadow:0 18px 45px rgba(0,0,0,.22)
     if(ev.origin!=='https://script.google.com' && !/\.googleusercontent\.com$/.test(ev.origin||''))return;
     var payload=ev.data;
     if(!payload||payload.ctMinhaCariocaPost!==true||!payload.id||!pending[payload.id])return;
+    if(pending[payload.id].financeiro){
+      if(ev.origin!=='https://script.google.com' && !/^https:\/\/[a-z\d-]+-script\.googleusercontent\.com$/.test(ev.origin||''))return;
+      var w=ev.source, found=false;
+      try{for(var n=0;n<5 && w && w!==window;n++,w=w.parent){if(w===pending[payload.id].frame.contentWindow){found=true;break;}}}catch(_){}
+      if(!found)return;
+    }
     var p=cleanup(payload.id);
     if(!p)return;
     if(payload.ok===true)p.success(payload.resultado);
@@ -1377,6 +1391,15 @@ Evento
 </span>
 </div>
 </div>
+<section id="ctFinResumo" class="event-header" hidden aria-labelledby="ctFinTitulo">
+  <h2 id="ctFinTitulo">Fechamento de vendas</h2>
+  <p>Consulte o fechamento autorizado para o evento selecionado.</p>
+  <button type="button" class="refresh-btn" id="ctFinConsultar">Consultar resumo</button>
+  <button type="button" class="refresh-btn" id="ctFinOcultar" hidden>Ocultar valores</button>
+  <p id="ctFinEstado" role="status" aria-live="polite"></p>
+  <dl id="ctFinValores" hidden></dl>
+</section>
+
 <section class="metrics">
 <div class="metric gold">
 <div class="metric-label">
@@ -1888,10 +1911,95 @@ null
 };
 
 var el = {};
+var ctFin = { painel:null, atual:null, seq:0, timer:null };
+function ctFinSelecionado() {
+  return state.token && state.produtorAtual && state.eventoAtual &&
+    { token:state.token, produtorId:String(state.produtorAtual.id), eventoId:String(state.eventoAtual.id) };
+}
+function ctFinMesmo(a,b) {
+  return !!(a && b && a.token===b.token && a.produtorId===b.produtorId && a.eventoId===b.eventoId);
+}
+function ctFinSessaoValida(ctx) {
+  var local=lerSessao();
+  return !!(ctx && local && local.token===ctx.token && ctFinMesmo(ctx,ctFinSelecionado()));
+}
+function ctFinLimpar(revogarPainel) {
+  ++ctFin.seq;
+  ctFin.atual=null;
+  clearTimeout(ctFin.timer);
+  ctFin.timer=null;
+  if(revogarPainel)ctFin.painel=null;
+  el.ctFinValores.replaceChildren();
+  el.ctFinValores.hidden=true;
+  el.ctFinOcultar.hidden=true;
+  el.ctFinEstado.textContent='';
+  el.ctFinConsultar.disabled=false;
+  el.ctFinResumo.hidden=!ctFinMesmo(ctFin.painel,ctFinSelecionado());
+}
+function ctFinAutorizarPainel(ctx) {
+  if(!ctFinSessaoValida(ctx))return;
+  if(!ctFinMesmo(ctFin.painel,ctx))ctFinLimpar(true);
+  ctFin.painel=ctx;
+  el.ctFinResumo.hidden=false;
+}
+function ctFinConsultar() {
+  var ctx=ctFinSelecionado();
+  if(document.visibilityState!=='visible' || !ctFinMesmo(ctx,ctFin.painel) || !ctFinSessaoValida(ctx)) {
+    ctFinLimpar(true);return;
+  }
+  ctFinLimpar(false);
+  var chamada=ctFin.seq;
+  ctFin.atual=ctx;
+  el.ctFinConsultar.disabled=true;
+  el.ctFinEstado.textContent='Consultando o fechamento…';
+  var aindaAtual=function(){
+    if(chamada!==ctFin.seq)return false;
+    if(document.visibilityState!=='visible' || !ctFinMesmo(ctx,ctFin.painel) || !ctFinSessaoValida(ctx)) {
+      ctFinLimpar(true);return false;
+    }
+    return true;
+  };
+  var falha=function(){
+    if(!aindaAtual())return;
+    ctFinLimpar(false);
+    el.ctFinEstado.textContent='Não foi possível validar a consulta. Atualize o painel e tente novamente.';
+  };
+  ctFin.timer=setTimeout(falha,18000);
+  google.script.run.withSuccessHandler(function(r){
+    if(!aindaAtual())return;
+    ctFinLimpar(false);
+    if(!r || r.ok!==true ||
+       r.produtorId!==ctx.produtorId || r.eventoId!==ctx.eventoId) {
+      el.ctFinEstado.textContent='Não foi possível autorizar a consulta para este evento.';
+      return;
+    }
+    if(r.repasse!=='EM_REVISAO' || r.disponivelCentavos!==null) {
+      el.ctFinEstado.textContent='Não foi possível confirmar o fechamento.';
+      return;
+    }
+    if(r.vendas==='EM_REVISAO') {
+      el.ctFinEstado.textContent='Em revisão. Nenhum fechamento liberado para este evento.';
+      return;
+    }
+    el.ctFinEstado.textContent='Não foi possível confirmar o fechamento.';
+  }).withFailureHandler(falha)
+    .ctResumoVendasEventoPortalV2PROD(ctx.token,ctx.produtorId,ctx.eventoId);
+}
+function ctFinIniciar() {
+  ['ctFinResumo','ctFinConsultar','ctFinOcultar','ctFinEstado','ctFinValores'].forEach(function(id){el[id]=document.getElementById(id);});
+  el.ctFinConsultar.addEventListener('click',ctFinConsultar);
+  el.ctFinOcultar.addEventListener('click',function(){ctFinLimpar(false);});
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible')ctFinLimpar(false);});
+  window.addEventListener('pagehide',function(){ctFinLimpar(false);});
+  window.addEventListener('storage',function(ev){
+    if((!ev.key || ev.key===STORAGE_KEY) && ctFin.painel && !ctFinSessaoValida(ctFin.painel))ctFinLimpar(true);
+  });
+}
+
 
 document.addEventListener(
 'DOMContentLoaded',
-iniciar
+function(){ctFinIniciar();iniciar();}
 );
 
 function iniciar(){
@@ -3853,6 +3961,7 @@ iniciarAtualizacaoAutomatica();
 }
 
 function mostrarLogin(){
+ctFinLimpar(true);
 ctV2CatalogoReq=null;
 
 pararAtualizacaoAutomatica();
@@ -4334,6 +4443,7 @@ function ctV2CarregarCatalogo(){
 }
 
 function preencherEventos(){
+ctFinLimpar(true);
 
 el.eventSelect.innerHTML =
 '';
@@ -4450,6 +4560,7 @@ o
 }
 
 function trocarEvento(){
+ctFinLimpar(true);
 
 if(
 !state.produtorAtual
@@ -4521,6 +4632,7 @@ if(
 return;
 }
 
+var ctFinPainelReq=ctFinSelecionado();
 limparMensagem(
 el.portalMessage
 );
@@ -4572,6 +4684,7 @@ r.autorizado !==
 true
 ){
 
+if(ctFinMesmo(ctFinPainelReq,ctFinSelecionado()))ctFinLimpar(true);
 el.dashboard
 .classList
 .add(
@@ -4603,9 +4716,11 @@ r.mensagem ||
 return;
 }
 
+if(!ctFinMesmo(ctFinPainelReq,ctFinSelecionado()))return;
 renderizarPainel(
 r.painel
 );
+ctFinAutorizarPainel(ctFinPainelReq);
 }
 )
 .withFailureHandler(
@@ -5321,6 +5436,7 @@ null;
 
 
 function executarLogout(){
+ctFinLimpar(true);
 
 var tokenAtual =
 state.token;
