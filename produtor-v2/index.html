@@ -2033,6 +2033,7 @@ el.refreshButton.addEventListener(
 'click',
 function(){
 
+if(ctV2CatalogoPendente()){preencherEventos();return;}
 carregarPainel(
 true
 );
@@ -3852,6 +3853,7 @@ iniciarAtualizacaoAutomatica();
 }
 
 function mostrarLogin(){
+ctV2CatalogoReq=null;
 
 pararAtualizacaoAutomatica();
 
@@ -4284,6 +4286,53 @@ null;
 preencherEventos();
 }
 
+var ctV2CatalogoReq = null;
+function ctV2CatalogoPendente(){
+  return !!(state.produtorAtual && state.produtorAtual.catalogoEventosPendente === true);
+}
+function ctV2CarregarCatalogo(){
+  var produtor = state.produtorAtual, token = state.token;
+  if(!ctV2CatalogoPendente() || !produtor || !produtor.id || !token) return;
+  var o=document.createElement('option');
+  o.value=''; o.textContent='Carregando seus eventos…';
+  el.eventSelect.appendChild(o);
+  el.refreshButton.disabled=true;
+  limparMensagem(el.portalMessage);
+  if(ctV2CatalogoReq && ctV2CatalogoReq.produtor===produtor && ctV2CatalogoReq.token===token){
+    ctV2CatalogoReq.opcao=o;
+    return;
+  }
+  var pedido={produtor:produtor,token:token,opcao:o};
+  ctV2CatalogoReq=pedido;
+  function aindaValido(){
+    return ctV2CatalogoReq===pedido && state.produtorAtual===produtor && state.token===token;
+  }
+  function falhar(mensagem){
+    if(!aindaValido())return;
+    ctV2CatalogoReq=null;
+    pedido.opcao.textContent='Catálogo não carregado';
+    el.refreshButton.disabled=false;
+    mostrarMensagem(el.portalMessage,mensagem,'error');
+  }
+  google.script.run
+    .withSuccessHandler(function(r){
+      if(!aindaValido())return;
+      if(!r || r.sucesso!==true || r.autenticado!==true || r.autorizado!==true ||
+         (r.produtorId && r.produtorId!==produtor.id) || !Array.isArray(r.eventos)){
+        falhar('Não foi possível consultar os eventos. Atualize o painel ou entre novamente.');return;
+      }
+      ctV2CatalogoReq=null;
+      produtor.catalogoEventosPendente=false;
+      produtor.eventos=r.eventos;
+      el.refreshButton.disabled=false;
+      preencherEventos();
+    })
+    .withFailureHandler(function(){
+      falhar('Não foi possível carregar os eventos. Use Atualizar painel para tentar novamente.');
+    })
+    .ctPortalProdutorCarregarCatalogoEventosPROD(token, produtor.id);
+}
+
 function preencherEventos(){
 
 el.eventSelect.innerHTML =
@@ -4294,6 +4343,15 @@ el.dashboard
 .add(
 'hidden'
 );
+
+state.eventoAtual=null;
+if(ctV2CatalogoPendente()){
+  if(ctV2CatalogoReq && (ctV2CatalogoReq.produtor!==state.produtorAtual || ctV2CatalogoReq.token!==state.token))ctV2CatalogoReq=null;
+  ctV2CarregarCatalogo();
+  return;
+}
+ctV2CatalogoReq=null;
+el.refreshButton.disabled=false;
 
 if(
 !state.produtorAtual
@@ -5444,6 +5502,7 @@ erro
 }
 
 function resetarEstado(){
+ctV2CatalogoReq=null;
 
 state.token =
 '';
