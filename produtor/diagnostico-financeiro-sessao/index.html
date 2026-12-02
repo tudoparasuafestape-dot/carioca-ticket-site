@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; frame-src https://script.google.com https://*.googleusercontent.com; form-action https://script.google.com https://*.googleusercontent.com; base-uri 'none'">
+<title>Diagnóstico privado de sessão | Carioca Ticket</title>
+<main>
+<h1>Diagnóstico de sessão do produtor de teste</h1>
+<p>Apenas o evento privado de homologação. A página não mostra vendas, repasses nem dados da sessão.</p>
+<button type="button" id="verificar" disabled>Verificar sessão de teste</button>
+<p role="status" id="estado">Diagnóstico desligado.</p>
+</main>
+<script>
+(function(){
+'use strict';
+const expiration=1796216400000;
+const expectedOrigin='https://cariocaticket.com.br';
+const url='https://script.google.com/macros/s/AKfycbz28keO65PIIElB8dWMBt8nnEBw9CzBxWnc6nOhAKKGNDkMZnYbWjrhTtr_v-lEI2IAJA/exec';
+const scope={user:'USR-2C86EBF1053D427DA9AF52DB',prod:'PROD-EEA6D1B59DC546BAB54A913C58EA1157',event:'EVT-20122026-EVENTO-HOMOLOGACAO-PRIVADO-A47BC3E0'};
+const btn=document.getElementById('verificar'), st=document.getElementById('estado');
+let active=null;
+function eligible(){return location.origin===expectedOrigin && document.visibilityState==='visible' && Date.now()<expiration;}
+function session(){
+ try{
+   const key='CT_PORTAL_PRODUTOR_PROD_SESSION_V1';
+   const s=JSON.parse(sessionStorage.getItem(key)||localStorage.getItem(key)||'null');
+   const t=s&&s.token, fin=s&&s.expiraEm&&Date.parse(s.expiraEm);
+   return typeof t==='string'&&t.trim()===t&&t.length>0&&t.length<=500&&(!fin||fin>Date.now())?t:null;
+ }catch(_){return null;}
+}
+function stop(data){
+ if(!active)return;
+ const a=active;active=null;clearTimeout(a.timer);
+ a.f.remove();a.i.remove();a.done(data);
+}
+function call(m,args){
+ if(!eligible()||active)return Promise.resolve(null);
+ return new Promise(done=>{
+  const id='CTPORTAL-'+crypto.randomUUID(),i=document.createElement('iframe'),f=document.createElement('form');
+  i.hidden=f.hidden=true;i.name='ctportal_'+id.replace(/[^a-zA-Z0-9_]/g,'');
+  f.action=url;f.target=i.name;f.method='POST';f.autocomplete='off';
+  const fields={ctMinhaCariocaAction:'portalRpc',ctMinhaCariocaRequestId:id,metodo:m,argsJson:JSON.stringify(args)};
+  for(const [name,value] of Object.entries(fields)){
+    const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;f.appendChild(input);
+  }
+  active={id,i,f,done,timer:setTimeout(()=>stop(null),20000)};
+  try{document.body.append(i,f);f.submit();}catch(_){stop(null);}
+ });
+}
+window.addEventListener('message',ev=>{
+  const a=active,d=ev.data;
+  if(!a||!d||d.ctMinhaCariocaPost!==true||d.id!==a.id||
+   !(ev.origin==='https://script.google.com'||/^https:\/\/[a-z\d-]+-script\.googleusercontent\.com$/.test(ev.origin)))return;
+  try{for(let w=ev.source,j=0;j<5&&w&&w!==window;j++,w=w.parent){
+   if(w===a.i.contentWindow){stop(eligible()&&d.ok===true?d.resultado:null);return;}
+  }}catch(_){}
+});
+window.addEventListener('pagehide',()=>stop(null));
+document.addEventListener('visibilitychange',()=>{if(!eligible())stop(null);});
+if(!eligible())return;
+btn.disabled=false;
+st.textContent='Pronto para validar.';
+btn.onclick=async()=>{
+  btn.disabled=true;
+  const t=session();
+  if(!t||!eligible()){st.textContent='Sessão de teste indisponível.';return;}
+  try{
+    st.textContent='Confirmando a sessão de homologação…';
+    const u=await call('ctPortalProdutorRestaurarSessaoIsoladaPROD',[t]);
+    if(!eligible()||session()!==t||!u||u.autenticado!==true||u.usuario?.id!==scope.user||
+       !Array.isArray(u.produtores)||!u.produtores.some(p=>p.id===scope.prod)){
+       st.textContent='A sessão não corresponde ao produtor de homologação.';return;
+    }
+    st.textContent='Confirmando o controle do painel…';
+    const p=await call('ctPortalProdutorCarregarPainelIsoladoPROD',[t,scope.prod,scope.event]);
+    if(!eligible()||session()!==t||!p||p.autenticado!==true||p.autorizado!==true||p.sucesso!==true||!p.painel){
+      st.textContent='O painel existente não confirmou autorização para o evento de teste.';return;
+    }
+    st.textContent='Confirmando a nova consulta sem valores…';
+    const r=await call('ctDiagnosticarSessaoFinanceiroV2PROD',[t,scope.prod,scope.event]);
+    if(!eligible()||session()!==t||!r||r.ok!==true||r.produtorId!==scope.prod||r.eventoId!==scope.event||
+       r.diagnostico!=='SESSAO_E_EVENTO_CONFIRMADOS'||r.valoresExibidos!==false){
+      st.textContent='O painel respondeu, mas o diagnóstico ainda não foi confirmado.';return;
+    }
+    st.textContent='Sessão e evento privado confirmados. Nenhum valor exibido.';
+  }catch(_){st.textContent='Não foi possível confirmar o diagnóstico.';}
+};
+})();
+</script>
+</html>
