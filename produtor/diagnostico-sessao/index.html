@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Diagnóstico de conexão | Carioca Ticket</title>
+<main>
+<h1>Diagnóstico temporário de conexão</h1>
+<p>Consulta somente a configuração pública da tela de login. Não usa credenciais e não acessa valores.</p>
+<button id="verificar" type="button" disabled>Verificar conexão</button>
+<p id="estado" role="status">Iniciando…</p>
+</main>
+<script>
+(function(){
+'use strict';
+const site='https://cariocaticket.com.br', expira=1796188081980;
+const destino='https://script.google.com/macros/s/AKfycbz28keO65PIIElB8dWMBt8nnEBw9CzBxWnc6nOhAKKGNDkMZnYbWjrhTtr_v-lEI2IAJA/exec';
+const estado=document.getElementById('estado'), botao=document.getElementById('verificar');
+let p=null, usado=false;
+function permitido(){return location.origin===site&&Date.now()<expira;}
+function limpar(msg){
+ if(p){clearTimeout(p.timer);p.form.remove();p.frame.remove();p=null;}
+ estado.textContent=msg;
+}
+if(!permitido()){limpar('Diagnóstico encerrado.');return;}
+estado.textContent='Pronto para testar.';
+botao.disabled=false;
+window.addEventListener('pagehide',()=>limpar('Diagnóstico encerrado.'));
+window.addEventListener('message',ev=>{
+ if(!p||!permitido()||!ev.data||ev.data.id!==p.id||ev.data.ctMinhaCariocaPost!==true||
+    !(ev.origin==='https://script.google.com'||/^https:\/\/[a-z\d-]+-script\.googleusercontent\.com$/.test(ev.origin)))return;
+ try{for(let w=ev.source,n=0;n<5&&w&&w!==window;n++,w=w.parent){
+  if(w===p.frame.contentWindow){
+   limpar(ev.data.ok===true?'A configuração pública respondeu.':'O serviço respondeu, mas recusou a consulta pública.');return;
+  }
+ }}catch(_){}
+});
+botao.addEventListener('click',()=>{
+ if(p||usado)return;
+ if(!permitido()){botao.disabled=true;limpar('Diagnóstico encerrado.');return;}
+ if(!window.crypto||typeof crypto.randomUUID!=='function'){limpar('Este navegador não permite iniciar o diagnóstico.');return;}
+ usado=true;botao.disabled=true;
+ const id='CTPORTAL-'+crypto.randomUUID(), frame=document.createElement('iframe'),form=document.createElement('form');
+ frame.name='ctportal_'+id.replace(/[^a-zA-Z0-9_]/g,'');frame.hidden=true;form.hidden=true;
+ form.method='POST';form.target=frame.name;form.action=destino;
+ for(const [name,value] of Object.entries({ctMinhaCariocaAction:'portalRpc',ctMinhaCariocaRequestId:id,metodo:'ctCentralAcessoObterCapacidadesPROD',argsJson:'[]'})){
+  const x=document.createElement('input');x.type='hidden';x.name=name;x.value=value;form.appendChild(x);
+ }
+ p={id,frame,form,timer:setTimeout(()=>limpar('Não houve resposta verificável da configuração pública.'),22000)};
+ estado.textContent='Consultando…';
+ try{document.body.append(frame,form);form.submit();}catch(_){limpar('O navegador não enviou a consulta.');}
+});
+})();
+</script>
+</html>
