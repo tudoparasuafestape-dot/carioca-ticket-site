@@ -130,7 +130,7 @@ def candidate(prior,output,active):
     check(set(names)==allowed,'files outside reviewed scope')
     desired=pathlib.Path(added).read_bytes()
     digest=sh(desired)
-    check(digest=='b6d1618e563ab2338e0af00fe348e84dd64257a59c8f9ce112c96e518e977451','reviewed fixture digest')
+    check(digest=='44210245c734ea9bb00d57e9ca681d0b58554e60dd79f39f732eb21938ca9771','reviewed fixture digest')
     if phase=='adicionar':
         payload=apply_overlay(prior,desired,digest)
     else:
