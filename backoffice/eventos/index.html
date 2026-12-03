@@ -29,6 +29,7 @@
 </main></div>
 <div id="decisionBackdrop" class="backdrop hidden" aria-hidden="true"><section class="modal"><h2 id="decisionTitle">Confirmar decisão</h2><p id="decisionText"></p><textarea id="reason" class="hidden" maxlength="800" placeholder="Informe o motivo do bloqueio"></textarea><div class="actions"><button id="cancelDecision" class="btn" type="button">Cancelar</button><button id="confirmDecision" class="btn gold" type="button">Confirmar</button></div></section></div>
 <div id="toast" class="toast hidden"></div>
+<script src="/assets/ct-master-conferencia-leitura-v2.js"></script>
 <script>
 (function(){
 'use strict';
@@ -39,8 +40,16 @@ function $(id){return document.getElementById(id)}
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function readSession(){try{var raw=sessionStorage.getItem(STORAGE)||localStorage.getItem(STORAGE),d=raw?JSON.parse(raw):null;if(!d||!d.token)return null;if(d.expiraEm&&Date.parse(d.expiraEm)<=Date.now())return null;return d}catch(_){return null}}
 function cleanup(id){var p=pending[id];if(!p)return null;delete pending[id];clearTimeout(p.timer);try{p.frame.remove();p.form.remove()}catch(_){}return p}
-function rpc(method,args){return new Promise(function(resolve,reject){var id='GOVEVT-'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random()),name='govevt_'+id.replace(/[^A-Za-z0-9_]/g,''),frame=document.createElement('iframe'),form=document.createElement('form');frame.name=name;frame.style.display='none';form.method='POST';form.action=APP;form.target=name;form.style.display='none';function add(k,v){var x=document.createElement('input');x.type='hidden';x.name=k;x.value=String(v==null?'':v);form.appendChild(x)}add('ctMinhaCariocaAction','portalRpc');add('ctMinhaCariocaRequestId',id);add('metodo',method);add('argsJson',JSON.stringify(args||[]));document.body.append(frame,form);pending[id]={frame:frame,form:form,resolve:resolve,reject:reject,timer:setTimeout(function(){var p=cleanup(id);if(p)p.reject(new Error('A operação demorou mais do que o esperado.'))},45000)};form.submit()})}
-window.addEventListener('message',function(ev){if(ev.origin!=='https://script.google.com'&&!/\.googleusercontent\.com$/.test(ev.origin||''))return;var x=ev.data;if(!x||x.ctMinhaCariocaPost!==true||!x.id||!pending[x.id])return;var p=cleanup(x.id);if(!p)return;x.ok===true?p.resolve(x.resultado):p.reject(new Error(String(x.erro||'Não foi possível concluir a operação.')))});
+function rpc(method,args){return new Promise(function(resolve,reject){var id='GOVEVT-'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random()),name='govevt_'+id.replace(/[^A-Za-z0-9_]/g,''),frame=document.createElement('iframe'),form=document.createElement('form');frame.name=name;frame.style.display='none';form.method='POST';form.action=APP;form.target=name;form.style.display='none';function add(k,v){var x=document.createElement('input');x.type='hidden';x.name=k;x.value=String(v==null?'':v);form.appendChild(x)}add('ctMinhaCariocaAction','portalRpc');add('ctMinhaCariocaRequestId',id);add('metodo',method);add('argsJson',JSON.stringify(args||[]));document.body.append(frame,form);pending[id]={frame:frame,form:form,financeiro:method==='ctFinPortalV2MasterLerConferenciaPROD',resolve:resolve,reject:reject,timer:setTimeout(function(){var p=cleanup(id);if(p)p.reject(new Error('A operação demorou mais do que o esperado.'))},45000)};form.submit()})}
+window.addEventListener('message',function(ev){if(ev.origin!=='https://script.google.com'&&!/\.googleusercontent\.com$/.test(ev.origin||''))return;var x=ev.data;if(!x||x.ctMinhaCariocaPost!==true||!x.id||!pending[x.id])return;
+ var current=pending[x.id];
+ if(current.financeiro){
+  if(ev.origin!=='https://script.google.com'&&!/^https:\/\/[a-z\d-]+-script\.googleusercontent\.com$/.test(ev.origin||''))return;
+  var source=ev.source,found=false;
+  try{for(var i=0;i<5&&source&&source!==window;i++,source=source.parent){if(source===current.frame.contentWindow){found=true;break;}}}catch(_){}
+  if(!found)return;
+ }
+ var p=cleanup(x.id);if(!p)return;x.ok===true?p.resolve(x.resultado):p.reject(new Error(String(x.erro||'Não foi possível concluir a operação.')))});
 function toast(t){$('toast').textContent=String(t||'');$('toast').classList.remove('hidden');setTimeout(function(){$('toast').classList.add('hidden')},4200)}
 function label(s){s=String(s||'').toUpperCase();return s.replace('PENDENTE_ANALISE','PENDENTE').replace('EM_ANALISE','EM ANÁLISE')}
 function badge(s){s=String(s||'').toUpperCase();return s==='APROVADO'?'ok':s==='BLOQUEADO'?'bad':'warn'}
@@ -101,6 +110,31 @@ function revisarPrimeiraCapaMaster(eventoId) {
   }).catch(function(){if(same()&&host.hidden)host.remove();});
 }
 
+function montarLeituraFinanceiraDoEvento(x){
+ if(x.conferenciaFinanceiraLeituraAtiva!==true||typeof montarLeituraConferenciaMaster!=='function'||
+    typeof x.eventoId!=='string'||typeof x.produtorId!=='string'||
+    !/^EVT-[A-Z0-9_-]{3,150}$/.test(x.eventoId)||!/^PROD-[A-Z0-9_-]{3,150}$/.test(x.produtorId))return;
+ var token=state.session?.token;
+ if(typeof token!=='string'||!token)return;
+ var host=document.createElement('div');
+ host.dataset.ctFinMasterLeitura='v2';$('detail').append(host);
+ var escopo={evento:x.eventoId,produtor:x.produtorId};
+ function ativo(){
+  return host.isConnected&&document.visibilityState==='visible'&&
+    state.selected?.conferenciaFinanceiraLeituraAtiva===true&&state.selected.eventoId===escopo.evento&&
+    state.selected.produtorId===escopo.produtor&&readSession()?.token===token;
+ }
+ montarLeituraConferenciaMaster(host,{ativo:ativo,consultar:()=>{
+  if(!ativo())return Promise.reject(new Error('ESCOPO_ALTERADO'));
+  return rpc('ctFinPortalV2MasterLerConferenciaPROD',[token,{...escopo,acao:'LER_PEDIDOS',dados:null}]);
+ }});
+}
+document.addEventListener('visibilitychange',function(){
+ if(document.visibilityState!=='visible') $('detail').querySelector('[data-ct-fin-master-leitura]')?.remove();
+});
+window.addEventListener('storage',function(e){
+ if(e.key===STORAGE||e.key===null) $('detail').querySelector('[data-ct-fin-master-leitura]')?.remove();
+});
 function renderDetail(){
  var x=state.selected;if(!x){$('detail').innerHTML='<div class="empty">Selecione um evento.</div>';return}
  $('detailBadge').textContent=label(x.riscoStatus);$('detailBadge').className='badge '+badge(x.riscoStatus);
@@ -117,6 +151,7 @@ function renderDetail(){
  actions(x);
  $('detail').innerHTML=html;
  if(x.capaRevisaoAtiva===true) revisarPrimeiraCapaMaster(x.eventoId);
+ montarLeituraFinanceiraDoEvento(x);
  $('detail').querySelectorAll('[data-action]').forEach(function(b){b.addEventListener('click',function(){openDecision(this.dataset.action)})});
  var saveOrigin=$('saveCommercialOrigin');if(saveOrigin)saveOrigin.addEventListener('click',saveCommercialOrigin);
  var originSelect=$('commercialOriginSelect');if(originSelect)originSelect.addEventListener('change',toggleCommercialReference);
