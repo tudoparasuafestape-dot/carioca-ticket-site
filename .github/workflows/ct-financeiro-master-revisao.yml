@@ -5,6 +5,8 @@ on:
       - 'backoffice/eventos/index.html'
       - 'assets/ct-master-financeiro-v2.js'
       - 'assets/ct-master-conferencia-v2.js'
+      - 'assets/ct-master-conferencia-leitura-v2.js'
+      - 'tests/ct-master-conferencia-leitura-v2.test.cjs'
       - 'tests/ct-master-conferencia-v2.browser.cjs'
       - 'tests/ct-master-financeiro-v2.browser.cjs'
       - '.github/workflows/ct-financeiro-master-revisao.yml'
@@ -19,4 +21,4 @@ jobs:
       - name: Install pinned browser test dependencies
         run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
       - name: Contracts and isolated Backoffice mobile test
-        run: npm run test:contracts && node --test tests/ct-master-financeiro-v2.browser.cjs tests/ct-master-conferencia-v2.browser.cjs
+        run: npm run test:contracts && node --test tests/ct-master-financeiro-v2.browser.cjs tests/ct-master-conferencia-v2.browser.cjs tests/ct-master-conferencia-leitura-v2.test.cjs
