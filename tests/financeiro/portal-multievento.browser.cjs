@@ -186,14 +186,14 @@ function masterFixture(run){
  const ator={id:'USR-MASTER-FICTICIO',perfil:'MASTER',ativo:true};
  const now=1796280000000;
  const mockMasterSession=crypto.randomUUID();
- function act(model,acao,session,anterior){
+ function act(model,acao,session,anterior,entrada){
   const key='CT_FIN_JANELA_EVENTO_V1_'+hash(JSON.stringify([model.produtor,model.evento]));
   const raw=()=>run.fixture.props.get(key);
   const before=raw()?JSON.parse(raw()):null;
   const revision={...model.x,estado:'CONFERIDA',atual:true,completa:true,titularAtivo:true};
   const command={acao,evento:model.evento,produtor:model.produtor,revisao:revision.revisao,digestResumo:revision.digestResumo,
       confirmarExibicao:true,idempotencia:anterior??crypto.randomUUID(),janelaAlvo:acao==='REVOGAR'?before?.permissao:null};
-  return security.operar(session,command,{
+  return security.operar(session,entrada || command,{
     ambiente:()=> 'HML_ISOLADA',habilitada:()=>true,hash,agora:()=>now,
     autorizarMaster:s=>s===mockMasterSession?ator:null,
     transacao:(_key,exec)=>exec({
@@ -223,18 +223,45 @@ function masterFixture(run){
  run.fixture.props.delete('CT_FIN_JANELA_EVENTO_V1_'+hash(JSON.stringify([a.produtor,a.evento])));
  return {act,journal,mockMasterSession};
 }
-test('Master fictício autoriza e revoga: Portal consulta só a revisão liberada',()=>scenario(async x=>{
- const m=masterFixture(x);
- await x.query.click();await state(x,/Em revisão/);
- assert.equal(await x.values.textContent(),'');
- assert.equal(m.act(x.A,'AUTORIZAR',x.A.sessao).codigo,'SEM_ACESSO');
- assert.equal(m.journal.length,0);
- assert.equal(m.act(x.A,'AUTORIZAR',m.mockMasterSession).codigo,'EXIBICAO_AUTORIZADA');
- await x.query.click();await state(x,/autorizado para exibição/);
- assert.notEqual(await x.values.textContent(),'');
- assert.equal(m.act(x.A,'REVOGAR',m.mockMasterSession).codigo,'EXIBICAO_REVOGADA');
- await x.query.click();await state(x,/Em revisão/);
- assert.equal(await x.values.textContent(),'');
- assert.equal(m.journal.length,2);
- assert.equal(x.fixture.ask(x.B).comercial.brutoCentavos,5100);
+test('dois navegadores: Master autoriza e revoga, titular só consulta',()=>scenario(async x=>{
+ const m=masterFixture(x), context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+ const master=await context.newPage();
+ await context.route('**/*',r=>r.abort());
+ try{
+   await x.query.click();await state(x,/Em revisão/);
+   assert.equal(await x.values.textContent(),'');
+   assert.equal(m.act(x.A,'AUTORIZAR',x.A.sessao).codigo,'SEM_ACESSO');
+   assert.equal(m.journal.length,0);
+   const model=x.A,key='CT_FIN_JANELA_EVENTO_V1_'+hash(JSON.stringify([model.produtor,model.evento]));
+   const escopo={evento:model.evento,produtor:model.produtor};
+   await master.exposeFunction('resumeFixture',()=>{
+     const current=x.fixture.props.get(key);
+     return {ok:true,...escopo,titular:'Titular fictício',revisao:model.x.revisao,digestResumo:model.x.digestResumo,
+       estado:current?'LIBERADA':'CONFERIDA',permissao:current?JSON.parse(current).permissao:null};
+   });
+   await master.exposeFunction('operarFixture',p=>m.act(model,p.acao,m.mockMasterSession,null,p));
+   await master.setContent('<main id="mount"></main>');
+   await master.addScriptTag({content:"'use strict';\n// Componente de laboratório. Transporte e sessão devem ser fornecidos pelo Portal de HML.\nfunction montarExibicaoFinanceiraMaster(host, escopo, api) {\n  const doc=host.ownerDocument;\n  const el=(tag,text)=>{const x=doc.createElement(tag);if(text)x.textContent=text;return x;};\n  const panel=el('section');panel.className='note';\n  const heading=el('h3','Exibição do fechamento financeiro');\n  const help=el('p','Este controle não publica vendas nem autoriza repasse.');\n  const status=el('p');status.setAttribute('role','status');\n  const controls=el('div');controls.className='actions';\n  const refresh=el('button','Consultar revisão');refresh.type='button';refresh.className='btn';\n  panel.append(heading,help,status,refresh,controls);host.append(panel);\n  let seq=0;\n  const same=n=>n===seq&&panel.isConnected&&api.mesmoEvento(escopo);\n  const expected=r=>r?.ok===true&&r.evento===escopo.evento&&r.produtor===escopo.produtor;\n  refresh.onclick=async()=>{\n    const n=++seq;\n    if(!same(n))return;\n    controls.replaceChildren();refresh.disabled=true;\n    status.textContent='Consultando a revisão…';\n    try {\n      const r=await api.consultar(escopo);\n      if(!same(n))return;\n      if(!expected(r)) {status.textContent='Revisão indisponível.';return;}\n      if(r.estado!=='CONFERIDA'&&r.estado!=='LIBERADA'){status.textContent='Fechamento em revisão. Nada será exibido.';return;}\n      if(!/^CONFERENCIA-[a-f0-9]{64}$/.test(r.revisao)||\n         !/^[a-f0-9]{64}$/.test(r.digestResumo)||typeof r.titular!=='string'||!r.titular.trim()||r.titular.length>150||\n         (r.estado==='LIBERADA'&&!/^EXIBICAO-[A-Z0-9_-]{6,150}$/.test(r.permissao))){\n        status.textContent='Revisão indisponível.';return;\n      }\n      const open=r.estado==='LIBERADA';\n      const title=el('p','Titular: '+r.titular+' · Revisão: '+r.revisao.slice(-12));\n      const box=el('input');box.type='checkbox';\n      const label=el('label');label.append(box,open?' Confirmo revogar a exibição deste resumo.':' Confirmo exibir esta revisão somente a este titular, por 15 minutos.');\n      const action=el('button',open?'Revogar exibição':'Autorizar exibição');\n      action.type='button';action.className='btn gold';action.disabled=true;\n      status.textContent=open?'Resumo autorizado para exibição.':'Revisão conferida. Exibição ainda não autorizada.';\n      box.onchange=()=>{action.disabled=!box.checked;};\n      action.onclick=async()=>{\n        if(!same(n)||!box.checked||action.disabled)return;\n        action.disabled=true;box.disabled=true;refresh.disabled=true;\n        try {\n          const payload={...escopo,acao:open?'REVOGAR':'AUTORIZAR',idempotencia:api.novoPedido()};\n          if(open)payload.janelaAlvo=r.permissao;\n          else Object.assign(payload,{confirmarExibicao:true,revisao:r.revisao,digestResumo:r.digestResumo});\n          const out=await api.operar(payload);\n          if(!same(n))return;\n          status.textContent=out?.ok===true&&out.codigo===(open?'EXIBICAO_REVOGADA':'EXIBICAO_AUTORIZADA')\n            ? (open?'Exibição revogada para novas consultas.':'Exibição autorizada por 15 minutos, só para este titular.')\n            : 'Não foi possível confirmar o resultado. Consulte a revisão antes de tentar novamente.';\n        }catch(_){if(same(n))status.textContent='Não foi possível confirmar o resultado. Consulte a revisão antes de tentar novamente.';}\n        finally{if(same(n)){controls.replaceChildren();refresh.disabled=false;}}\n      };\n      controls.append(title,label,action);\n    } catch(_) {if(same(n))status.textContent='Revisão indisponível.';}\n    finally{if(same(n))refresh.disabled=false;}\n  };\n  return panel;\n}\n"});
+   await master.evaluate((escopo)=>{ let i=0;
+     montarExibicaoFinanceiraMaster(document.getElementById('mount'),escopo,{mesmoEvento:()=>true,
+       consultar:window.resumeFixture,operar:window.operarFixture,novoPedido:()=> 'pedido-browser-master-'+(++i)});
+   },escopo);
+   const consultar=master.getByRole('button',{name:'Consultar revisão'});
+   await consultar.click();
+   const autorizar=master.getByRole('button',{name:'Autorizar exibição'});
+   await autorizar.waitFor();
+   assert.equal(await autorizar.isEnabled(),false);
+   await master.getByRole('checkbox').check();await autorizar.click();
+   await master.getByText(/Exibição autorizada por 15 minutos/).waitFor();
+   await x.query.click();await state(x,/autorizado para exibição/);
+   assert.notEqual(await x.values.textContent(),'');
+   await consultar.click();
+   await master.getByRole('checkbox').check();
+   await master.getByRole('button',{name:'Revogar exibição'}).click();
+   await master.getByText(/Exibição revogada para novas consultas/).waitFor();
+   await x.query.click();await state(x,/Em revisão/);
+   assert.equal(await x.values.textContent(),'');
+   assert.equal(m.journal.length,2);
+   assert.equal(x.fixture.ask(x.B).comercial.brutoCentavos,5100);
+ } finally{await context.close();}
 }));
