@@ -1942,13 +1942,40 @@ function ctFinAutorizarPainel(ctx) {
   ctFin.painel=ctx;
   el.ctFinResumo.hidden=false;
 }
+function ctFinInteiro(n) { return Number.isSafeInteger(n) && n>=0; }
+function ctFinGrupo(g) {
+  return !!(g && ctFinInteiro(g.brutoCentavos) && ctFinInteiro(g.pedidos) && ctFinInteiro(g.ingressos));
+}
+function ctFinMontar(r) {
+  if(!ctFinGrupo(r.comercial) || !ctFinGrupo(r.testes) || !ctFinGrupo(r.expirados) ||
+     r.expirados.brutoCentavos!==0 || r.expirados.ingressos!==0 ||
+     (!r.comercial.brutoCentavos&&!r.testes.brutoCentavos) ||
+     [r.comercial,r.testes].some(function(g){return g.brutoCentavos>0 && (!g.pedidos||!g.ingressos);}))return false;
+  var fmt=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+  var reais=function(c){return fmt.format(c/100);};
+  var itens=[
+    ['Vendas a clientes',reais(r.comercial.brutoCentavos)],
+    ['Pedidos de clientes',String(r.comercial.pedidos)],
+    ['Ingressos de clientes',String(r.comercial.ingressos)],
+    ['Compras de teste (fora das vendas)',reais(r.testes.brutoCentavos)]
+  ];
+  itens.push(['Repasse','Em revisão']);
+  itens.forEach(function(item){
+    var label=document.createElement('dt'), value=document.createElement('dd');
+    label.textContent=item[0];value.textContent=item[1];
+    el.ctFinValores.append(label,value);
+  });
+  el.ctFinValores.hidden=false;
+  el.ctFinOcultar.hidden=false;
+  return true;
+}
 function ctFinConsultar() {
   var ctx=ctFinSelecionado();
   if(document.visibilityState!=='visible' || !ctFinMesmo(ctx,ctFin.painel) || !ctFinSessaoValida(ctx)) {
     ctFinLimpar(true);return;
   }
   ctFinLimpar(false);
-  var chamada=ctFin.seq;
+  var chamada=ctFin.seq, pedidoEm=performance.now();
   ctFin.atual=ctx;
   el.ctFinConsultar.disabled=true;
   el.ctFinEstado.textContent='Consultando o fechamento…';
@@ -1981,7 +2008,15 @@ function ctFinConsultar() {
       el.ctFinEstado.textContent='Em revisão. Nenhum fechamento liberado para este evento.';
       return;
     }
-    el.ctFinEstado.textContent='Não foi possível confirmar o fechamento.';
+    var restante=r.exibicaoRestanteMs;
+    var prazo=Number.isSafeInteger(restante)&&restante>0&&restante<=900000
+      ? Math.floor(Math.min(15000,restante-(performance.now()-pedidoEm))) : 0;
+    if(r.vendas!=='CONFERIDAS' || r.detalhamento!=='TOTAL_APROVADO' || prazo<=0 || !ctFinMontar(r)) {
+      el.ctFinEstado.textContent='Não foi possível confirmar o fechamento.';
+      return;
+    }
+    el.ctFinEstado.textContent='Fechamento autorizado para exibição.';
+    ctFin.timer=setTimeout(function(){ctFinLimpar(false);},prazo);
   }).withFailureHandler(falha)
     .ctResumoVendasEventoPortalV2PROD(ctx.token,ctx.produtorId,ctx.eventoId);
 }
