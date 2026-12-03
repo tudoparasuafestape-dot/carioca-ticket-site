@@ -45,7 +45,7 @@ const $=id=>document.getElementById(id), capa=$('capa'), fase=$('fase');
 const originGoogle=/^https:\/\/(script\.google\.com|[a-z0-9-]+-script\.googleusercontent\.com)$/;
 let p=0, s=0, conferindo=false, lease;
 function ler(id,status) {
-  if(id!==conf.id||location.origin!==conf.origin)return Promise.resolve(null);
+  if(id!==conf.id||location.origin!==conf.origin||location.pathname!=='/diagnostico/capa-qa/')return Promise.resolve(null);
   const nonce=crypto.randomUUID(), iframe=document.createElement('iframe');
   iframe.hidden=true; iframe.title='Consulta da imagem fictícia'; iframe.referrerPolicy='no-referrer';
   const u=new URL(conf.endpoint);u.search=new URLSearchParams({evento:id,nonce,somenteStatus:status?'1':'0'});
