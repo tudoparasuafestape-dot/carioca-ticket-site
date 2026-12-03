@@ -66,7 +66,18 @@
       if (pending && data.currentAssetId === pending.assetId && data.version !== pending.version) {
         unresolved.delete(eventId); message('Capa confirmada. As vendas não foram alteradas.');
       } else if (pending) message('O envio anterior ainda não foi confirmado. Consulte novamente; não repetiremos a gravação automaticamente.');
-      else message(data.assets.length ? 'Confira a arte completa, selecione e informe o motivo.' : 'Nenhuma arte aprovada disponível para este evento.');
+      else if (data.assets.length) message('Confira a arte completa, selecione e informe o motivo.');
+      else if (data.capaRevisaoAtiva===true) {
+        try {
+          const target=eventId;
+          const r=await call('ctEventoCapaRevisaoProdutorStatusPROD',{eventId:target});
+          if(mine!==generation||target!==eventId)return;
+          if(r?.ok!==true||r.eventId!==target)throw Error('CAPA_INDISPONIVEL');
+          message({APROVADA_PRIVADA:'Capa aprovada. Isso não abre vendas.',AGUARDANDO_APROVACAO:'Rascunho salvo. Aguarde a revisão do Master.',ENVIO_PENDENTE:'Envio pendente. Use “Verificar envio” em “Anexar capa”.',SEM_ANEXO:'Use “Anexar capa” para enviar a primeira imagem.'}[r.estado]||'Nenhuma arte aprovada disponível para este evento.');
+        } catch (_) {
+          if (mine===generation) message('Nenhuma arte aprovada disponível para este evento.');
+        }
+      } else message('Nenhuma arte aprovada disponível para este evento.');
     } catch (_) { if (mine === generation) { current = null; message('Não foi possível consultar. Confira sua sessão e permissão e tente novamente.'); } }
     finally { if (mine === generation) { busy = false; controls(); } }
   }

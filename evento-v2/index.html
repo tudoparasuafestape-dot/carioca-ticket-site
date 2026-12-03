@@ -265,7 +265,8 @@
   <script src="/assets/event-description-speech.js?v=20261009" defer></script>
   <link rel="stylesheet" href="/assets/public-share.css?v=20261030-dialog1">
   <script src="/assets/public-share-index.js?v=20261029-index1"></script>
-  <script src="/assets/public-share.js?v=20261030-handoff2"></script>
+  <script src="/assets/ct-cover-inline.js?v=20261202"></script>
+  <script src="/assets/public-share.js?v=20261202-inline-cover"></script>
   <link rel="stylesheet" href="/assets/public-privacy.css?v=20261010-1">
   <script src="/assets/public-privacy.js?v=20261010-1" defer></script>
   <script src="/assets/public-catalog-clock.js?v=20261021-eligibility-exclusive1"></script>
@@ -758,7 +759,7 @@
       async function compartilharNativo(){
         var e=state.data&&state.data.evento||{};
         var shareId=state.eventoId, shareData=state.data;
-        var url=window.CTPublicShare ? await window.CTPublicShare.resolveEventUrl(state.eventoId) : 'https://cariocaticket.com.br/';
+        var url=await resolverCompartilhamentoDoEvento();
         if(state.eventoId!==shareId||state.data!==shareData)return;
         if(url==='https://cariocaticket.com.br/'){mostrarShareToast('Compartilhamento deste evento indisponível no momento. Atualize e tente novamente.');return;}
         var detalhes=[e.data,e.local,e.cidade].filter(Boolean).join(' · ');
@@ -789,7 +790,7 @@
 
       async function copiarLinkDireto(){
         var shareId=state.eventoId, shareData=state.data;
-        var url=window.CTPublicShare ? await window.CTPublicShare.resolveEventUrl(state.eventoId) : 'https://cariocaticket.com.br/';
+        var url=await resolverCompartilhamentoDoEvento();
         if(state.eventoId!==shareId||state.data!==shareData)return;
         if(url==='https://cariocaticket.com.br/'){mostrarShareToast('Compartilhamento deste evento indisponível no momento. Atualize e tente novamente.');return;}
         fecharMenuCompartilhamento();
@@ -804,7 +805,7 @@
       function configurarCompartilhamento(){
         var shareEvent=state.data&&state.data.evento;
         if(shareEvent&&window.CTAdvanceSales&&window.CTAdvanceSales.closed(state.eventoId))shareEvent=Object.assign({},shareEvent,{nome:shareEvent.nome+' — Evento encerrado'});
-        if(window.CTPublicShare)window.CTPublicShare.eventWhatsApp($('shareWhatsAppAction'),shareEvent,state.eventoId,fecharMenuCompartilhamento);
+        if(window.CTPublicShare)window.CTPublicShare.eventWhatsApp($('shareWhatsAppAction'),shareEvent,state.eventoId,fecharMenuCompartilhamento,usaCapaInline(state.data)?resolverCompartilhamentoDoEvento:null);
         var url=linkCanonicoEvento();
 
         ['shareHero','shareMobile'].forEach(function(id){
@@ -832,6 +833,7 @@
       }
 
       function showError(msg,retryable,reference){
+        if(typeof limparCapaInline === "function") limparCapaInline();
         state.temporalNeedsFullRender=true;
         if(window.CTEventUber)window.CTEventUber.clear();
         if(window.CTPublicShare)window.CTPublicShare.clearEventWhatsApp($('shareWhatsAppAction'));
@@ -1017,10 +1019,45 @@
         }
       }
 
+      function criarLeituraCapaInline(eventoId,somenteStatus){
+        return new Promise(function(ok,err){
+          google.script.run.withSuccessHandler(ok).withFailureHandler(err)
+            .ctEventoCapaInlineV2(eventoId,somenteStatus===true);
+        });
+      }
+      var capaInline=window.CTCoverInline.criarCapaInline({
+        ler:function(id){return criarLeituraCapaInline(id,false);},
+        conferir:function(id){return criarLeituraCapaInline(id,true);},
+        visivel:function(){return document.visibilityState!=='hidden'&&(!eventLease||eventLease.isFresh());},
+        mostrar:function(base64){
+          var bytes=Uint8Array.from(atob(base64),function(c){return c.charCodeAt(0);});
+          var url=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));
+          $('coverImage').src=url;
+          $('coverImage').classList.remove('hidden');
+          $('coverFallback').classList.add('hidden');
+          return url;
+        },
+        ocultar:function(){
+          if(!String($('coverImage').getAttribute('src')||'').startsWith('blob:'))return;
+          $('coverImage').removeAttribute('src');
+          $('coverImage').classList.add('hidden');
+          $('coverFallback').classList.remove('hidden');
+        },
+        liberar:function(url){URL.revokeObjectURL(url);}
+      });
+      function usaCapaInline(data){return !!data&&data.capaInlineV2===true;}
+      function limparCapaInline(){capaInline.limpar();}
+      async function resolverCompartilhamentoDoEvento(){
+        if(usaCapaInline(state.data)){
+          return await capaInline.compartilhar(state.eventoId)||'https://cariocaticket.com.br/';
+        }
+        return window.CTPublicShare ? await window.CTPublicShare.resolveEventUrl(state.eventoId) : 'https://cariocaticket.com.br/';
+      }
+
       function configurarMidiaPrincipal(v){
         var imagem=$('coverImage');
         var fallback=$('coverFallback');
-        var imagemUrl=String(
+        var imagemUrl=usaCapaInline(state.data)?'':String(
           v.capaUrl||
           v.posterUrl||
           ''
@@ -1131,6 +1168,7 @@
         eventNotice.textContent=tr('Consulte');
       }
       function eventTemporalFailure(){
+        if(typeof limparCapaInline === "function") limparCapaInline();
         state.temporalFailed=true;
         staleEventOffer();eventRetry.hidden=false;
         eventNotice.textContent=canNavigateHerminhoCheckout()
@@ -1158,6 +1196,7 @@
       }
       var herminhoOfferSuspended=false;
       function suspendEventOffer(){
+        if(typeof limparCapaInline === "function") limparCapaInline();
         if(state.eventoId==='EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A'){
           if(herminhoOfferSuspended)return;
           herminhoOfferSuspended=true;
@@ -1253,8 +1292,9 @@
               initialRetryCount=0;
               var firstRender=!state.temporalInitialRendered;
               try{
-                if(availabilityOnly&&!firstRender&&!state.temporalNeedsFullRender)renderCommercial(res);
+                if(availabilityOnly&&!firstRender&&!state.temporalNeedsFullRender&&usaCapaInline(state.data)===usaCapaInline(res))renderCommercial(res);
                 else render(res);
+                if(usaCapaInline(res))capaInline.atualizar(state.eventoId).catch(limparCapaInline);else limparCapaInline();
               }catch(error){
                 if(eventLease)eventLease.invalidate('render-failed');
                 if(availabilityOnly)eventTemporalFailure();
