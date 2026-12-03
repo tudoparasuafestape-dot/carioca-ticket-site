@@ -58,7 +58,7 @@ function ler(id,status) {
   });
 }
 const ctl=CTCoverInline.criarCapaInline({ler:id=>ler(id,false),conferir:id=>ler(id,true),visivel:()=>document.visibilityState==='visible',
-mostrar:b=>{const url=URL.createObjectURL(new Blob([Uint8Array.from(atob(b),x=>x.charCodeAt(0))],{type:'image/png'}));capa.src=url;capa.hidden=false;return url;},
+mostrar:b=>{const url=URL.createObjectURL(new Blob([Uint8Array.from(atob(b),x=>x.charCodeAt(0))],{type:'image/png'}));capa.src=url;return url;},
 ocultar:()=>{capa.hidden=true;capa.removeAttribute('src');},liberar:u=>URL.revokeObjectURL(u)});
 function limpar(){clearTimeout(lease);p++;s++;ctl.limpar();}
 function renovar(){clearTimeout(lease);lease=setTimeout(()=>{limpar();fase.textContent='Capa indisponível.';},9500);}
@@ -66,7 +66,12 @@ async function atualizar(){limpar(); const t=p;
   fase.textContent='Consultando a capa de teste…';
   const estado=await ctl.atualizar(conf.id);
   if(t!==p)return;
-  if(estado==='institucional')renovar();
+  if(estado==='institucional'){
+    try{await capa.decode();}catch(_){if(t===p){limpar();fase.textContent='Capa indisponível.';}return;}
+    if(t!==p)return;
+    if(capa.naturalWidth<=0||capa.naturalHeight<=0){limpar();fase.textContent='Capa indisponível.';return;}
+    capa.hidden=false;renovar();
+  }
   fase.textContent=estado==='institucional'?'Capa fictícia exibida.':'Capa indisponível.';
 }
 window.addEventListener('pagehide',limpar);
