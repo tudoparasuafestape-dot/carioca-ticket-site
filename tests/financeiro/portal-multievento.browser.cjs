@@ -119,7 +119,7 @@ async function scenario(run,{viewport={width:390,height:844}, producer=prod}={})
   await buttons.select.selectOption(owned[0]);
   await buttons.query.waitFor();
   assert.equal(calls.length,0);
-  await run({page,...buttons,calls,flags,context});
+  await run({page,...buttons,calls,flags,context,fixture,A,B});
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 }
@@ -177,4 +177,64 @@ test('sair durante consulta descarta o retorno tardio',()=>scenario(async x=>{
 test('fim da autorização faz o Portal voltar a Em revisão sem valores',()=>scenario(async x=>{
  await x.query.click();await state(x,/autorizado para exibição/);assert.notEqual(await x.values.textContent(),'');
  x.flags.expired=true;await x.query.click();await state(x,/Em revisão/);assert.equal(await x.values.textContent(),'');
+}));
+
+
+const security=vm.runInNewContext("// Laboratório: não registra rotas nem escreve no Apps Script ou na planilha.\n// Entrada \"ctx\" é exclusivamente obtida no servidor, nunca a partir do formulário.\n// O persistidor futuro deve usar compare-and-swap sobre a revisão, o grant e a auditoria.\nfunction ctFinDecisaoExibicaoMaster_(entrada, ctx, hash) {\n  const erro = codigo => ({ok:false,codigo});\n  const seguro = (v,r) => typeof v === 'string' && r.test(v);\n  try {\n    const {ator, revisao, janela, agora, anterior} = ctx;\n    if (!ator || ator.perfil !== 'MASTER' || ator.ativo !== true ||\n        !seguro(ator.id,/^USR-[A-Z0-9_-]{3,150}$/)) return erro('SEM_ACESSO');\n    if (!entrada || !['AUTORIZAR','REVOGAR'].includes(entrada.acao) ||\n        !seguro(entrada.idempotencia,/^[A-Za-z0-9_-]{16,80}$/) ||\n        !seguro(entrada.evento,/^EVT-[A-Z0-9_-]{3,150}$/) ||\n        !seguro(entrada.produtor,/^PROD-[A-Z0-9_-]{3,150}$/) ||\n        !Number.isSafeInteger(agora) || agora <= 0 || agora > Number.MAX_SAFE_INTEGER-900000) return erro('PEDIDO_INVALIDO');\n\n    const janelaAlvo = entrada.janelaAlvo;\n    if (entrada.acao === 'AUTORIZAR' && (janelaAlvo != null || entrada.confirmarExibicao !== true ||\n        !seguro(entrada.revisao,/^CONFERENCIA-[a-f0-9]{64}$/) ||\n        !seguro(entrada.digestResumo,/^[a-f0-9]{64}$/))) return erro('CONFIRMACAO_INVALIDA');\n    if (entrada.acao === 'REVOGAR' && !seguro(janelaAlvo,/^EXIBICAO-[A-Z0-9_-]{6,150}$/)) return erro('JANELA_INVALIDA');\n\n    const chave = hash(JSON.stringify([entrada.produtor,entrada.evento]));\n    const assinatura = hash(JSON.stringify([ator.id,entrada.acao,chave,entrada.idempotencia,\n      entrada.revisao ?? null,entrada.digestResumo ?? null,janelaAlvo ?? null]));\n    if (![chave,assinatura].every(h=>seguro(h,/^[a-f0-9]{64}$/))) return erro('PEDIDO_INVALIDO');\n    if (anterior) {\n      return anterior.assinatura === assinatura\n        ? {ok:true,codigo:'JA_REGISTRADA',gravar:false}\n        : erro('CONFLITO_PEDIDO');\n    }\n\n    const valorEsperado = janela == null ? null : JSON.stringify(janela);\n    let proximaJanela = null, alvo;\n    if (entrada.acao === 'REVOGAR') {\n      if (!janela || janela.evento !== entrada.evento || janela.produtor !== entrada.produtor ||\n          janela.permissao !== janelaAlvo) return erro('JANELA_ALTERADA');\n      // Revogação não depende do fechamento continuar válido nem da janela estar no prazo.\n      alvo = janela;\n    } else {\n      if (janela && (!Number.isSafeInteger(janela.fim) || janela.fim > agora)) return erro('JANELA_EXISTENTE');\n      if (!revisao || revisao.estado !== 'CONFERIDA' || revisao.atual !== true ||\n          revisao.completa !== true || revisao.evento !== entrada.evento ||\n          revisao.produtor !== entrada.produtor || revisao.revisao !== entrada.revisao ||\n          !seguro(revisao.organizacao,/^ORG-[A-Z0-9_-]{3,150}$/) ||\n          !seguro(revisao.usuario,/^USR-[A-Z0-9_-]{3,150}$/) ||\n          revisao.titularAtivo !== true || revisao.digestResumo !== entrada.digestResumo ||\n          !seguro(revisao.ato,/^FECHAMENTO-[A-Z0-9_-]{3,150}$/) ||\n          !seguro(revisao.geracao,/^GERACAO-PROD-[A-Z0-9_-]{6,80}$/)) return erro('REVISAO_NAO_DISPONIVEL');\n      proximaJanela = {\n        schema:'CT_FIN_JANELA_EVENTO_V1', evento:revisao.evento, produtor:revisao.produtor,\n        usuario:revisao.usuario, organizacao:revisao.organizacao, ato:revisao.ato,\n        revisao:revisao.revisao, permissao:'EXIBICAO-'+assinatura.toUpperCase(),\n        geracao:revisao.geracao, digestResumo:revisao.digestResumo, inicio:agora, fim:agora+900000\n      };\n      alvo = proximaJanela;\n    }\n    return {\n      ok:true,codigo:'PRONTA_PARA_GRAVAR',gravar:true,\n      chave:'CT_FIN_JANELA_EVENTO_V1_'+chave, valorEsperado, proximaJanela,\n      revisarAntesDeGravar:proximaJanela===null ? null : {\n        revisao:alvo.revisao,digestResumo:alvo.digestResumo,geracao:alvo.geracao,\n        usuario:alvo.usuario,organizacao:alvo.organizacao,ato:alvo.ato\n      },\n      auditoria:{assinatura,idempotencia:entrada.idempotencia,acao:entrada.acao,\n        ator:ator.id,evento:alvo.evento,produtor:alvo.produtor,usuario:alvo.usuario,\n        organizacao:alvo.organizacao,ato:alvo.ato,revisao:alvo.revisao,\n        digestResumo:alvo.digestResumo,permissao:alvo.permissao,registradaEm:agora}\n    };\n  } catch (_) { return erro('CONTEXTO_INDISPONIVEL'); }\n}\n\n// Serviço de laboratório. \"d\" é injetado no servidor, não pelo cliente.\n// transacao() deve serializar por evento e confirmar a autorização e o registro\n// de auditoria juntos; se não puder, a implementação não deve habilitar esta rota.\nfunction ctFinOperarExibicaoMasterLab_(sessao, entrada, d) {\n  const erro = codigo => ({ok:false,codigo});\n  try {\n    if (d.ambiente() !== 'HML_ISOLADA' || d.habilitada() !== true) return erro('INDISPONIVEL');\n    if (typeof sessao !== 'string' || !sessao || sessao.length > 500 || sessao !== sessao.trim()) return erro('SEM_ACESSO');\n    if (!entrada || typeof entrada.produtor !== 'string' || typeof entrada.evento !== 'string' ||\n        !/^PROD-[A-Z0-9_-]{3,150}$/.test(entrada.produtor) ||\n        !/^EVT-[A-Z0-9_-]{3,150}$/.test(entrada.evento) ||\n        typeof entrada.idempotencia !== 'string' ||\n        !/^[A-Za-z0-9_-]{16,80}$/.test(entrada.idempotencia)) return erro('PEDIDO_INVALIDO');\n\n    const escopo=d.hash(JSON.stringify([entrada.produtor,entrada.evento]));\n    if (typeof escopo !== 'string' || !/^[a-f0-9]{64}$/.test(escopo)) return erro('INDISPONIVEL');\n    const resultado=d.transacao(escopo, function(tx) {\n      const ator=d.autorizarMaster(sessao);\n      if (!ator || ator.perfil !== 'MASTER' || ator.ativo !== true) return erro('SEM_ACESSO');\n      const decisao=ctFinDecisaoExibicaoMaster_(entrada,{\n        ator,agora:d.agora(),revisao:entrada.acao==='AUTORIZAR'?tx.revisaoAtual():null,\n        janela:tx.janelaAtual(),anterior:tx.auditoriaPorId(entrada.idempotencia)\n      },d.hash);\n      if (!decisao.gravar) return {ok:decisao.ok,codigo:decisao.codigo};\n      if (d.habilitada()!==true || d.ambiente()!=='HML_ISOLADA') return erro('INDISPONIVEL');\n      const atual=d.autorizarMaster(sessao);\n      if (!atual || atual.id!==ator.id || atual.perfil!=='MASTER' || atual.ativo!==true) return erro('SEM_ACESSO');\n      if (!tx.gravarSeAtual(decisao)) return erro('ESTADO_ALTERADO');\n      return {ok:true,codigo:entrada.acao==='AUTORIZAR'?'EXIBICAO_AUTORIZADA':'EXIBICAO_REVOGADA'};\n    });\n    return resultado || erro('INDISPONIVEL');\n  } catch (_) { return erro('INDISPONIVEL'); }\n}\n\n// Gerador de lote apenas. Nenhuma chamada à API e nenhum acesso a planilha.\nfunction ctFinMontarLoteExibicaoHml_(decisao, local, hash) {\n  if (!decisao || decisao.gravar !== true || !decisao.auditoria ||\n      !/^CT_FIN_JANELA_EVENTO_V1_[a-f0-9]{64}$/.test(decisao.chave) ||\n      !local || local.ambiente !== 'HML_ISOLADA') return null;\n  const {janelaSheet,janelaRow,indiceSheet,indiceRow,auditoriaSheet}=local;\n  if (![janelaSheet,indiceSheet,auditoriaSheet].every(x=>Number.isSafeInteger(x)&&x>=0) ||\n      new Set([janelaSheet,indiceSheet,auditoriaSheet]).size!==3 ||\n      ![janelaRow,indiceRow].every(x=>Number.isSafeInteger(x)&&x>=2&&x<=50001)) return null;\n\n  const a=decisao.auditoria, j=decisao.proximaJanela;\n  if ((a.acao==='AUTORIZAR') !== !!j || !['AUTORIZAR','REVOGAR'].includes(a.acao)) return null;\n  const escopo=hash(JSON.stringify([a.produtor,a.evento]));\n  if ('CT_FIN_JANELA_EVENTO_V1_'+escopo !== decisao.chave ||\n      local.chaveJanela !== decisao.chave || local.chaveIndice !== [a.organizacao,a.produtor,a.evento].join('|')) return null;\n\n  const valor = v => v === null ? {} : {userEnteredValue:typeof v==='number'?{numberValue:v}:{stringValue:v}};\n  function linha(v){return {values:v.map(valor)};}\n  function editar(sheet,row,v){return {updateCells:{start:{sheetId:sheet,rowIndex:row-1,columnIndex:0},rows:[linha(v)],fields:'userEnteredValue'}};}\n  let indice;\n  if (j) {\n    const s=local.resumoCanonico;\n    if (typeof s!=='string'||!s||s.length>1024||hash(s)!==j.digestResumo) return null;\n    if (!['evento','produtor','organizacao','usuario','ato','revisao','permissao','digestResumo'].every(k=>a[k]===j[k])) return null;\n    const k=local.chaveIndice;\n    const base=[k,j.organizacao,j.produtor,j.evento,j.usuario,j.ato,j.revisao,j.permissao,j.inicio,j.fim,'LIBERADA',s];\n    const h=hash(JSON.stringify(base));\n    indice=base.concat([h,j.geracao,k,j.usuario,j.ato,j.revisao,j.permissao,j.inicio,j.fim,j.geracao,h,'LIBERADA']);\n  } else {\n    // Retira a projeção de exibição. Não altera o fechamento canônico, mantido em outra aba.\n    const anterior=local.indiceAtual;\n    if (!Array.isArray(anterior)||anterior.length!==24||anterior[0]!==local.chaveIndice||\n        anterior[7]!==a.permissao||anterior[14]!==local.chaveIndice||anterior[18]!==a.permissao) return null;\n    indice=Array(24).fill(null);\n    // Preserva as chaves para localizar a vaga reservada na próxima autorização.\n    indice[0]=indice[14]=local.chaveIndice;\n  }\n  const log=[escopo,a.idempotencia,a.assinatura,a.acao,a.ator,a.organizacao,a.produtor,a.evento,\n    a.usuario,a.ato,a.revisao,a.digestResumo,a.permissao,a.registradaEm];\n  return {requests:[editar(indiceSheet,indiceRow,indice),editar(janelaSheet,janelaRow,[decisao.chave,j?JSON.stringify(j):null]),\n    {appendCells:{sheetId:auditoriaSheet,rows:[linha(log)],fields:'userEnteredValue'}}],includeSpreadsheetInResponse:false};\n}\n"+'\n({operar:ctFinOperarExibicaoMasterLab_,lote:ctFinMontarLoteExibicaoHml_})');
+function masterFixture(run){
+ const journal=[];
+ const ator={id:'USR-MASTER-FICTICIO',perfil:'MASTER',ativo:true};
+ const now=1796280000000;
+ const mockMasterSession=crypto.randomUUID();
+ function act(model,acao,session,anterior){
+  const key='CT_FIN_JANELA_EVENTO_V1_'+hash(JSON.stringify([model.produtor,model.evento]));
+  const raw=()=>run.fixture.props.get(key);
+  const before=raw()?JSON.parse(raw()):null;
+  const revision={...model.x,estado:'CONFERIDA',atual:true,completa:true,titularAtivo:true};
+  const command={acao,evento:model.evento,produtor:model.produtor,revisao:revision.revisao,digestResumo:revision.digestResumo,
+      confirmarExibicao:true,idempotencia:anterior??crypto.randomUUID(),janelaAlvo:acao==='REVOGAR'?before?.permissao:null};
+  return security.operar(session,command,{
+    ambiente:()=> 'HML_ISOLADA',habilitada:()=>true,hash,agora:()=>now,
+    autorizarMaster:s=>s===mockMasterSession?ator:null,
+    transacao:(_key,exec)=>exec({
+      revisaoAtual:()=>revision,janelaAtual:()=>before,auditoriaPorId:id=>journal.find(item=>item.idempotencia===id),
+      gravarSeAtual(d){
+        if(d.valorEsperado!==(raw()??null))return false;
+        const i=run.fixture.registros.indexOf(model.row);
+        if(i<1)return false;
+        const requests=security.lote(d,{ambiente:'HML_ISOLADA',janelaSheet:4,janelaRow:i+1,indiceSheet:8,
+          indiceRow:i+1,auditoriaSheet:9,chaveJanela:key,chaveIndice:model.row[0],resumoCanonico:model.row[11],indiceAtual:model.row},hash);
+        assert.equal(requests.requests.length,3);
+        const cells=rows=>Array.from(rows[0].values,v=>v.userEnteredValue?.stringValue??v.userEnteredValue?.numberValue??null);
+        const [idx,projection,audit]=requests.requests;
+        const row=cells(idx.updateCells.rows);
+        const [,json]=cells(projection.updateCells.rows);
+        const log=cells(audit.appendCells.rows);
+        assert.equal(log[3],acao);assert.equal(log.includes(model.row[11]),false);
+        model.row.splice(0,24,...row);
+        if(json===null)run.fixture.props.delete(key);else run.fixture.props.set(key,json);
+        journal.push(d.auditoria);
+        return true;
+      }
+    })
+  });
+ }
+ const a=run.A;
+ run.fixture.props.delete('CT_FIN_JANELA_EVENTO_V1_'+hash(JSON.stringify([a.produtor,a.evento])));
+ return {act,journal,mockMasterSession};
+}
+test('Master fictício autoriza e revoga: Portal consulta só a revisão liberada',()=>scenario(async x=>{
+ const m=masterFixture(x);
+ await x.query.click();await state(x,/Em revisão/);
+ assert.equal(await x.values.textContent(),'');
+ assert.equal(m.act(x.A,'AUTORIZAR',x.A.sessao).codigo,'SEM_ACESSO');
+ assert.equal(m.journal.length,0);
+ assert.equal(m.act(x.A,'AUTORIZAR',m.mockMasterSession).codigo,'EXIBICAO_AUTORIZADA');
+ await x.query.click();await state(x,/autorizado para exibição/);
+ assert.notEqual(await x.values.textContent(),'');
+ assert.equal(m.act(x.A,'REVOGAR',m.mockMasterSession).codigo,'EXIBICAO_REVOGADA');
+ await x.query.click();await state(x,/Em revisão/);
+ assert.equal(await x.values.textContent(),'');
+ assert.equal(m.journal.length,2);
+ assert.equal(x.fixture.ask(x.B).comercial.brutoCentavos,5100);
 }));
