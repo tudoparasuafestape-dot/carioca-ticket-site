@@ -116,7 +116,7 @@ function renderDetail(){
  commercialOriginEditor(x)+
  actions(x);
  $('detail').innerHTML=html;
- revisarPrimeiraCapaMaster(x.eventoId);
+ if(x.capaRevisaoAtiva===true) revisarPrimeiraCapaMaster(x.eventoId);
  $('detail').querySelectorAll('[data-action]').forEach(function(b){b.addEventListener('click',function(){openDecision(this.dataset.action)})});
  var saveOrigin=$('saveCommercialOrigin');if(saveOrigin)saveOrigin.addEventListener('click',saveCommercialOrigin);
  var originSelect=$('commercialOriginSelect');if(originSelect)originSelect.addEventListener('change',toggleCommercialReference);

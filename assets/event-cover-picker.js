@@ -67,7 +67,7 @@
         unresolved.delete(eventId); message('Capa confirmada. As vendas não foram alteradas.');
       } else if (pending) message('O envio anterior ainda não foi confirmado. Consulte novamente; não repetiremos a gravação automaticamente.');
       else if (data.assets.length) message('Confira a arte completa, selecione e informe o motivo.');
-      else {
+      else if (data.capaRevisaoAtiva===true) {
         try {
           const target=eventId;
           const r=await call('ctEventoCapaRevisaoProdutorStatusPROD',{eventId:target});
@@ -77,7 +77,7 @@
         } catch (_) {
           if (mine===generation) message('Nenhuma arte aprovada disponível para este evento.');
         }
-      }
+      } else message('Nenhuma arte aprovada disponível para este evento.');
     } catch (_) { if (mine === generation) { current = null; message('Não foi possível consultar. Confira sua sessão e permissão e tente novamente.'); } }
     finally { if (mine === generation) { busy = false; controls(); } }
   }
