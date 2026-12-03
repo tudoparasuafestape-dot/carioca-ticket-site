@@ -9,14 +9,33 @@ function montarConferenciaFinanceiraMaster(host, escopo, api) {
  const lista=el('div'), result=el('div');
  const botao=t=>{const b=el('button',t);b.type='button';b.className='btn';return b;};
  const carregar=botao('Carregar pedidos para conferência'), ver=botao('Consultar resumo para conferência');
- painel.append(title,ajuda,msg,carregar,ver,lista,result);host.append(painel);
+ const conferirRegistro=botao('Verificar se a conferência foi registrada');
+ painel.append(title,ajuda,msg,carregar,ver,conferirRegistro,lista,result);host.append(painel);
  const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
- let n=0,busy=false;
+ let n=0,busy=false,seloIncerto=null;
  const atual=i=>i===n&&painel.isConnected&&api.mesmoEvento(escopo);
  const grupo=v=>v&&['pedidos','ingressos','brutoCentavos'].every(k=>Number.isSafeInteger(v[k])&&v[k]>=0);
  const moeda=v=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v/100);
- function ocupado(x){busy=x;carregar.disabled=x;ver.disabled=x;}
+ function ocupado(x){busy=x;carregar.disabled=x;ver.disabled=x;conferirRegistro.disabled=x;}
  async function chamar(acao,dados){return api.solicitar({...escopo,acao,dados});}
+ const confirmacao=(r,estado,selo)=>r?.ok===true&&r.estado===estado&&
+    /^CONFERENCIA-[a-f0-9]{64}$/.test(r.revisao||'')&&(!selo||r.revisao==='CONFERENCIA-'+selo);
+ conferirRegistro.onclick=async()=>{
+   if(busy)return;
+   const i=++n;if(!atual(i))return;
+   const selo=seloIncerto;
+   lista.replaceChildren();result.replaceChildren();ocupado(true);
+   msg.textContent='Verificando o registro…';
+   try{
+    const r=await chamar('RECUPERAR',{selo});if(!atual(i))return;
+    if(confirmacao(r,'CONFERENCIA_RECUPERADA',selo)){
+     seloIncerto=null;
+     msg.textContent='Conferência já registrada. Nada foi gravado novamente e a exibição ao produtor permanece fechada.';
+    }else msg.textContent='Não foi possível confirmar o registro. Nenhuma nova gravação foi feita nesta consulta.';
+   }catch(_){if(atual(i))msg.textContent='Não foi possível consultar o registro. Tente verificar novamente.';}
+   finally{if(atual(i))ocupado(false);}
+ };
+
  async function iniciar(acao,alvo,render){
    if(busy)return;
    const i=++n;if(!atual(i))return;
@@ -81,13 +100,14 @@ function montarConferenciaFinanceiraMaster(host, escopo, api) {
    box.onchange=()=>{enviar.disabled=!box.checked;};
    enviar.onclick=async()=>{
     if(busy||enviar.disabled||!box.checked||!atual(i))return;
-    ocupado(true);area.replaceChildren();msg.textContent='Registrando conferência…';
+    ocupado(true);area.replaceChildren();seloIncerto=r.selo;msg.textContent='Registrando conferência…';
     try{
      const out=await chamar('CONFERIR',{selo:r.selo,confirmar:true});if(!atual(i))return;
-     msg.textContent=out?.ok===true&&out.estado==='CONFERIDA_SEM_EXIBICAO'&&/^CONFERENCIA-[a-f0-9]{64}$/.test(out.revisao||'')
-        ?'Conferência registrada. Exibição ao produtor permanece fechada.'
-        :'Conferência não confirmada. Consulte um novo resumo antes de tentar novamente.';
-    }catch(_){if(atual(i))msg.textContent='Conferência não confirmada.';}
+     if(confirmacao(out,'CONFERIDA_SEM_EXIBICAO',r.selo)){
+      seloIncerto=null;
+      msg.textContent='Conferência registrada. Exibição ao produtor permanece fechada.';
+     }else msg.textContent='Resposta não confirmada. Verifique se a conferência foi registrada antes de reenviar.';
+    }catch(_){if(atual(i))msg.textContent='Resposta não confirmada. Verifique se a conferência foi registrada antes de reenviar.';}
     finally{if(atual(i))ocupado(false);}
    };
    area.append(itens,label,enviar);msg.textContent='Prévia para conferência do Master.';return true;
