@@ -1,0 +1,180 @@
+'use strict';
+const {test,before,after}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const fs=require('node:fs');
+const crypto=require('node:crypto');
+const html=fs.readFileSync(require('node:path').resolve('produtor-v2/index.html'),'utf8');
+const vm=require('node:vm');
+const src="// Candidato de homologação. Nenhum acionador e nenhuma gravação.\nfunction ctFinConsultaPorEventoCore_(q,d){\n  var eventRx=/^EVT-[A-Z0-9_-]{3,150}$/, prodRx=/^PROD-[A-Z0-9_-]{3,150}$/, userRx=/^USR-[A-Z0-9_-]{3,150}$/;\n  try{\n    if(!q || typeof q.sessao!=='string'||q.sessao.length<1||q.sessao.length>500||q.sessao!==q.sessao.trim()||\n       ![q.evento,q.produtor,q.usuario].every(function(v){return typeof v==='string';})||\n       !eventRx.test(q.evento)||!prodRx.test(q.produtor)||!userRx.test(q.usuario))return null;\n    var digest=/^[a-f\\d]{64}$/;\n    var chaveHash=d.hash(JSON.stringify([q.produtor,q.evento]));\n    if(!digest.test(chaveHash))return null;\n    var prop='CT_FIN_JANELA_EVENTO_V1_'+chaveHash, raw=d.prop(prop);\n    if(typeof raw!=='string'||raw.length>1800||!raw)return null;\n    var x=JSON.parse(raw);\n    if(!x||JSON.stringify(Object.keys(x).sort())!==JSON.stringify(['ato','digestResumo','evento','fim','geracao','inicio','organizacao','permissao','produtor','revisao','schema','usuario']))return null;\n    if(x.schema!=='CT_FIN_JANELA_EVENTO_V1'||x.evento!==q.evento||x.produtor!==q.produtor||x.usuario!==q.usuario||\n       typeof x.organizacao!=='string'||!/^ORG-[A-Z0-9_-]{3,150}$/.test(x.organizacao)||\n       typeof x.ato!=='string'||!/^FECHAMENTO-[A-Z0-9_-]{3,150}$/.test(x.ato)||\n       typeof x.revisao!=='string'||!/^CONFERENCIA-[a-f0-9]{64}$/.test(x.revisao)||\n       typeof x.permissao!=='string'||!/^EXIBICAO-[A-Z0-9_-]{6,150}$/.test(x.permissao)||\n       typeof x.geracao!=='string'||!/^GERACAO-PROD-[A-Z0-9_-]{6,80}$/.test(x.geracao)||\n       typeof x.digestResumo!=='string'||!digest.test(x.digestResumo)||\n       !Number.isSafeInteger(x.inicio)||!Number.isSafeInteger(x.fim)||x.inicio<=0||x.fim-x.inicio!==900000)return null;\n    var key=[x.organizacao,x.produtor,x.evento].join('|');\n    function ativa(){\n      var now=d.now();\n      return Number.isSafeInteger(now)&&now>=x.inicio&&now<x.fim&&d.prop(prop)===raw?x.geracao:null;\n    }\n    function linha(){\n      if(!ativa())return null;\n      var r=d.row(key);\n      if(!Array.isArray(r)||r.length!==24||typeof r[11]!=='string'||!r[11]||r[11].length>1024||\n         d.hash(r[11])!==x.digestResumo)return null;\n      var a=[key,x.organizacao,x.produtor,x.evento,x.usuario,x.ato,x.revisao,x.permissao,x.inicio,x.fim,'LIBERADA',r[11]];\n      var h=d.hash(JSON.stringify(a));\n      if(!digest.test(h))return null;\n      var b=a.concat([h,x.geracao,key,x.usuario,x.ato,x.revisao,x.permissao,x.inicio,x.fim,x.geracao,h,'LIBERADA']);\n      return JSON.stringify(r)===JSON.stringify(b)?h:null;\n    }\n    if(!ativa()||!d.titular(q))return null;\n    var antes=linha();\n    if(!antes)return null;\n    var out=d.resumo(q,ativa);\n    if(!out||out.ok!==true||out.produtorId!==q.produtor||out.eventoId!==q.evento||\n       out.vendas!=='CONFERIDAS'||out.detalhamento!=='TOTAL_APROVADO'||out.repasse!=='EM_REVISAO'||out.disponivelCentavos!==null)return null;\n    function grupo(g){\n      var k=['pedidos','ingressos','brutoCentavos'];\n      if(!g||!k.every(function(f){return Number.isSafeInteger(g[f])&&g[f]>=0;}))return null;\n      return {pedidos:g.pedidos,ingressos:g.ingressos,brutoCentavos:g.brutoCentavos};\n    }\n    var comercial=grupo(out.comercial),testes=grupo(out.testes),expirados=grupo(out.expirados);\n    if(!comercial||!testes||!expirados||expirados.brutoCentavos!==0||expirados.ingressos!==0||\n       (!comercial.brutoCentavos&&!testes.brutoCentavos)||\n       [comercial,testes].some(function(g){return g.brutoCentavos>0&&(!g.pedidos||!g.ingressos);}))return null;\n    if(!d.titular(q)||linha()!==antes)return null;\n    var restante=x.fim-d.now();\n    if(!Number.isSafeInteger(restante)||restante<=0||restante>900000||!ativa())return null;\n    return {ok:true,produtorId:q.produtor,eventoId:q.evento,vendas:'CONFERIDAS',detalhamento:'TOTAL_APROVADO',\n      repasse:'EM_REVISAO',disponivelCentavos:null,exibicaoRestanteMs:restante,comercial:comercial,testes:testes,expirados:expirados};\n  }catch(_){return null;}\n}\n\nfunction ctFinConsultaPorEvento_(sessao,produtor,evento,usuario,livro){\n  try{\n    var props=PropertiesService.getScriptProperties();\n    // Bloqueio por padrão; habilitar o leitor não libera nenhum evento sozinho.\n    if(props.getProperty('CT_FIN_LEITOR_POR_EVENTO_V1')!=='HABILITADO')return null;\n    var cfg=ctExigirAmbienteOperacional_('Leitura isolada de fechamento por evento');\n    if(!cfg||!livro||cfg.planilhaId!==livro.getId())return null;\n    var cols=['CHAVE','ORGANIZACAO','PRODUTOR','EVENTO','USUARIO','ATO','REVISAO','PERMISSAO','INICIO_MS','FIM_MS','ESTADO','RESUMO','SHA256','GERACAO_ATIVA','CHAVE','USUARIO','ATO','REVISAO','PERMISSAO','INICIO_MS','FIM_MS','GERACAO','HASH_LINHA','ESTADO'];\n    function hash(s){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8)\n      .map(function(n){return (n&255).toString(16).padStart(2,'0');}).join('');}\n    var op={usuarioId:usuario,sessoesGid:1205899064,usuariosGid:315609206,produtorUsuariosGid:990903224,\n      produtorEventosGid:1031852412,modo:'PRODUTOR_TITULAR_V1'};\n    function autorizar(w,o,t,e,p){\n      if(!o||o.usuarioId!==usuario||t!==sessao||e!==evento||p!==produtor)return null;\n      var a=ctFechamentoSessaoSomenteLeitura_(w,o,t,e,p,{\n        hash:function(s){return ct2AuthSha256Hex_(s);},\n        politica:function(s,u,n){return ctAuthSessaoSeguraAvaliar_(s,u,n);},\n        modulos:function(m){return ctPerfisAcessoConsolidarModulos(m);},\n        agora:function(){return new Date();}\n      });\n      return a&&a.usuarioId===usuario&&a.perfil==='PRODUTOR_TITULAR'?a:null;\n    }\n    function row(key){\n      var sh=livro.getSheetByName('CT_FIN_INDICE_FECHAMENTOS_EVENTO');\n      if(!sh||sh.getSheetId()!==2026120201||sh.getLastColumn()!==24)return null;\n      var last=sh.getLastRow();\n      if(!Number.isSafeInteger(last)||last<2||last>50001||JSON.stringify(sh.getRange(1,1,1,24).getValues()[0])!==JSON.stringify(cols))return null;\n      function hits(col){return sh.getRange(2,col,last-1,1).createTextFinder(key).matchEntireCell(true).matchCase(true).useRegularExpression(false).findAll();}\n      var a=hits(1),b=hits(15);\n      if(!a||!b||a.length!==1||b.length!==1||a[0].getRow()!==b[0].getRow())return null;\n      var range=sh.getRange(a[0].getRow(),1,1,24);\n      if(range.getFormulas()[0].some(function(v){return v!=='';}))return null;\n      return range.getValues()[0];\n    }\n    return ctFinConsultaPorEventoCore_({sessao:sessao,produtor:produtor,evento:evento,usuario:usuario},{\n      hash:hash,now:function(){return Date.now();},row:row,\n      prop:function(k){return props.getProperty('CT_FIN_LEITOR_POR_EVENTO_V1')==='HABILITADO'?props.getProperty(k):null;},\n      titular:function(){return !!autorizar(function(){return livro;},op,sessao,evento,produtor);},\n      resumo:function(q,ativa){\n        return ctResumoEventoOficialCore_(q.sessao,q.produtor,q.evento,{\n          script:function(){return ScriptApp.getScriptId();},\n          getAmbiente:function(){return ctExigirAmbienteOperacional_('Consulta autorizada de fechamento; sem repasse');},\n          getAtivacao:ativa,\n          geracaoPorEvento:true,\n          abrir:function(id){return id===livro.getId()?livro:null;},\n          agora:function(){return new Date();},\n          hashToken:function(s){return ct2AuthSha256Hex_(s);},\n          hashLinha:hash,\n          autorizar:function(w,o,t,e,p){return ativa()?autorizar(w,o,t,e,p):null;}\n        });\n      }\n    });\n  }catch(_){return null;}\n}\n";
+const official="function ctResumoEventoOficialCore_(sessao,produtor,evento,d){\n  var script='QA-SEM-PROJETO-REAL';\n  var idLivro='QA-SEM-PLANILHA-REAL';\n  var gid=2026120201, nome='CT_FIN_INDICE_FECHAMENTOS_EVENTO';\n  var sessGid=1205899064, usrGid=315609206, pUsrGid=990903224, pEvtGid=1031852412;\n  var head=['CHAVE','ORGANIZACAO','PRODUTOR','EVENTO','USUARIO','ATO','REVISAO','PERMISSAO','INICIO_MS','FIM_MS','ESTADO','RESUMO','SHA256',\n    'GERACAO_ATIVA','CHAVE','USUARIO','ATO','REVISAO','PERMISSAO','INICIO_MS','FIM_MS','GERACAO','HASH_LINHA','ESTADO'];\n  function id(p,x){return typeof x==='string'&&x.indexOf(p)===0&&/^[A-Z0-9_-]{6,155}$/.test(x);}\n  function n(x){return Number.isSafeInteger(x)&&x>=0;}\n  function estado(ok){return ok?{ok:true,produtorId:produtor,eventoId:evento,vendas:'EM_REVISAO',repasse:'EM_REVISAO',disponivelCentavos:null}:{ok:false};}\n  function certo(x){if(!x)throw Error('FONTE_INDISPONIVEL');}\n  function iguais(a,b){return JSON.stringify(a)===JSON.stringify(b);}\n  function achados(a,col,k){\n    var ult=a.getLastRow();certo(n(ult)&&ult<=50001);\n    if(ult<2)return [];\n    var r=a.getRange(2,col,ult-1,1).createTextFinder(k).matchEntireCell(true).matchCase(true).useRegularExpression(false).findAll();\n    certo(Array.isArray(r)&&r.length<=30);\n    var linhas=r.map(function(h){var i=h.getRow();certo(i>=2&&i<=ult);return i;});\n    certo(new Set(linhas).size===linhas.length);\n    return linhas;\n  }\n  try{\n    if(typeof sessao!=='string'||!sessao||sessao.length>500||sessao.trim()!==sessao||\n      !id('PROD-',produtor)||!id('EVT-',evento))return estado(false);\n    var ativa=d.getAtivacao();\n    if(typeof ativa!=='string'||!/^GERACAO-PROD-[A-Z0-9_-]{6,80}$/.test(ativa)||d.script()!==script)return estado(false);\n    var amb=d.getAmbiente();\n    if(!amb||amb.planilhaId!==idLivro)return estado(false);\n    var wb=d.abrir(idLivro);certo(wb&&wb.getId()===idLivro&&wb.getSpreadsheetTimeZone()==='America/Sao_Paulo');\n    function aba(t,g){var a=wb.getSheetByName(t);certo(a&&a.getSheetId()===g);return a;}\n    function auth(){\n      if(d.getAtivacao()!==ativa)return null;\n      var h=d.hashToken(sessao);\n      if(typeof h!=='string'||!/^[0-9a-f]{64}$/.test(h))return null;\n      var s=aba('CT2_SESSOES',sessGid), hdr=s.getRange(1,1,1,16).getValues()[0];\n      function col(v){var i=hdr.indexOf(v);certo(i>=0&&hdr.lastIndexOf(v)===i);return i;}\n      var c=col('TOKEN_HASH'),u=col('USUARIO_ID'), ss=achados(s,c+1,h);\n      if(ss.length!==1)return null;\n      var v=s.getRange(ss[0],1,1,16).getValues()[0], uid=v[u];\n      if(v[c]!==h||!id('USR-',uid))return null;\n      var a=d.autorizar(function(){return wb;},{usuarioId:uid,sessoesGid:sessGid,usuariosGid:usrGid,\n        produtorUsuariosGid:pUsrGid,produtorEventosGid:pEvtGid,modo:'PRODUTOR_TITULAR_V1'},sessao,evento,produtor);\n      if(!a||a.usuarioId!==uid||a.perfil!=='PRODUTOR_TITULAR')return null;\n      var o=aba('CT_ORGANIZACAO_PRODUTORES',1777000102);\n      certo(iguais(o.getRange(1,1,1,8).getValues()[0],['VINCULO_ID','ORGANIZACAO_ID','PRODUTOR_ID','PAPEL','STATUS','CRIADO_EM','ATUALIZADO_EM','VERSAO']));\n      var atuais=achados(o,3,produtor).map(function(i){return o.getRange(i,1,1,8).getValues()[0];});\n      if(atuais.some(function(r){return r[2]!==produtor;}))return null;\n      var ativos=atuais.filter(function(r){return r[4]==='ATIVO';});\n      if(ativos.length!==1||ativos[0][3]!=='PRODUTOR'||!id('ORG-',ativos[0][1]))return null;\n      return {uid:uid,chave:[ativos[0][1],produtor,evento].join('|'),vinculo:ativos[0].slice(0,5),versao:ativos[0][7]};\n    }\n    var quem=auth();if(!quem)return estado(false);\n    var a=aba(nome,gid);\n    function geracao(){\n      if(d.geracaoPorEvento!==true){\n      return iguais(a.getRange(1,1,1,24).getValues()[0],head)&&a.getRange(2,14,1,1).getValue()===ativa&&d.getAtivacao()===ativa;\n      }\n      if(!iguais(a.getRange(1,1,1,24).getValues()[0],head)||d.getAtivacao()!==ativa)return false;\n      var dados=achados(a,1,quem.chave), decisoes=achados(a,15,quem.chave);\n      return dados.length===1&&decisoes.length===1&&dados[0]===decisoes[0]&&\n        a.getRange(dados[0],14,1,1).getValue()===ativa&&d.getAtivacao()===ativa;\n    }\n    function linha(){\n      if(!geracao())return null;\n      var r=achados(a,1,quem.chave);\n      if(r.length!==1)return null;\n      var v=a.getRange(r[0],1,1,13).getValues()[0];\n      if(v[0]!==quem.chave||[v[1],v[2],v[3]].join('|')!==quem.chave||v[4]!==quem.uid||\n        !id('FECHAMENTO-',v[5])||!/^CONFERENCIA-[a-f0-9]{64}$/.test(v[6])||!id('EXIBICAO-',v[7])||\n        !n(v[8])||!n(v[9])||v[10]!=='LIBERADA'||typeof v[11]!=='string'||v[11].length>1024||\n        d.hashLinha(JSON.stringify(v.slice(0,12)))!==v[12])return null;\n      return v;\n    }\n    function decisao(v){\n      if(!geracao())return false;\n      var r=achados(a,15,quem.chave);\n      return r.length===1&&iguais(a.getRange(r[0],15,1,10).getValues()[0],\n        [v[0],v[4],v[5],v[6],v[7],v[8],v[9],ativa,v[12],'LIBERADA']);\n    }\n    var v=linha(), w=v?linha():null, conf=!!(w&&iguais(v,w)&&decisao(w)&&geracao());\n    var fim=auth();if(!fim||!iguais(quem,fim))return estado(false);\n    var agora=d.agora().getTime();\n    if(!conf||!n(agora)||!(w[8]<=agora&&agora<w[9]))return estado(true);\n    var x=JSON.parse(w[11]), grupos=['vendas','testes','expirados'], ks=['pedidos','ingressos','brutoCentavos'];\n    if(!x||!iguais(Object.keys(x),grupos)||!grupos.every(function(k){return x[k]&&iguais(Object.keys(x[k]),ks)&&ks.every(function(c){return n(x[k][c]);});})||\n      x.expirados.ingressos!==0||x.expirados.brutoCentavos!==0||(!x.vendas.brutoCentavos&&!x.testes.brutoCentavos)||\n      ['vendas','testes'].some(function(k){return x[k].brutoCentavos>0&&(!x[k].pedidos||!x[k].ingressos);}))return estado(true);\n    var r=estado(true);r.vendas='CONFERIDAS';r.detalhamento='TOTAL_APROVADO';\n    r.comercial=x.vendas;r.testes=x.testes;r.expirados=x.expirados;return r;\n  }catch(_){return estado(false);}\n}\n";
+const project=/var script='([^']+)'/.exec(official)[1], bookId=/var idLivro='([^']+)'/.exec(official)[1];
+const hash=v=>crypto.createHash('sha256').update(v).digest('hex');
+const headers=['CHAVE','ORGANIZACAO','PRODUTOR','EVENTO','USUARIO','ATO','REVISAO','PERMISSAO','INICIO_MS','FIM_MS','ESTADO','RESUMO','SHA256','GERACAO_ATIVA','CHAVE','USUARIO','ATO','REVISAO','PERMISSAO','INICIO_MS','FIM_MS','GERACAO','HASH_LINHA','ESTADO'];
+function montar(deployed=official){
+ let now=1796280000000, registros=[headers],props=new Map([['CT_FIN_LEITOR_POR_EVENTO_V1','HABILITADO']]);
+ const sessions=new Map(), rowsWithFormula=new Set(), cont={queries:0,finds:0,resumos:0};
+ const livro={getId:()=>bookId,getSpreadsheetTimeZone:()=> 'America/Sao_Paulo',getSheetByName:n=>{if(n==='CT2_SESSOES')return tabs.sessao;if(n==='CT_ORGANIZACAO_PRODUTORES')return tabs.organizacao;assert.equal(n,'CT_FIN_INDICE_FECHAMENTOS_EVENTO');cont.queries++;return sh;}};
+ const sh={getSheetId:()=>2026120201,getLastColumn:()=>24,getLastRow:()=>registros.length,getRange:(row,col,n,w)=>{
+  assert.ok(row>=1&&col>=1&&row+n-1<=registros.length);
+  if(w===1){
+   assert.ok(col===1||col===14||col===15);let exact=false,sensitive=false,regex=false;
+   return {getValue:()=>registros[row-1][col-1],createTextFinder(k){return {matchEntireCell(v){exact=v;return this},matchCase(v){sensitive=v;return this},useRegularExpression(v){regex=v;return this},
+    findAll(){assert.ok(exact&&sensitive&&!regex);cont.finds++;return registros.slice(row-1,row-1+n).flatMap((r,i)=>r[col-1]===k?[{getRow:()=>i+row}]:[]);}
+   }}};
+  }
+  assert.equal(n,1);return {getValues:()=>[registros[row-1].slice(col-1,col-1+w)],getFormulas:()=>[
+   Array.from({length:24},(_,i)=>i===0&&rowsWithFormula.has(row)?'=1':'')
+  ]};
+ }};
+ const allSession=[['TOKEN_HASH','USUARIO_ID',...Array(14).fill('')]], allOrg=[['VINCULO_ID','ORGANIZACAO_ID','PRODUTOR_ID','PAPEL','STATUS','CRIADO_EM','ATUALIZADO_EM','VERSAO']];
+ function tab(gid,m){return {getSheetId:()=>gid,getLastRow:()=>m.length,getRange:(r,c,n,w)=>({
+  getValues:()=>m.slice(r-1,r-1+n).map(v=>v.slice(c-1,c-1+w)),
+  createTextFinder(k){return {matchEntireCell(){return this},matchCase(){return this},useRegularExpression(){return this},
+    findAll:()=>m.slice(r-1,r-1+n).flatMap((v,i)=>v[c-1]===k?[{getRow:()=>i+r}]:[])};}
+ })};}
+ const tabs={sessao:tab(1205899064,allSession),organizacao:tab(1777000102,allOrg)};
+ function criar(l, ativo=true){
+  const q={produtor:'PROD-MODELO-'+l,evento:'EVT-MODELO-'+l,usuario:'USR-MODELO-'+l,sessao:'SESSAO-'+l};
+  const x={schema:'CT_FIN_JANELA_EVENTO_V1',organizacao:'ORG-MODELO-'+l,produtor:q.produtor,evento:q.evento,usuario:q.usuario,ato:'FECHAMENTO-MODELO-'+l,permissao:'EXIBICAO-MODELO-'+l,revisao:'CONFERENCIA-'+hash('REV-'+l),geracao:'GERACAO-PROD-MODELO-'+l,inicio:now-900,fim:now+899100,digestResumo:null};
+  const data=JSON.stringify({vendas:{pedidos:2,ingressos:3,brutoCentavos:l==='UM'?3200:5100},testes:{pedidos:1,ingressos:1,brutoCentavos:600},expirados:{pedidos:1,ingressos:0,brutoCentavos:0}});x.digestResumo=hash(data);
+  allSession.push([hash(q.sessao),q.usuario,...Array(14).fill('')]);allOrg.push(['VINCULO-'+l,x.organizacao,q.produtor,'PRODUTOR','ATIVO','','',1]);
+  const key=[x.organizacao,q.produtor,q.evento].join('|'), first=[key,x.organizacao,q.produtor,q.evento,q.usuario,x.ato,x.revisao,x.permissao,x.inicio,x.fim,'LIBERADA',data];
+  const sha=hash(JSON.stringify(first));
+  const row=first.concat([sha,x.geracao,key,q.usuario,x.ato,x.revisao,x.permissao,x.inicio,x.fim,x.geracao,sha,'LIBERADA']);registros.push(row);
+  if(ativo)props.set('CT_FIN_JANELA_EVENTO_V1_'+hash(JSON.stringify([q.produtor,q.evento])),JSON.stringify(x));sessions.set(q.sessao,q);return {...q,row,x};
+ }
+ const ctx=vm.createContext({Date:class extends Date{constructor(...v){super(...(v.length?v:[now]));}static now(){return now}},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k)??null})},
+  ctExigirAmbienteOperacional_:()=>({planilhaId:livro.getId()}),ScriptApp:{getScriptId:()=>project},
+  Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(_a,s)=>Array.from(Buffer.from(hash(s),'hex'))},
+  ct2AuthSha256Hex_:hash,ctFechamentoSessaoSomenteLeitura_:(w,op,t,e,p)=>{
+   assert.equal(w(),livro);const q=sessions.get(t);return q&&q.usuario===op.usuarioId&&q.evento===e&&q.produtor===p?
+    {usuarioId:q.usuario,perfil:'PRODUTOR_TITULAR'}:null;
+  },
+ });
+ vm.runInContext(src+'\n'+deployed,ctx);
+ const real=ctx.ctResumoEventoOficialCore_;
+ ctx.ctResumoEventoOficialCore_=(...a)=>{cont.resumos++;return real(...a)};
+ const ask=(q,b=livro)=>JSON.parse(JSON.stringify(ctx.ctFinConsultaPorEvento_(q.sessao,q.produtor,q.evento,q.usuario,b)));
+ return {criar,ask,props,registros,sessions,rowsWithFormula,cont,avancar:v=>{now=v;}};
+}
+
+const prod='PROD-MODELO-UM', p2='PROD-MODELO-DOIS', a='EVT-MODELO-UM', pend='EVT-MODELO-PENDENTE', b='EVT-MODELO-DOIS';
+const origin='http://portal.hml.test';
+const method='ctResumoVendasEventoPortalV2PROD';
+const names={[a]:'Evento fictício A',[pend]:'Evento fictício em revisão',[b]:'Evento fictício B'};
+let browser;
+before(async()=>{browser=await chromium.launch({headless:true,});});
+after(async()=>{await browser?.close();});
+async function scenario(run,{viewport={width:390,height:844}, producer=prod}={}){
+ const fixture=montar(), A=fixture.criar('UM'), B=fixture.criar('DOIS'), P=fixture.criar('PENDENTE',false);
+ const token=crypto.randomUUID(), context=await browser.newContext({viewport,serviceWorkers:'block'});
+ const page=await context.newPage(), calls=[],errors=[];
+ const flags={revoked:false,wrong:false,bad:false,delay:0,expired:false};
+ const owned=producer===prod?[a,pend]:[b];
+ page.on('pageerror',e=>errors.push(e.message));
+ const buttons={select:page.locator('#eventSelect'),query:page.getByRole('button',{name:'Consultar resumo'}),hide:page.getByRole('button',{name:'Ocultar valores'}),values:page.locator('#ctFinValores'),status:page.locator('#ctFinEstado')};
+ await context.route('**/*',async route=>{
+  const u=new URL(route.request().url());
+  if(u.origin===origin){
+   if(u.pathname==='/produtor-v2/')return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
+   return route.fulfill({status:404,body:''});
+  }
+  if(u.origin!=='https://script.google.com' || route.request().method()!=='POST')return route.abort();
+  const data=new URLSearchParams(route.request().postData()), m=data.get('metodo'), args=JSON.parse(data.get('argsJson'));
+  assert.equal(data.get('ctMinhaCariocaAction'),'portalRpc');
+  const id=data.get('ctMinhaCariocaRequestId');
+  assert.match(id,/^CTPORTAL-/);
+  const aut=args[0]===token, own=aut&&args[1]===producer&&owned.includes(args[2]);
+  let r={};
+  if(m==='ctPortalProdutorRestaurarSessaoIsoladaPROD') {
+   r={autenticado:aut,usuario:{nome:'Titular fictício'},produtores:[{id:producer,nomeFantasia:'Produtor fictício',eventos:[],catalogoEventosPendente:true}]};
+  } else if(m==='ctPortalProdutorCarregarCatalogoEventosPROD'){
+   r={autenticado:aut,autorizado:aut&&args[1]===producer,sucesso:true,eventos:owned.map(id=>({id,nome:names[id]}))};
+  } else if(m==='ctPortalProdutorCarregarPainelIsoladoPROD'){
+   r={autenticado:aut,autorizado:own,sucesso:own,painel:own?{evento:{nome:names[args[2]]},resumo:{}}:null};
+  } else if(m===method){
+   const [,p,e]=args;
+   calls.push({p,e,argumentCount:args.length});
+   const estado={ok:true,produtorId:p,eventoId:e,vendas:'EM_REVISAO',repasse:'EM_REVISAO',disponivelCentavos:null};
+   const local=e===a?A:e===b?B:P;
+   if(!own)r={ok:false};
+   else if(flags.wrong){const other=local===A?B:A;r=fixture.ask({...other,sessao:local.sessao})||{ok:false};}
+   else if(flags.revoked){fixture.sessions.delete(local.sessao);r=fixture.ask(local)||{ok:false};}
+   else{
+     if(flags.expired)fixture.avancar(local.x.fim);
+     r=fixture.ask(local)||estado;
+     if(flags.bad && r.comercial)r.comercial.brutoCentavos='invalido';
+   }
+   if(flags.delay)await new Promise(resolve=>setTimeout(resolve,flags.delay));
+  }
+  const msg=JSON.stringify({ctMinhaCariocaPost:true,id,ok:true,resultado:r}).replaceAll('<','\\u003c');
+  await route.fulfill({status:200,contentType:'text/html',body:`<script>parent.postMessage(${msg},'${origin}')</script>`}).catch(e=>{if(!/Target closed|Route is already handled|context or browser has been closed/.test(e.message))throw e;});
+ });
+ await page.addInitScript(({token,origin})=>{if(location.origin===origin)sessionStorage.setItem('CT_PORTAL_PRODUTOR_PROD_SESSION_V1',JSON.stringify({token,expiraEm:new Date(Date.now()+60000).toISOString()}))},{token,origin});
+ try{
+  await page.goto(origin+'/produtor-v2/',{waitUntil:'domcontentloaded'});
+  await buttons.select.locator(`option[value="${owned[0]}"]`).waitFor({state:'attached'});
+  assert.equal(await buttons.query.isVisible(),false);
+  await buttons.select.selectOption(owned[0]);
+  await buttons.query.waitFor();
+  assert.equal(calls.length,0);
+  await run({page,...buttons,calls,flags,context});
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+}
+async function state(x,re){await x.status.getByText(re).waitFor();}
+test('mobile: consulta sob demanda, conciliação, testes separados, sem saldo, botão oculta',()=>scenario(async x=>{
+ assert.equal(await x.hide.isVisible(),false);
+ await x.query.click();await state(x,/autorizado para exibição/);
+ const rows=await x.values.locator('dt,dd').allTextContents();
+ assert.deepEqual(rows.map(s=>s.replace(/\u00a0/g,' ')),['Vendas a clientes','R$ 32,00','Pedidos de clientes','2','Ingressos de clientes','3','Compras de teste (fora das vendas)','R$ 6,00','Repasse','Em revisão']);
+ assert.deepEqual(x.calls,[{p:prod,e:a,argumentCount:3}]);
+ assert.equal(await x.values.evaluate(e=>e.getBoundingClientRect().right <= innerWidth),true);
+ await x.hide.click();assert.equal(await x.values.textContent(),'');
+}));
+test('troca de evento: limpa e mostra Em revisão sem valores',()=>scenario(async x=>{
+ await x.query.click();await state(x,/autorizado para exibição/);
+ await x.select.selectOption(pend);await x.query.waitFor();assert.equal(await x.values.textContent(),'');
+ await x.query.click();await state(x,/Em revisão/);assert.equal(await x.values.textContent(),'');
+ assert.deepEqual(x.calls.map(x=>x.e),[a,pend]);
+}));
+test('resposta para outro evento não exibe valores; sessão revogada também não',()=>scenario(async x=>{
+ assert.equal(await x.select.locator(`option[value="${b}"]`).count(),0);
+ x.flags.wrong=true;await x.query.click();await state(x,/Não foi possível autorizar/);assert.equal(await x.values.textContent(),'');
+ x.flags.wrong=false;x.flags.revoked=true;
+ await x.query.click();await state(x,/Não foi possível autorizar/);assert.equal(await x.values.textContent(),'');
+}));
+test('resposta atrasada é descartada ao trocar evento',()=>scenario(async x=>{
+ x.flags.delay=280;await x.query.click();await state(x,/Consultando/);
+ await x.select.selectOption(pend);await x.query.waitFor();
+ await x.page.waitForTimeout(420);
+ assert.equal(await x.values.textContent(),'');assert.equal(await x.status.textContent(),'');
+}));
+test('outro titular em desktop só vê o próprio fechamento; sem detalhe não inventa taxa',()=>scenario(async x=>{
+ assert.equal(await x.select.locator(`option[value="${a}"]`).count(),0);
+ await x.query.click();await state(x,/autorizado para exibição/);
+ assert.match((await x.values.textContent()).replace(/\u00a0/g,' '),/R\$ 51,00/);
+ assert.doesNotMatch(await x.values.textContent(),/Taxas|32,00/);
+},{producer:p2,viewport:{width:1440,height:900}}));
+test('payload com agregado inválido não exibe detalhe nem saldo',()=>scenario(async x=>{
+ x.flags.bad=true;await x.query.click();await state(x,/Não foi possível confirmar/);
+ assert.equal(await x.values.textContent(),'');
+}));
+test('sair limpa os valores da página',()=>scenario(async x=>{
+ await x.query.click();await state(x,/autorizado para exibição/);
+ await x.page.locator('#logoutButton').click();
+ assert.equal(await x.values.textContent(),'');
+ assert.equal(await x.query.isVisible(),false);
+}));
+test('sair durante consulta descarta o retorno tardio',()=>scenario(async x=>{
+ x.flags.delay=280;await x.query.click();await state(x,/Consultando/);
+ await x.page.locator('#logoutButton').click();await x.page.waitForTimeout(405);
+ assert.equal(await x.values.textContent(),'');
+ assert.equal(await x.query.isVisible(),false);
+}));
+
+test('fim da autorização faz o Portal voltar a Em revisão sem valores',()=>scenario(async x=>{
+ await x.query.click();await state(x,/autorizado para exibição/);assert.notEqual(await x.values.textContent(),'');
+ x.flags.expired=true;await x.query.click();await state(x,/Em revisão/);assert.equal(await x.values.textContent(),'');
+}));
