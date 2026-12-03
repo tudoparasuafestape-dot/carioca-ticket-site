@@ -1,0 +1,19 @@
+name: QA - Portal financeiro multievento (somente laboratório)
+on:
+  push:
+    branches: [qa/portal-financeiro-multievento-20261203]
+    paths: [".github/workflows/ct-financeiro-multievento-lab.yml", "tests/financeiro/portal-multievento.browser.cjs"]
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.ref == 'refs/heads/qa/portal-financeiro-multievento-20261203'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: node --test tests/financeiro/portal-multievento.browser.cjs
