@@ -1,0 +1,85 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carioca Ticket | Ensaio temporário da capa</title>
+<main><h1>Ensaio temporário da capa</h1><p>Evento fictício. Não aparece na agenda e não vende ingressos.</p><p id="fase" role="status">Consultando a capa de teste…</p><img id="capa" alt="Capa fictícia de teste" width="320" hidden><button type="button" id="verificar">Verificar novamente</button></main>
+<script>'use strict';
+function criarCapaInline({ler, mostrar, ocultar, visivel, liberar, conferir}) {
+  let generation=0, current=null, visibleUrl=null;
+  function limpar() {
+    generation++; current=null;
+    if(visibleUrl) { liberar(visibleUrl); visibleUrl=null; }
+    ocultar();
+  }
+  async function atualizar(eventId) {
+    limpar();
+    const ticket=generation;
+    let x;
+    try {x=await ler(eventId);} catch (_) {return 'indisponivel';}
+    if(ticket!==generation || !visivel()) return 'indisponivel';
+    if(x?.modo==='legado') return 'legado';
+    if(x?.modo!=='institucional' || x?.eventoId!==eventId || x?.mime!=='image/png' ||
+       typeof x?.imagem!=='string' || !x.imagem || x.imagem.length>5592408 ||
+       x.imagem.length%4!==0 || !/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(x.imagem)) return 'indisponivel';
+    visibleUrl=mostrar(x.imagem);
+    if(!visibleUrl) return 'indisponivel';
+    current=eventId;
+    return 'institucional';
+  }
+  async function compartilhar(eventId) {
+    if(current!==eventId || !visivel()) return null;
+    const ticket=generation;
+    let status;
+    try { status=await conferir(eventId); } catch (_) { status=null; }
+    if(ticket!==generation || current!==eventId || !visivel()) return null;
+    if(status?.modo!=='institucional' || status.eventoId!==eventId) { limpar(); return null; }
+    return 'https://cariocaticket.com.br/evento/?evento='+encodeURIComponent(eventId);
+  }
+  return {atualizar,limpar,compartilhar};
+}
+if (typeof module!=='undefined') module.exports={criarCapaInline};
+else window.CTCoverInline={criarCapaInline};
+
+const conf={"origin":"https://cariocaticket.com.br","id":"EVT-CTQA-CAPA-DOMINIO","endpoint":"https://script.google.com/macros/s/AKfycbwopqY5jqI5ywpXPjDWof98qtiUCCzTjoBaemM0v611fulLwBSSaiO_-Zn-YGFtr544nQ/exec"};
+const $=id=>document.getElementById(id), capa=$('capa'), fase=$('fase');
+const originGoogle=/^https:\/\/(script\.google\.com|[a-z0-9-]+-script\.googleusercontent\.com)$/;
+let p=0, s=0, conferindo=false, lease;
+function ler(id,status) {
+  if(id!==conf.id||location.origin!==conf.origin||location.pathname!=='/diagnostico/capa-qa/')return Promise.resolve(null);
+  const nonce=crypto.randomUUID(), iframe=document.createElement('iframe');
+  iframe.hidden=true; iframe.title='Consulta da imagem fictícia'; iframe.referrerPolicy='no-referrer';
+  const u=new URL(conf.endpoint);u.search=new URLSearchParams({evento:id,nonce,somenteStatus:status?'1':'0'});
+  return new Promise(resolve=>{
+    const timer=setTimeout(()=>finish(null),7000);
+    function finish(v){clearTimeout(timer);window.removeEventListener('message',recv);iframe.remove();resolve(v);}
+    function recv(e){if(originGoogle.test(e.origin)&&e.data?.ctEnsaio==='CAPA-DOMINIO-V1'&&e.data.nonce===nonce)finish(e.data.answer);}
+    window.addEventListener('message',recv);
+    iframe.src=u;document.body.append(iframe);
+  });
+}
+const ctl=CTCoverInline.criarCapaInline({ler:id=>ler(id,false),conferir:id=>ler(id,true),visivel:()=>document.visibilityState==='visible',
+mostrar:b=>{const url=URL.createObjectURL(new Blob([Uint8Array.from(atob(b),x=>x.charCodeAt(0))],{type:'image/png'}));capa.src=url;return url;},
+ocultar:()=>{capa.hidden=true;capa.removeAttribute('src');},liberar:u=>URL.revokeObjectURL(u)});
+function limpar(){clearTimeout(lease);p++;s++;ctl.limpar();}
+function renovar(){clearTimeout(lease);lease=setTimeout(()=>{limpar();fase.textContent='Capa indisponível.';},9500);}
+async function atualizar(){limpar(); const t=p;
+  fase.textContent='Consultando a capa de teste…';
+  const estado=await ctl.atualizar(conf.id);
+  if(t!==p)return;
+  if(estado==='institucional'){
+    try{await capa.decode();}catch(_){if(t===p){limpar();fase.textContent='Capa indisponível.';}return;}
+    if(t!==p)return;
+    if(capa.naturalWidth<=0||capa.naturalHeight<=0){limpar();fase.textContent='Capa indisponível.';return;}
+    capa.hidden=false;renovar();
+  }
+  fase.textContent=estado==='institucional'?'Capa fictícia exibida.':'Capa indisponível.';
+}
+window.addEventListener('pagehide',limpar);
+window.addEventListener('pageshow',atualizar);
+document.addEventListener('visibilitychange',()=>document.hidden?limpar():atualizar());
+$('verificar').addEventListener('click',atualizar);
+setInterval(async()=>{if(document.hidden||capa.hidden||conferindo)return;conferindo=true;const t=++s;
+ const fresh=await ctl.compartilhar(conf.id);
+ if(t===s){if(fresh)renovar();else{limpar();fase.textContent='Capa indisponível.';}}conferindo=false;
+},5000);
+</script></html>
