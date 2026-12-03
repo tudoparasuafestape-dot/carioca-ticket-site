@@ -99,12 +99,12 @@
         try {
           // Validate in the current visible document. A foreground blank tab
           // would invalidate the catalog lease and detach this control on mobile.
-          var url = await resolveShareUrl(entry.destination.eventId);
+          var url = entry.destination.resolveUrl ? await entry.destination.resolveUrl() : await resolveShareUrl(entry.destination.eventId);
           // close() clears .open synchronously; the close event may still be queued.
           var dialog = link.closest('dialog');
           if (dialog && !dialog.open) return;
           if (document.hidden || whatsAppLinks.get(link) !== entry || !link.isConnected || link.closest('[inert]')) return;
-          if (url === eventPublicUrl()) { shareUnavailable(link); return; }
+          if (!url || url === eventPublicUrl()) { shareUnavailable(link); return; }
           var message = eventText(entry.destination) + ' ' + url;
           // Same-tab app handoff avoids popup blocking after async validation.
           // No href is retained; every click must pass fresh evidence again.
@@ -126,13 +126,13 @@
   // Public data only. No current query string, form fields or recipient number.
   window.CTPublicShare = {
     resolveEventUrl: resolveShareUrl,
-    eventWhatsApp: function (link, event, id, onClick) {
+    eventWhatsApp: function (link, event, id, onClick, resolveUrl) {
       function clean(value) { return typeof value === 'string' ? value.trim() : ''; }
       if (!link || !event || !clean(id)) return;
       mountWhatsApp(link, { event:true, eventId:clean(id), title:clean(event.nome) || 'Carioca Ticket',
         date:[clean(event.data), clean(event.horario)].filter(Boolean).join(' · '),
         venue:[clean(event.local), clean(event.cidade), clean(event.uf)].filter(Boolean).join(' · '),
-        url:eventPublicUrl(id) }, onClick);
+        url:eventPublicUrl(id), resolveUrl:typeof resolveUrl==='function'?resolveUrl:null }, onClick);
     },
     clearEventWhatsApp: function (link) {
       if (link) { whatsAppLinks.delete(link); link.hidden = true; link.removeAttribute('href');

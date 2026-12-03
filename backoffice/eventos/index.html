@@ -60,6 +60,47 @@ function renderList(){
  $('list').querySelectorAll('[data-id]').forEach(function(b){b.addEventListener('click',function(){select(this.dataset.id)})})
 }
 function select(id){state.selected=state.list.find(function(x){return String(x.eventoId)===String(id)})||null;renderList();renderDetail()}
+var ctCapaMasterGeracao=0;
+function revisarPrimeiraCapaMaster(eventoId) {
+  var mine=++ctCapaMasterGeracao;
+  var host=document.createElement('section'),h=document.createElement('h3'),status=document.createElement('p');
+  h.textContent='Primeira capa';status.setAttribute('role','status');status.textContent='Consultando a situação da capa…';
+  host.className='note';host.hidden=true;host.append(h,status);$('detail').appendChild(host);
+  var same=()=>mine===ctCapaMasterGeracao&&state.selected?.eventoId===eventoId&&host.isConnected;
+  rpc('ctEventoCapaRevisaoMasterObterPROD',[state.session.token,eventoId]).then(function(r){
+    if(!same())return;
+    if(r?.ok!==true||r.eventId!==eventoId){host.remove();return;}
+    host.hidden=false;
+    if(r.estado!=='AGUARDANDO_APROVACAO'){
+      status.textContent={SEM_ANEXO:'Nenhuma capa enviada.',ENVIO_PENDENTE:'Envio ainda não confirmado.',APROVADA_PRIVADA:'Capa aprovada. Isso não abre vendas.',BIBLIOTECA_EXISTENTE:'Este evento já tem uma capa aprovada.'}[r.estado]||'Situação indisponível.';
+      return;
+    }
+    if(typeof r.image!=='string'||r.image.length>5600000||!/^[A-Za-z0-9+/]+=*$/.test(r.image)||!/^[a-f0-9]{64}$/.test(r.sha)||!/^[A-Za-z0-9_-]{16,90}$/.test(r.revision))return;
+    var im=document.createElement('img'),box=document.createElement('input'),labelBox=document.createElement('label'),b=document.createElement('button');
+    im.alt='Capa privada enviada para revisão';im.style.cssText='display:block;max-width:100%;max-height:230px;object-fit:contain';
+    box.type='checkbox';labelBox.append(box,' Conferi esta imagem');b.type='button';b.className='btn gold';b.textContent='Aprovar esta capa';
+    b.disabled=true;box.disabled=true;status.textContent='Confira o rascunho. Aprovar a imagem não autoriza vendas.';
+    im.addEventListener('load',function(){if(same())box.disabled=false});
+    im.addEventListener('error',function(){if(same())status.textContent='Não foi possível abrir a prévia da capa.'});
+    box.onchange=function(){b.disabled=!box.checked;};
+    b.onclick=async function(){
+      if(!same()||b.disabled||!box.checked)return;
+      b.disabled=true;box.disabled=true;status.textContent='Registrando a aprovação da capa…';
+      try{
+        var out=await rpc('ctEventoCapaRevisaoMasterAprovarPROD',[state.session.token,{eventId:eventoId,revision:r.revision,sha:r.sha,confirmed:true}]);
+        if(!same())return;
+        if(out?.ok!==true||out.revision!==r.revision){
+          status.textContent='A revisão pode ter mudado. Abra novamente o evento antes de aprovar.';
+          return;
+        }
+        status.textContent='Capa aprovada. Venda e visibilidade não foram alteradas.';
+        im.removeAttribute('src');im.remove();labelBox.remove();b.remove();
+      }catch(_){if(same())status.textContent='A aprovação não foi confirmada. Abra o evento novamente.'}
+    };
+    host.append(im,labelBox,b);im.src='data:image/png;base64,'+r.image;
+  }).catch(function(){if(same()&&host.hidden)host.remove();});
+}
+
 function renderDetail(){
  var x=state.selected;if(!x){$('detail').innerHTML='<div class="empty">Selecione um evento.</div>';return}
  $('detailBadge').textContent=label(x.riscoStatus);$('detailBadge').className='badge '+badge(x.riscoStatus);
@@ -75,6 +116,7 @@ function renderDetail(){
  commercialOriginEditor(x)+
  actions(x);
  $('detail').innerHTML=html;
+ revisarPrimeiraCapaMaster(x.eventoId);
  $('detail').querySelectorAll('[data-action]').forEach(function(b){b.addEventListener('click',function(){openDecision(this.dataset.action)})});
  var saveOrigin=$('saveCommercialOrigin');if(saveOrigin)saveOrigin.addEventListener('click',saveCommercialOrigin);
  var originSelect=$('commercialOriginSelect');if(originSelect)originSelect.addEventListener('change',toggleCommercialReference);
