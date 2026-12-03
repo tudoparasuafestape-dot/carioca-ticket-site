@@ -1,0 +1,24 @@
+name: Portal Financeiro - Revisao Master
+on:
+  pull_request:
+    paths:
+      - 'backoffice/eventos/index.html'
+      - 'assets/ct-master-financeiro-v2.js'
+      - 'assets/ct-master-conferencia-v2.js'
+      - 'assets/ct-master-conferencia-leitura-v2.js'
+      - 'tests/ct-master-conferencia-leitura-v2.test.cjs'
+      - 'tests/ct-master-conferencia-v2.browser.cjs'
+      - 'tests/ct-master-financeiro-v2.browser.cjs'
+      - '.github/workflows/ct-financeiro-master-revisao.yml'
+permissions:
+  contents: read
+jobs:
+  master-mobile-mock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install pinned browser test dependencies
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Contracts and isolated Backoffice mobile test
+        run: npm run test:contracts && node --test tests/ct-master-financeiro-v2.browser.cjs tests/ct-master-conferencia-v2.browser.cjs tests/ct-master-conferencia-leitura-v2.test.cjs
