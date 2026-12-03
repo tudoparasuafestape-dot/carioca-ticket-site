@@ -817,7 +817,7 @@
       }
 
       function showError(msg,retryable,reference){
-        limparCapaInline();
+        if(typeof limparCapaInline === "function") limparCapaInline();
         state.temporalNeedsFullRender=true;
         if(window.CTEventUber)window.CTEventUber.clear();
         if(window.CTPublicShare)window.CTPublicShare.clearEventWhatsApp($('shareWhatsAppAction'));
@@ -1085,7 +1085,7 @@
         eventNotice.textContent=tr('Consulte');
       }
       function eventTemporalFailure(){
-        limparCapaInline();
+        if(typeof limparCapaInline === "function") limparCapaInline();
         state.temporalFailed=true;
         staleEventOffer();eventRetry.hidden=false;
         eventNotice.textContent=tr('Não foi possível carregar o evento agora. Tente novamente em alguns instantes.');
@@ -1109,7 +1109,7 @@
         if(eventRefreshWanted){eventRefreshWanted=false;scheduleEventRefresh();}
       }
       function suspendEventOffer(){
-        limparCapaInline();
+        if(typeof limparCapaInline === "function") limparCapaInline();
         if(eventLease)eventLease.invalidate('suspended');
         if(state.eventoId)staleEventOffer();
       }

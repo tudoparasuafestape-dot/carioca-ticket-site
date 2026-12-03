@@ -833,7 +833,7 @@
       }
 
       function showError(msg,retryable,reference){
-        limparCapaInline();
+        if(typeof limparCapaInline === "function") limparCapaInline();
         state.temporalNeedsFullRender=true;
         if(window.CTEventUber)window.CTEventUber.clear();
         if(window.CTPublicShare)window.CTPublicShare.clearEventWhatsApp($('shareWhatsAppAction'));
@@ -1168,7 +1168,7 @@
         eventNotice.textContent=tr('Consulte');
       }
       function eventTemporalFailure(){
-        limparCapaInline();
+        if(typeof limparCapaInline === "function") limparCapaInline();
         state.temporalFailed=true;
         staleEventOffer();eventRetry.hidden=false;
         eventNotice.textContent=canNavigateHerminhoCheckout()
@@ -1196,7 +1196,7 @@
       }
       var herminhoOfferSuspended=false;
       function suspendEventOffer(){
-        limparCapaInline();
+        if(typeof limparCapaInline === "function") limparCapaInline();
         if(state.eventoId==='EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A'){
           if(herminhoOfferSuspended)return;
           herminhoOfferSuspended=true;
