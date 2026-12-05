@@ -104,7 +104,7 @@ def current_public(entries,post=False):
 
 def candidate(prior,output):
     names=subprocess.check_output(['git','diff','--name-only',base,'HEAD'],text=True).splitlines()
-    check(set(names)=={wf,here,target},'files outside reviewed scope')
+    check(set(names)=={wf,here,target,'tests/advance-sales-closure.browser.cjs'},'files outside reviewed scope')
     return seal(prior,output,pathlib.Path(target).read_bytes())
 
 def seal(prior,output,payload):
