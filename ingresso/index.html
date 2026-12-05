@@ -319,6 +319,7 @@
           '<div class="info">'+
             '<div><small data-checkout-text="Participante">Participante</small><strong>'+esc(t.nome||'—')+'</strong></div>'+
             '<div><small data-checkout-text="Ingresso">Ingresso</small><strong>'+esc([t.tipo,t.lote].filter(Boolean).join(' · ')||'—')+'</strong></div>'+
+            ((t.tipoVestuario==='abada'||t.tipoVestuario==='camisa')&&/^(?:P|M|G|GG)$/.test(String(t.tamanhoVestuario||''))?'<div data-ct-tamanho-vestuario><small data-checkout-text="'+(t.tipoVestuario==='abada'?'Tamanho do abadá':'Tamanho da camisa')+'">'+(t.tipoVestuario==='abada'?'Tamanho do abadá':'Tamanho da camisa')+'</small><strong>'+esc(t.tamanhoVestuario)+'</strong></div>':'')+
             '<div><small data-checkout-text="Data">Data</small><strong>'+esc([e.data,e.horario].filter(Boolean).join(' · ')||'—')+'</strong></div>'+
             '<div><small data-checkout-text="Local">Local</small><strong>'+esc([e.local,e.cidade,e.uf].filter(Boolean).join(' · ')||'—')+'</strong></div>'+
           '</div>'+
@@ -398,4 +399,5 @@
   </script>
 </body>
 </html>
+
 
