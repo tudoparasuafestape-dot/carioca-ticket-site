@@ -312,6 +312,7 @@
         </div>
       </div>
       <div id="participants"></div>
+      <div id="tamanhos-vestuario" hidden></div>
     </section>
 
     <section id="buyerPanel" class="panel">
@@ -1118,6 +1119,7 @@
         if(!catalogLease||!catalogLease.isFresh()){temporalStale();scheduleCatalogRefresh();return;}
         var q=quantity();
         el.quantity.value=q;
+        renderVestuario(q);
         if(!state.type||!state.lot){
           ++state.feeSeq;
           if(state.feeTimer){clearTimeout(state.feeTimer);state.feeTimer=null;}
@@ -1308,6 +1310,48 @@
         },180);
       }
 
+      function tipoVestuario(){
+        if(!state.type||!state.lot||Number(state.type.capacidadePorVenda||1)!==1)return '';
+        var tipo=state.type.tipoVestuario;
+        return tipo==='abada'||tipo==='camisa'?tipo:'';
+      }
+
+      function renderVestuario(quantidade){
+        var painel=document.getElementById('tamanhos-vestuario');
+        var tipo=tipoVestuario();
+        painel.hidden=!tipo;
+        if(!tipo)return;
+        var chave=JSON.stringify([state.eventId,state.type.id,tipo]);
+        var qtd=String(quantidade);
+        if(painel.dataset.tipo===chave&&painel.dataset.quantidade===qtd)return;
+        var anteriores=painel.dataset.tipo===chave?lerTamanhosVestuario():[];
+        painel.dataset.tipo=chave;
+        painel.dataset.quantidade=qtd;
+        painel.replaceChildren();
+        for(var i=0;i<quantidade;i++){
+          var campo=document.createElement('div');
+          var label=document.createElement('label');
+          var seletor=document.createElement('select');
+          var id='tamanho-vestuario-'+(i+1);
+          var mensagem=tipo==='abada'?'Tamanho do abadá {count}':'Tamanho da camisa {count}';
+          label.htmlFor=id;
+          checkoutUiFormat(label,mensagem,{count:i+1});
+          seletor.id=id;
+          ['', 'P','M','G','GG'].forEach(function(valor){
+            var op=document.createElement('option');
+            op.value=valor;
+            if(valor)op.textContent=valor;else checkoutUiFormat(op,'Selecione',{});
+            seletor.appendChild(op);
+          });
+          seletor.value=anteriores[i]||'';
+          campo.append(label,seletor);painel.append(campo);
+        }
+      }
+
+      function lerTamanhosVestuario(){
+        return Array.from(document.querySelectorAll('#tamanhos-vestuario select'),function(select){return select.value;});
+      }
+
       function renderParticipants(count){
         var existing=[];
         el.participants.querySelectorAll('.participant').forEach(function(box){
@@ -1349,6 +1393,10 @@
         var bad=false;
         el.participants.querySelectorAll('[data-name]').forEach(function(i){if(String(i.value||'').trim().length<2)bad=true;});
         if(bad)return 'Informe o nome de todos os participantes.';
+        if(tipoVestuario()){
+          var tamanhos=lerTamanhosVestuario();
+          if(tamanhos.length!==q||tamanhos.some(function(t){return ['P','M','G','GG'].indexOf(t)<0;}))return 'Selecione um tamanho para cada peça.';
+        }
         return '';
       }
 
@@ -1476,6 +1524,7 @@
           politicaRevisaoVista:state.feeRevision,
           idempotenciaChave:getOrCreateIdempotency()
         };
+        if(tipoVestuario())payload.tamanhosVestuario=lerTamanhosVestuario();
         // Consent only: the server still recalculates authoritative amounts.
         if(feeConsent){
           payload.politicaSubtotalVisto=feeConsent.subtotal;
