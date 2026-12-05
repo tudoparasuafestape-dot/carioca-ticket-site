@@ -57,16 +57,16 @@
     var active = [H.filters.location && label, rangeLabel, H.filters.category,H.filters.genre,atalho&&atalho[0]].filter(Boolean);
     $('active-filters').hidden = !active.length;
     $('active-filters').replaceChildren();
-    [[H.filters.location && label, 'pt-BR'], [rangeLabel, H.locale], [category.text, category.language],[H.filters.genre,'pt-BR'],[atalho&&atalho[0],'pt-BR']].filter(function (part) { return part[0]; }).forEach(function (part, index) {
+    [[H.filters.location && label, 'pt-BR'], [rangeLabel, H.locale], [category.text, category.language],[H.filters.genre&&H.t('taxonomyGenre_'+taxonomy.genres.indexOf(H.filters.genre)),H.locale],[atalho&&H.t('taxonomyShortcut_'+atalho[1]),H.locale]].filter(function (part) { return part[0]; }).forEach(function (part, index) {
       if (index) $('active-filters').appendChild(document.createTextNode(' · '));
       var span = document.createElement('span'); span.textContent = part[0]; span.lang = part[1]; span.setAttribute('translate', 'no'); $('active-filters').appendChild(span);
     });
   }
   var genreSelect=$('ct-genre-filter'), shortcutsNode=$('ct-event-shortcuts');
   var taxonomy=window.CTTaxonomia || {genres:[],shortcuts:[],list:function(){return [];},shortcut:function(){return false;}};
-  taxonomy.genres.forEach(function(g){var el=document.createElement('option');el.value=g;el.textContent=g;genreSelect.appendChild(el);});
+  taxonomy.genres.forEach(function(g,i){var el=document.createElement('option');el.value=g;el.dataset.i18n='taxonomyGenre_'+i;el.textContent=H.t(el.dataset.i18n)||g;el.lang=H.locale;genreSelect.appendChild(el);});
   genreSelect.addEventListener('change',function(){H.filters.genre=this.value;H.changed();});
-  taxonomy.shortcuts.forEach(function(pair){var el=document.createElement('button');el.type='button';el.dataset.ctAtalho=pair[1];el.textContent=pair[0];el.setAttribute('aria-pressed','false');
+  taxonomy.shortcuts.forEach(function(pair){var el=document.createElement('button');el.type='button';el.dataset.ctAtalho=pair[1];el.dataset.i18n='taxonomyShortcut_'+pair[1];el.textContent=H.t(el.dataset.i18n)||pair[0];el.lang=H.locale;el.setAttribute('aria-pressed','false');
     el.addEventListener('click',function(){H.filters.shortcut=H.filters.shortcut===pair[1]?'':pair[1];H.filters.category='';H.filters.genre='';H.changed();});
     shortcutsNode.appendChild(el);
   });
