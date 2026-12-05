@@ -295,6 +295,7 @@
   <script src="/assets/public-privacy.js?v=20261010-1" defer></script>
   <script src="/assets/public-catalog-clock.js?v=20261021-eligibility-exclusive1"></script>
   <script src="/assets/advance-sales.js?v=20261016-encerrado1"></script>
+<script src="/assets/ct-taxonomia.js?v=ct-taxonomia-v1"></script>
 </head>
 <body class="ct-event">
 <script>
@@ -477,7 +478,7 @@
         </div>
 
         <div class="event-copy">
-          <div id="category" class="eyebrow">Evento Carioca Ticket</div>
+          <div id="category" class="eyebrow">Evento Carioca Ticket</div><p id="event-genres" class="eyebrow" hidden></p>
           <h1 id="eventName">Evento</h1>
           <p id="shortDescription" class="lead"></p>
 
@@ -857,6 +858,8 @@
         }
         display('producer',v.realizacao,'Produção do evento');
         display('category',v.categoria,'Evento Carioca Ticket');
+        var genresElement=document.getElementById('event-genres'),selectedGenres=window.CTTaxonomia ? CTTaxonomia.list(v) : [];
+        if(genresElement){genresElement.textContent=selectedGenres.join(' · ');genresElement.hidden=!selectedGenres.length;}
         display('highlight',v.destaque,'Uma experiência para viver.');
         display('longDescription',v.descricaoCompleta||v.descricaoCurta,'Confira as informações do evento e garanta seu ingresso.');
         display('notes',v.observacoes,'Apresente o QR Code do ingresso digital na entrada.');

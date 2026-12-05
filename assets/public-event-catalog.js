@@ -104,6 +104,8 @@
         kicker.lang = category.language; kicker.setAttribute('translate', 'no');
         body.appendChild(kicker);
       }
+      var generos=window.CTTaxonomia ? CTTaxonomia.list(visual) : [];
+      if(generos.length) body.appendChild(original(node('p','catalog-meta',generos.join(' · '))));
       var heading = node('h3', 'catalog-title');
       var titleLink = original(node('a', '', event.nome));
       titleLink.id = token + '-title';
@@ -201,7 +203,7 @@
 
       var filtered = events.filter(function (event) {
         var visual = event.visual || {};
-        if (query && !searchText.has(event.id)) searchText.set(event.id, normalize([event.nome, event.data, event.horario, event.local, event.cidade, event.uf, visual.categoria, I && I.categoryLabel ? I.categoryLabel(visual.categoria).text : '', visual.descricaoCurta].filter(Boolean).join(' ')));
+        if (query && !searchText.has(event.id)) searchText.set(event.id, normalize([event.nome, event.data, event.horario, event.local, event.cidade, event.uf, visual.categoria, I && I.categoryLabel ? I.categoryLabel(visual.categoria).text : '', visual.descricaoCurta, (window.CTTaxonomia ? CTTaxonomia.list(visual).join(' ') : '')].filter(Boolean).join(' ')));
         var matchesQuery = !query || searchText.get(event.id).includes(query);
         var matchesLocation = !locationQuery || normalize([event.local, event.cidade, event.uf].filter(Boolean).join(' ')).includes(locationQuery);
         return matchesQuery && matchesLocation && (!H || H.matches(event, true));
@@ -218,7 +220,7 @@
       grid.replaceChildren(fragment);
       count.textContent = tr(filtered.length === 1 ? 'availableOne' : 'availableMany', filtered.length + (filtered.length === 1 ? ' evento disponível para compra.' : ' eventos disponíveis para compra.'), { n: filtered.length });
       empty.hidden = !events.length || !!filtered.length;
-      feedback.textContent = (query || locationQuery || (H && (H.filters.location || H.filters.period !== 'all' || H.filters.category))) && events.length ? (filtered.length ? tr(filtered.length === 1 ? 'foundOne' : 'foundMany', filtered.length + (filtered.length === 1 ? ' evento encontrado.' : ' eventos encontrados.'), { n: filtered.length }) : tr('noMatch', 'Nenhum evento encontrado para essa pesquisa.')) : '';
+      feedback.textContent = (query || locationQuery || (H && (H.filters.location || H.filters.period !== 'all' || H.filters.category || H.filters.genre || H.filters.shortcut))) && events.length ? (filtered.length ? tr(filtered.length === 1 ? 'foundOne' : 'foundMany', filtered.length + (filtered.length === 1 ? ' evento encontrado.' : ' eventos encontrados.'), { n: filtered.length }) : tr('noMatch', 'Nenhum evento encontrado para essa pesquisa.')) : '';
       status.hidden = !!events.length;
       if (!events.length) message.textContent = tr('emptyCatalog', 'Nenhum evento disponível no momento. Volte em breve para conferir a agenda.');
       if (H) H.updateCategories(events);

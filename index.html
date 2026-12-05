@@ -32,7 +32,8 @@
   <link rel="prefetch" href="/produtor/" as="document">
   <link rel="stylesheet" href="/assets/demo-event.css?v=20261016-demo1">
   <script src="/assets/public-catalog-clock.js?v=20261021-eligibility-exclusive1" defer></script>
-  <script src="/assets/public-event-catalog.js?v=20261030-resume-loading1" defer></script>
+  <script src="/assets/ct-taxonomia.js?v=ct-taxonomia-v1"></script>
+  <script src="/assets/public-event-catalog.js?v=ct-taxonomia-v1" defer></script>
   <script src="/pwa-register.js" defer></script>
   <script src="/assets/home-install.js?v=20261009-install-social1" defer></script>
   <link rel="stylesheet" href="/assets/public-share.css?v=20261030-dialog1">
@@ -111,6 +112,8 @@
       </div>
       <div id="no-events" class="no-events" hidden><strong data-i18n="noResults">Nenhum evento encontrado.</strong><p data-i18n="noResultsHelp">Mantenha sua escolha ou limpe os filtros para ver outros eventos.</p><button id="clear-event-search" type="button" data-i18n="clearSearch">Limpar pesquisa</button></div>
       <p data-i18n="producerOriginal" id="producer-language-note" class="source-note" hidden>Nomes e descrições dos eventos são apresentados no idioma original do organizador.</p>
+      <nav class="collections" aria-label="Atalhos de eventos" data-i18n-aria-label="taxonomyNav"><div id="ct-event-shortcuts" class="category-choices"></div></nav>
+      <div class="collections"><label for="ct-genre-filter" data-i18n="taxonomyGenre">Filtrar por gênero</label> <select id="ct-genre-filter"><option value="" data-i18n="taxonomyAllGenres">Todos os gêneros</option></select></div>
       <div id="collections" class="collections" hidden><h2 data-i18n="collections">Explore por categoria</h2><div id="category-choices" class="category-choices"></div></div>
       <noscript><p>Ative o JavaScript para consultar os eventos disponíveis. <a href="/ajuda/">Acesse a Central de Ajuda</a>.</p></noscript>
     </section>
@@ -135,8 +138,8 @@
     <div class="footer-contact"><h2 data-i18n="contact" class="footer-title">Contato</h2><a href="mailto:contato@cariocaticket.com.br">contato@cariocaticket.com.br</a><a class="footer-social-link" href="https://instagram.com/cariocaticketbr" target="_blank" rel="noopener noreferrer"><svg class="footer-social-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle class="instagram-flash" cx="17.5" cy="6.5" r="1"/></svg><span><span class="footer-network-name" lang="en" translate="no">Instagram</span> <span class="sr-only" translate="no">@cariocaticketbr</span></span></a><a class="footer-social-link" href="https://www.facebook.com/people/Carioca-Ticket/61594788204677/" target="_blank" rel="noopener noreferrer"><svg class="footer-social-icon facebook-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 21v-8h3l.5-4H14V7c0-1.1.3-2 2-2h2V1.4A25 25 0 0 0 15 1c-3 0-5 1.8-5 5v3H7v4h3v8Z"/></svg><span class="footer-network-name" lang="en" translate="no">Facebook</span></a><a href="/sobre/" ><span data-i18n="about">Sobre a Carioca Ticket</span></a><span>cariocaticket.com.br</span></div>
     </div><div class="shell footer-bottom" data-i18n="copyright">© 2026 Carioca Ticket. Todos os direitos reservados.</div></footer>
   <script src="/assets/public-i18n.js?v=20261009-public-language" defer></script>
-  <script src="/assets/home-i18n.js?v=20261016-demo1" defer></script>
-  <script src="/assets/home-controls.js?v=20261009-local-location1" defer></script>
+  <script src="/assets/home-i18n.js?v=ct-taxonomia-v1" defer></script>
+  <script src="/assets/home-controls.js?v=ct-taxonomia-v1" defer></script>
   <script src="/assets/home-location.js?v=20261009-local-location1" defer></script>
   <script src="/assets/home-advertisements.js?v=20261009-home-links-compact-ads3" defer></script>
   <script src="/assets/home-navigation.js?v=20261009-i18n2-menu1" defer></script>

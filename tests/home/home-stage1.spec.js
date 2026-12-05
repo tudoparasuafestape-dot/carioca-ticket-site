@@ -562,8 +562,13 @@ test('home controls have unique IDs after composition', async ({ page }) => {
 
 test('all dictionaries have complete keys and interpolation tokens; shared words are intentional', () => {
   const sameWords = {
-    'en-US': ['menuLabel', 'pix', 'checkin', 'legal'],
-    es: ['theme', 'mode', 'light', 'explore', 'login', 'language', 'larger', 'agenda', 'filters', 'thisWeek', 'pix', 'events', 'legal', 'foundOne', 'foundMany', 'viewEvent', 'adPause'],
+    // Curated terms can correctly have the same spelling across locales.
+    'en-US': ['menuLabel', 'pix', 'checkin', 'legal', 'taxonomyShortcut_cinemas',
+      'taxonomyGenre_5', 'taxonomyGenre_7', 'taxonomyGenre_10', 'taxonomyGenre_16', 'taxonomyGenre_20'],
+    es: ['theme', 'mode', 'light', 'explore', 'login', 'language', 'larger', 'agenda', 'filters', 'thisWeek', 'pix', 'events', 'legal', 'foundOne', 'foundMany', 'viewEvent', 'adPause',
+      'taxonomyShortcut_musica', 'taxonomyShortcut_carnaval', 'taxonomyShortcut_teatro',
+      'taxonomyGenre_1', 'taxonomyGenre_7', 'taxonomyGenre_10', 'taxonomyGenre_12', 'taxonomyGenre_13',
+      'taxonomyGenre_15', 'taxonomyGenre_16', 'taxonomyGenre_20'],
     'zh-Hans': ['pix']
   };
   const base = dictionaries['pt-BR'];

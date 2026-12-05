@@ -1,0 +1,227 @@
+--- a/assets/home-i18n.js
++++ b/assets/home-i18n.js
+@@ -3,6 +3,40 @@
+   // Interface copy and curated category labels only. Producer names, places and descriptions stay original.
+   var dictionaries = {
+   "pt-BR": {
++      "taxonomyNav": "Atalhos de eventos",
++      "taxonomyGenre": "Filtrar por gênero",
++      "taxonomyAllGenres": "Todos os gêneros",
++      "taxonomyShortcut_stand-up": "Stand Up Comedy",
++      "taxonomyShortcut_musica": "Música",
++      "taxonomyShortcut_festas": "Festas e shows",
++      "taxonomyShortcut_espetaculos": "Espetáculos",
++      "taxonomyShortcut_danca": "Dança",
++      "taxonomyShortcut_carnaval": "Carnaval",
++      "taxonomyShortcut_cinemas": "Cinemas",
++      "taxonomyShortcut_teatro": "Teatro",
++      "taxonomyGenre_0": "Ação",
++      "taxonomyGenre_1": "Biográfico",
++      "taxonomyGenre_2": "Comédia",
++      "taxonomyGenre_3": "Comédia dramática",
++      "taxonomyGenre_4": "Contação",
++      "taxonomyGenre_5": "Cult",
++      "taxonomyGenre_6": "Dança",
++      "taxonomyGenre_7": "Drama",
++      "taxonomyGenre_8": "Educação",
++      "taxonomyGenre_9": "Espírita",
++      "taxonomyGenre_10": "Experimental",
++      "taxonomyGenre_11": "Experiência",
++      "taxonomyGenre_12": "Ilusionismo",
++      "taxonomyGenre_13": "Infantil",
++      "taxonomyGenre_14": "Instalação",
++      "taxonomyGenre_15": "Literatura",
++      "taxonomyGenre_16": "Musical",
++      "taxonomyGenre_17": "Mágica",
++      "taxonomyGenre_18": "Música Instrumental",
++      "taxonomyGenre_19": "Oficina",
++      "taxonomyGenre_20": "Performance",
++      "taxonomyGenre_21": "Show de Música",
++      "taxonomyGenre_22": "Stand up comedy",
+     "demoLabel": "DEMONSTRAÇÃO",
+     "demoTitle": "Conheça um evento demonstrativo",
+     "demoCopy": "Explore uma página de exemplo, com informações, mapa e Waze. Sem data marcada, venda ou emissão de ingressos.",
+@@ -181,6 +215,40 @@
+     "installDismiss": "Agora não"
+   },
+   "en-US": {
++      "taxonomyNav": "Event shortcuts",
++      "taxonomyGenre": "Filter by genre",
++      "taxonomyAllGenres": "All genres",
++      "taxonomyShortcut_stand-up": "Stand-up comedy",
++      "taxonomyShortcut_musica": "Music",
++      "taxonomyShortcut_festas": "Parties and shows",
++      "taxonomyShortcut_espetaculos": "Performing arts",
++      "taxonomyShortcut_danca": "Dance",
++      "taxonomyShortcut_carnaval": "Carnival",
++      "taxonomyShortcut_cinemas": "Cinemas",
++      "taxonomyShortcut_teatro": "Theatre",
++      "taxonomyGenre_0": "Action",
++      "taxonomyGenre_1": "Biography",
++      "taxonomyGenre_2": "Comedy",
++      "taxonomyGenre_3": "Comedy drama",
++      "taxonomyGenre_4": "Storytelling",
++      "taxonomyGenre_5": "Cult",
++      "taxonomyGenre_6": "Dance",
++      "taxonomyGenre_7": "Drama",
++      "taxonomyGenre_8": "Education",
++      "taxonomyGenre_9": "Spiritist",
++      "taxonomyGenre_10": "Experimental",
++      "taxonomyGenre_11": "Experience",
++      "taxonomyGenre_12": "Illusion",
++      "taxonomyGenre_13": "Children",
++      "taxonomyGenre_14": "Installation",
++      "taxonomyGenre_15": "Literature",
++      "taxonomyGenre_16": "Musical",
++      "taxonomyGenre_17": "Magic",
++      "taxonomyGenre_18": "Instrumental music",
++      "taxonomyGenre_19": "Workshop",
++      "taxonomyGenre_20": "Performance",
++      "taxonomyGenre_21": "Live music",
++      "taxonomyGenre_22": "Stand-up comedy",
+     "demoLabel": "DEMONSTRATION",
+     "demoTitle": "Explore a demonstration event",
+     "demoCopy": "Explore a sample page with information, a map and Waze. No scheduled event, ticket sales or ticket issuance.",
+@@ -359,6 +427,40 @@
+     "installDismiss": "Not now"
+   },
+   "es": {
++      "taxonomyNav": "Atajos de eventos",
++      "taxonomyGenre": "Filtrar por género",
++      "taxonomyAllGenres": "Todos los géneros",
++      "taxonomyShortcut_stand-up": "Comedia en vivo",
++      "taxonomyShortcut_musica": "Música",
++      "taxonomyShortcut_festas": "Fiestas y espectáculos",
++      "taxonomyShortcut_espetaculos": "Artes escénicas",
++      "taxonomyShortcut_danca": "Danza",
++      "taxonomyShortcut_carnaval": "Carnaval",
++      "taxonomyShortcut_cinemas": "Cines",
++      "taxonomyShortcut_teatro": "Teatro",
++      "taxonomyGenre_0": "Acción",
++      "taxonomyGenre_1": "Biográfico",
++      "taxonomyGenre_2": "Comedia",
++      "taxonomyGenre_3": "Comedia dramática",
++      "taxonomyGenre_4": "Narración",
++      "taxonomyGenre_5": "De culto",
++      "taxonomyGenre_6": "Danza",
++      "taxonomyGenre_7": "Drama",
++      "taxonomyGenre_8": "Educación",
++      "taxonomyGenre_9": "Espiritista",
++      "taxonomyGenre_10": "Experimental",
++      "taxonomyGenre_11": "Experiencia",
++      "taxonomyGenre_12": "Ilusionismo",
++      "taxonomyGenre_13": "Infantil",
++      "taxonomyGenre_14": "Instalación",
++      "taxonomyGenre_15": "Literatura",
++      "taxonomyGenre_16": "Musical",
++      "taxonomyGenre_17": "Magia",
++      "taxonomyGenre_18": "Música instrumental",
++      "taxonomyGenre_19": "Taller",
++      "taxonomyGenre_20": "Performance",
++      "taxonomyGenre_21": "Música en directo",
++      "taxonomyGenre_22": "Comedia en vivo",
+     "demoLabel": "DEMOSTRACIÓN",
+     "demoTitle": "Conoce un evento de demostración",
+     "demoCopy": "Explora una página de ejemplo con información, mapa y Waze. Sin fecha programada, venta ni emisión de entradas.",
+@@ -537,6 +639,40 @@
+     "installDismiss": "Ahora no"
+   },
+   "zh-Hans": {
++      "taxonomyNav": "活动快捷入口",
++      "taxonomyGenre": "按类型筛选",
++      "taxonomyAllGenres": "所有类型",
++      "taxonomyShortcut_stand-up": "单口喜剧",
++      "taxonomyShortcut_musica": "音乐",
++      "taxonomyShortcut_festas": "派对和演出",
++      "taxonomyShortcut_espetaculos": "表演艺术",
++      "taxonomyShortcut_danca": "舞蹈",
++      "taxonomyShortcut_carnaval": "狂欢节",
++      "taxonomyShortcut_cinemas": "电影院",
++      "taxonomyShortcut_teatro": "戏剧",
++      "taxonomyGenre_0": "动作",
++      "taxonomyGenre_1": "传记",
++      "taxonomyGenre_2": "喜剧",
++      "taxonomyGenre_3": "悲喜剧",
++      "taxonomyGenre_4": "故事讲述",
++      "taxonomyGenre_5": "邪典",
++      "taxonomyGenre_6": "舞蹈",
++      "taxonomyGenre_7": "剧情",
++      "taxonomyGenre_8": "教育",
++      "taxonomyGenre_9": "灵性主义",
++      "taxonomyGenre_10": "实验",
++      "taxonomyGenre_11": "体验",
++      "taxonomyGenre_12": "幻术",
++      "taxonomyGenre_13": "儿童",
++      "taxonomyGenre_14": "装置艺术",
++      "taxonomyGenre_15": "文学",
++      "taxonomyGenre_16": "音乐剧",
++      "taxonomyGenre_17": "魔术",
++      "taxonomyGenre_18": "器乐",
++      "taxonomyGenre_19": "工作坊",
++      "taxonomyGenre_20": "行为表演",
++      "taxonomyGenre_21": "现场音乐",
++      "taxonomyGenre_22": "单口喜剧",
+     "demoLabel": "演示",
+     "demoTitle": "了解活动演示页面",
+     "demoCopy": "浏览包含活动信息、地图和 Waze 的示例页面。本页面不安排活动、不售票，也不出票。",
+--- a/assets/public-event-catalog.js
++++ b/assets/public-event-catalog.js
+@@ -104,6 +104,8 @@
+         kicker.lang = category.language; kicker.setAttribute('translate', 'no');
+         body.appendChild(kicker);
+       }
++      var generos=window.CTTaxonomia ? CTTaxonomia.list(visual) : [];
++      if(generos.length) body.appendChild(original(node('p','catalog-meta',generos.join(' · '))));
+       var heading = node('h3', 'catalog-title');
+       var titleLink = original(node('a', '', event.nome));
+       titleLink.id = token + '-title';
+@@ -201,7 +203,7 @@
+ 
+       var filtered = events.filter(function (event) {
+         var visual = event.visual || {};
+-        if (query && !searchText.has(event.id)) searchText.set(event.id, normalize([event.nome, event.data, event.horario, event.local, event.cidade, event.uf, visual.categoria, I && I.categoryLabel ? I.categoryLabel(visual.categoria).text : '', visual.descricaoCurta].filter(Boolean).join(' ')));
++        if (query && !searchText.has(event.id)) searchText.set(event.id, normalize([event.nome, event.data, event.horario, event.local, event.cidade, event.uf, visual.categoria, I && I.categoryLabel ? I.categoryLabel(visual.categoria).text : '', visual.descricaoCurta, (window.CTTaxonomia ? CTTaxonomia.list(visual).join(' ') : '')].filter(Boolean).join(' ')));
+         var matchesQuery = !query || searchText.get(event.id).includes(query);
+         var matchesLocation = !locationQuery || normalize([event.local, event.cidade, event.uf].filter(Boolean).join(' ')).includes(locationQuery);
+         return matchesQuery && matchesLocation && (!H || H.matches(event, true));
+@@ -218,7 +220,7 @@
+       grid.replaceChildren(fragment);
+       count.textContent = tr(filtered.length === 1 ? 'availableOne' : 'availableMany', filtered.length + (filtered.length === 1 ? ' evento disponível para compra.' : ' eventos disponíveis para compra.'), { n: filtered.length });
+       empty.hidden = !events.length || !!filtered.length;
+-      feedback.textContent = (query || locationQuery || (H && (H.filters.location || H.filters.period !== 'all' || H.filters.category))) && events.length ? (filtered.length ? tr(filtered.length === 1 ? 'foundOne' : 'foundMany', filtered.length + (filtered.length === 1 ? ' evento encontrado.' : ' eventos encontrados.'), { n: filtered.length }) : tr('noMatch', 'Nenhum evento encontrado para essa pesquisa.')) : '';
++      feedback.textContent = (query || locationQuery || (H && (H.filters.location || H.filters.period !== 'all' || H.filters.category || H.filters.genre || H.filters.shortcut))) && events.length ? (filtered.length ? tr(filtered.length === 1 ? 'foundOne' : 'foundMany', filtered.length + (filtered.length === 1 ? ' evento encontrado.' : ' eventos encontrados.'), { n: filtered.length }) : tr('noMatch', 'Nenhum evento encontrado para essa pesquisa.')) : '';
+       status.hidden = !!events.length;
+       if (!events.length) message.textContent = tr('emptyCatalog', 'Nenhum evento no momento. Em breve, novos eventos por aqui!');
+       if (H) H.updateCategories(events);
+--- a/index.html
++++ b/index.html
+@@ -32,7 +32,8 @@
+   <link rel="prefetch" href="/produtor/" as="document">
+   <link rel="stylesheet" href="/assets/demo-event.css?v=20261016-demo1">
+   <script src="/assets/public-catalog-clock.js?v=20261021-eligibility-exclusive1" defer></script>
+-  <script src="/assets/public-event-catalog.js?v=20261124-agenda-response1" defer></script>
++  <script src="/assets/ct-taxonomia.js?v=ct-taxonomia-v1"></script>
++  <script src="/assets/public-event-catalog.js?v=ct-taxonomia-v1" defer></script>
+   <script src="/pwa-register.js" defer></script>
+   <script src="/assets/home-install.js?v=20261009-install-social1" defer></script>
+   <link rel="stylesheet" href="/assets/public-share.css?v=20261030-dialog1">
+@@ -131,6 +132,8 @@
+       </div>
+       <div id="no-events" class="no-events" hidden><strong data-i18n="noResults">Nenhum evento encontrado.</strong><p data-i18n="noResultsHelp">Mantenha sua escolha ou limpe os filtros para ver outros eventos.</p><button id="clear-event-search" type="button" data-i18n="clearSearch">Limpar pesquisa</button></div>
+       <p data-i18n="producerOriginal" id="producer-language-note" class="source-note" hidden>Nomes e descrições dos eventos são apresentados no idioma original do organizador.</p>
++      <nav class="collections" aria-label="Atalhos de eventos" data-i18n-aria-label="taxonomyNav"><div id="ct-event-shortcuts" class="category-choices"></div></nav>
++      <div class="collections"><label for="ct-genre-filter" data-i18n="taxonomyGenre">Filtrar por gênero</label> <select id="ct-genre-filter"><option value="" data-i18n="taxonomyAllGenres">Todos os gêneros</option></select></div>
+       <div id="collections" class="collections" hidden><h2 data-i18n="collections">Explore por categoria</h2><div id="category-choices" class="category-choices"></div></div>
+       <noscript><p>Ative o JavaScript para consultar os eventos disponíveis. <a href="/ajuda/">Acesse a Central de Ajuda</a>.</p></noscript>
+     </section>
+@@ -155,8 +158,8 @@
+     <div class="footer-contact"><h2 data-i18n="contact" class="footer-title">Contato</h2><a href="mailto:contato@cariocaticket.com.br">contato@cariocaticket.com.br</a><a class="footer-social-link" href="https://instagram.com/cariocaticketbr" target="_blank" rel="noopener noreferrer"><svg class="footer-social-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle class="instagram-flash" cx="17.5" cy="6.5" r="1"/></svg><span><span class="footer-network-name" lang="en" translate="no">Instagram</span> <span class="sr-only" translate="no">@cariocaticketbr</span></span></a><a class="footer-social-link" href="https://www.facebook.com/people/Carioca-Ticket/61594788204677/" target="_blank" rel="noopener noreferrer"><svg class="footer-social-icon facebook-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 21v-8h3l.5-4H14V7c0-1.1.3-2 2-2h2V1.4A25 25 0 0 0 15 1c-3 0-5 1.8-5 5v3H7v4h3v8Z"/></svg><span class="footer-network-name" lang="en" translate="no">Facebook</span></a><a href="/sobre/" ><span data-i18n="about">Sobre a Carioca Ticket</span></a><span>cariocaticket.com.br</span></div>
+     </div><div class="shell footer-bottom" data-i18n="copyright">© 2026 Carioca Ticket. Todos os direitos reservados.</div></footer>
+   <script src="/assets/public-i18n.js?v=20261009-public-language" defer></script>
+-  <script src="/assets/home-i18n.js?v=20261124-agenda-copy1" defer></script>
+-  <script src="/assets/home-controls.js?v=20261009-local-location1" defer></script>
++  <script src="/assets/home-i18n.js?v=ct-taxonomia-v1" defer></script>
++  <script src="/assets/home-controls.js?v=ct-taxonomia-v1" defer></script>
+   <script src="/assets/home-location.js?v=20261009-local-location1" defer></script>
+   <script src="/assets/home-advertisements.js?v=20261009-home-links-compact-ads3" defer></script>
+   <script src="/assets/home-navigation.js?v=20261009-i18n2-menu1" defer></script>
