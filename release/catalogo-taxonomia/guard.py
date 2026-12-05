@@ -111,7 +111,9 @@ def current_public(entries,post=False):
 
 def candidate(prior,output):
     names=subprocess.check_output(['git','diff','--name-only',base,'HEAD'],text=True).splitlines()
-    check(set(names)=={wf,here,overlay,*targets},'files outside reviewed scope')
+    checked_test='tests/home/home-stage1.spec.js'
+    check(set(names)=={wf,here,overlay,checked_test,*targets},'files outside reviewed scope')
+    check(sh(pathlib.Path(checked_test).read_bytes())=='4a281d5a8d0868000540505ad54b3268a9b1cded555af1fa20e3e4254f238902','translation test seal')
     patch=pathlib.Path(overlay).resolve()
     check(sh(patch.read_bytes())==overlay_sha,'overlay seal')
     desired={}
