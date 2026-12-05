@@ -1192,6 +1192,9 @@
         </div>
 
         <div class="grade-formulario">
+<div id="ctCategoriaArea" class="campo-grupo largo" hidden><label for="ctCategoria" class="campo-label">Categoria do evento *</label><select id="ctCategoria" class="campo"><option value="">Selecione uma categoria</option><option>Carnaval</option><option>Cinema</option><option>Competição ou torneio</option><option>Corporativo</option><option>Corrida</option><option>Curso, aula, treinamento ou workshop</option><option>Drive-in</option><option>Espetáculos</option><option>Feira, festival ou exposição</option><option>Festas e shows</option><option>Meetup ou evento de networking</option><option>Missa ou culto</option><option>Outro</option><option>Palestra, congresso ou seminário</option><option>Parque temático</option><option>Passeios, excursões ou tour</option><option>Retiro ou acampamento</option></select></div>
+<fieldset id="ctGenerosArea" class="campo-grupo largo" aria-describedby="ctGenerosAjuda" hidden><legend class="campo-label">Gêneros *</legend><small id="ctGenerosAjuda">Marque um ou mais.</small><div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); gap:.5rem"><label><input type="checkbox" name="ctGenero" value="Ação"> Ação</label><label><input type="checkbox" name="ctGenero" value="Biográfico"> Biográfico</label><label><input type="checkbox" name="ctGenero" value="Comédia"> Comédia</label><label><input type="checkbox" name="ctGenero" value="Comédia dramática"> Comédia dramática</label><label><input type="checkbox" name="ctGenero" value="Contação"> Contação</label><label><input type="checkbox" name="ctGenero" value="Cult"> Cult</label><label><input type="checkbox" name="ctGenero" value="Dança"> Dança</label><label><input type="checkbox" name="ctGenero" value="Drama"> Drama</label><label><input type="checkbox" name="ctGenero" value="Educação"> Educação</label><label><input type="checkbox" name="ctGenero" value="Espírita"> Espírita</label><label><input type="checkbox" name="ctGenero" value="Experimental"> Experimental</label><label><input type="checkbox" name="ctGenero" value="Experiência"> Experiência</label><label><input type="checkbox" name="ctGenero" value="Ilusionismo"> Ilusionismo</label><label><input type="checkbox" name="ctGenero" value="Infantil"> Infantil</label><label><input type="checkbox" name="ctGenero" value="Instalação"> Instalação</label><label><input type="checkbox" name="ctGenero" value="Literatura"> Literatura</label><label><input type="checkbox" name="ctGenero" value="Musical"> Musical</label><label><input type="checkbox" name="ctGenero" value="Mágica"> Mágica</label><label><input type="checkbox" name="ctGenero" value="Música Instrumental"> Música Instrumental</label><label><input type="checkbox" name="ctGenero" value="Oficina"> Oficina</label><label><input type="checkbox" name="ctGenero" value="Performance"> Performance</label><label><input type="checkbox" name="ctGenero" value="Show de Música"> Show de Música</label><label><input type="checkbox" name="ctGenero" value="Stand up comedy"> Stand up comedy</label></div></fieldset>
+
 
           <div class="campo-grupo largo">
 
@@ -1601,6 +1604,7 @@
   </dialog>
 
 
+  <script src="/assets/ct-taxonomia.js?v=ct-taxonomia-v1"></script>
   <script>
     const CHAVE_EVENTO_GESTAO = 'CT_CENTRAL_EVENTO_OFICIAL_V1';
     let eventosCarregados = [];
@@ -2875,6 +2879,8 @@
 
 
     function carregarContextoCadastroSeguro() {
+      contextoCadastroSeguro=null;
+      mostrarTaxonomiaCadastro_(false);
 
       const seletor =
         document.getElementById(
@@ -2894,6 +2900,7 @@
             contextoCadastroSeguro =
               resposta ||
               null;
+            mostrarTaxonomiaCadastro_(!!(resposta && resposta.taxonomiaVersao===1));
 
             const produtores =
               resposta &&
@@ -3007,6 +3014,11 @@
     }
 
 
+    function mostrarTaxonomiaCadastro_(disponivel) {
+      document.getElementById("ctCategoriaArea").hidden=!disponivel;
+      document.getElementById("ctGenerosArea").hidden=!disponivel;
+    }
+
     function salvarNovoEvento() {
       const dados = {
         nome:
@@ -3108,6 +3120,12 @@
           ''
       };
 
+      if (contextoCadastroSeguro && contextoCadastroSeguro.taxonomiaVersao===1) {
+      dados.taxonomia={categoria:document.getElementById("ctCategoria").value,generos:Array.from(document.querySelectorAll("[name=ctGenero]:checked"), x=>x.value)};
+      if (!window.CTTaxonomia) { mostrarMensagemCadastro("A classificação não carregou. Atualize a tela e tente de novo.", false); return; }
+      if (!CTTaxonomia.validate(dados.taxonomia)) { mostrarMensagemCadastro("Selecione uma categoria e pelo menos um gênero.", false); return; }
+      }
+
       if (!dados.produtorId) {
         mostrarMensagemCadastro(
           'Selecione o produtor responsável.',
@@ -3194,6 +3212,11 @@
               mostrarMensagemCadastro('Não foi possível confirmar o cadastro do evento. Tente novamente.', false);
               return;
             }
+            if (dados.taxonomia && resposta.taxonomiaSalva !== true) {
+              mostrarMensagemCadastro("O rascunho foi salvo, mas não consegui confirmar a classificação. Não crie outro evento; tente salvar os mesmos dados novamente.", false);
+              carregarEventos();
+              return;
+            }
             if (resposta.modalidade && resposta.modalidade.pendentePersistencia === true) {
               mostrarMensagemCadastro(resposta.mensagem || 'Rascunho salvo. A modalidade está pendente. Abra Modalidade e convidados antes de publicar.', false);
               carregarEventos();
@@ -3244,6 +3267,8 @@
 
 
     function limparFormularioEvento() {
+      document.getElementById("ctCategoria").value="";
+      document.querySelectorAll("[name=ctGenero]").forEach(x=>x.checked=false);
       [
         'campoNome',
         'campoData',
