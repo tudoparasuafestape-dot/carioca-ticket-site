@@ -180,7 +180,14 @@ async function aliasFixture(browser, js) {
         await f.page.evaluate(() => document.getElementById('payButton').onclick());
         assert.equal(f.payments.length, 0);
         assert.equal(await f.page.evaluate(id => localStorage.getItem('CT_CHECKOUT_IDEMPOTENCY_' + id + '_PIX'), SAMBA), null);
-        await f.page.locator('#modalOk').click();
+        if (route === '/checkout-v2/') {
+          // V2 keeps the in-page closed notice; no quote modal is needed.
+          assert(await f.page.locator('#modalOk').isHidden());
+          assert.equal(await f.page.locator('#advanceSalesNotice').textContent(), MESSAGE);
+          assert(await f.page.locator('#payActionPanel').isHidden());
+        } else {
+          await f.page.locator('#modalOk').click();
+        }
         await f.page.screenshot({ path: path.join(OUT, route.replaceAll('/', '') + '-closed-' + label + '.png'), fullPage: true });
         await f.close(route + ' fresh checkout makes no request/key ' + label);
         const era = await fixture(browser, route, mobile, { event: ERA }); await era.fill();

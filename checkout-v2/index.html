@@ -354,6 +354,7 @@
           <span><strong data-checkout-text="Cartão de crédito">Cartão de crédito</strong><small data-checkout-text="Pagamento em ambiente seguro do Asaas. A Carioca Ticket não recebe os dados do cartão.">Pagamento em ambiente seguro do Asaas. A Carioca Ticket não recebe os dados do cartão.</small></span>
         </label>
       </div>
+      <p id="quotePayStatus" class="help" role="status" aria-live="polite" aria-atomic="true"></p>
       <button id="payButton" class="primary" type="button" data-checkout-text="Gerar PIX e reservar ingresso">Gerar PIX e reservar ingresso</button>
       <p id="payHelp" class="help" style="text-align:center" data-checkout-text="A venda e o ingresso só são criados depois que o Asaas confirma o recebimento do PIX.">A venda e o ingresso só são criados depois que o Asaas confirma o recebimento do PIX.</p>
     </section>
@@ -800,6 +801,7 @@
         checkoutUiWrite(el.summaryPrice,'Confirmando...');
         el.payButton.disabled=true;el.typeSelect.disabled=true;el.lotSelect.disabled=true;
         checkoutUiWrite(catalogNotice,'Validando disponibilidade e lotes.');
+        showQuotePayStatus('Validando disponibilidade e lotes.');
         catalogRetry.hidden=true;
       }
       function temporalFailure(){
@@ -807,6 +809,7 @@
         temporalStale();
         checkoutUiWrite(catalogNotice,'Não foi possível carregar a venda online agora. Tente novamente mais tarde.');
         catalogRetry.hidden=false;
+        showQuotePayStatus('Não foi possível carregar a venda online agora. Tente novamente mais tarde.');
       }
       function scheduleCatalogRefresh(){
         if(showRecoveryPending()||document.visibilityState==='hidden')return;
@@ -910,7 +913,12 @@
         if(document.visibilityState!=='hidden')scheduleCatalogRefresh();
       }
       window.addEventListener('pagehide',suspendCatalog);
-      window.addEventListener('focus',resumeCatalog);
+      window.addEventListener('focus',function(){
+        // visibilitychange covers a tab return; focus must not start a second load.
+        if(document.visibilityState==='hidden'||catalogLoading||catalogRefreshTimer!==null)return;
+        if(catalogLease&&catalogLease.isFresh())return;
+        resumeCatalog();
+      });
       window.addEventListener('pageshow',function(event){if(event.persisted)resumeCatalog();});
       window.addEventListener('online',resumeCatalog);
       document.addEventListener('visibilitychange',resumeCatalog);
@@ -1125,6 +1133,7 @@
           el.payButton.disabled=true;
           el.feeRetry.classList.add('hidden');
           el.feeSummary.classList.add('hidden');
+          showQuotePayStatus('');
           el.summary.classList.add('hidden');
           // Preserve participant fields while an expired lot awaits a replacement.
           return;
@@ -1172,6 +1181,7 @@
         checkoutUiWrite(el.summaryPrice,'Total indisponível');
         checkoutUiWrite(el.feeNote,'Não foi possível confirmar o valor final. Clique em Atualizar total; nenhuma cobrança será criada.');
         el.feeRetry.classList.remove('hidden');
+        showQuotePayStatus('Não foi possível confirmar o valor final. Clique em Atualizar total; nenhuma cobrança será criada.');
       }
 
       function atualizarTaxa(valorIngressos,precoUnitario,quantidadeVendas){
@@ -1198,6 +1208,7 @@
           el.feeSummary.classList.add('hidden');
           el.feeRetry.classList.add('hidden');
           el.summaryPrice.textContent=money(valorIngressos||0);
+          showQuotePayStatus('');
           el.payButton.disabled=state.busy||state.temporalRecoveryPending||!catalogLease.isFresh()||
             (advanceSalesClosed()&&!savedIdempotency(state.paymentMethod));
           return;
@@ -1215,6 +1226,7 @@
         checkoutUiWrite(el.feePlatform,'Calculando...');
         el.feeAdditionalRow.classList.add('hidden');
         checkoutUiWrite(el.feeTotal,'Calculando total...');
+        showQuotePayStatus('Confirmando o total');
         checkoutUiWrite(el.summaryPrice,'Calculando total...');
         checkoutUiWrite(el.feeNote,'Verificando taxa e total com segurança antes do pagamento.');
 
@@ -1246,6 +1258,7 @@
             }
 
             state.feeReady=true;
+            showQuotePayStatus('');
             el.feeRetry.classList.add('hidden');
             el.payButton.disabled=state.busy||state.temporalRecoveryPending||!catalogLease.isFresh()||
               (advanceSalesClosed()&&!savedIdempotency(state.paymentMethod));
@@ -1392,12 +1405,25 @@
         try{localStorage.removeItem(idempotencyStorageKey());}catch(e){}
       }
 
+      function showQuotePayStatus(message){
+        checkoutUiWrite(document.getElementById('quotePayStatus'),message);
+      }
+
+      function refreshAgingQuoteFromBuyerForm(){
+        // Selection-only quote, only during active use. Never submits payment.
+        if(state.busy||state.temporalRecoveryPending||orderOwnsCheckout()||
+           !state.politicaComercialAtiva||!state.type||!state.lot||
+           state.feeBusy||!state.feeReady||!state.feeQuotedAt||
+           document.visibilityState==='hidden'||!catalogLease||!catalogLease.isFresh())return;
+        if(Date.now()-state.feeQuotedAt>=25000)updateSummary();
+      }
+
       function createPayment(){
         if(state.busy)return;
         if(showRecoveryPending())return;
         if(!catalogLease||!catalogLease.isFresh()){
           temporalStale();scheduleCatalogRefresh();
-          modal('Confirmando o total','Aguarde a atualização do valor final antes de continuar para o pagamento.');return;
+          return; // Availability refresh exposes its inline status.
         }
 
         /*
@@ -1427,11 +1453,7 @@
           if(!state.feeBusy){
             updateSummary();
           }
-          modal(
-            'Confirmando o total',
-            'Aguarde a atualização do valor final antes de continuar para o pagamento.'
-          );
-          return;
+          return; // A refreshed quote never submits payment automatically.
         }
 
         state.paymentMethod=el.paymentCard.checked?'CREDIT_CARD':'PIX';
@@ -1980,6 +2002,8 @@
       el.couponRemove.onclick=function(){if(state.cupomDoLink)state.autoCupomDispensado=true;el.couponCode.value='';clearCoupon(false);updateSummary();};
       el.feeRetry.onclick=function(){if(!state.busy&&!state.temporalRecoveryPending)updateSummary();};
       el.payButton.onclick=createPayment;
+      el.buyerPanel.addEventListener('input',refreshAgingQuoteFromBuyerForm);
+      el.buyerPanel.addEventListener('focusin',refreshAgingQuoteFromBuyerForm);
       el.copyButton.onclick=copyPix;
       el.refreshButton.onclick=reconcile;
       el.cardRefreshButton.onclick=reconcile;
