@@ -15,7 +15,7 @@ wf = '.github/workflows/ct-checkout-v2-tela-exact.yml'
 here = 'release/checkout-v2-tela/guard.py'
 target = 'checkout-v2/index.html'
 old_hash = '1a69e77332d6c0fc3652dd33f6672080e7f0752bd50f3a5f1e338c4abb22c42a'
-new_hash = 'caaabd0346de672d2562339177eae8fdd31b1fbf5c4de3f82cbee8ac5c8ed9e2'
+new_hash = 'a70bf5e3dc92ee14547c9d4cd5a8cfd0ed0eacd735420ca3f53cb3b4d2df2700'
 protected = {'/':'index.html','/checkout/':'checkout/index.html',
     '/checkout-v2/':target,'/evento/':'evento/index.html',
     '/eventos-v2/':'eventos-v2/index.html','/produtor-v2/':'produtor-v2/index.html'}
