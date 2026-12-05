@@ -64,13 +64,13 @@
   }
   var genreSelect=$('ct-genre-filter'), shortcutsNode=$('ct-event-shortcuts');
   var taxonomy=window.CTTaxonomia || {genres:[],shortcuts:[],list:function(){return [];},shortcut:function(){return false;}};
-  taxonomy.genres.forEach(function(g,i){var el=document.createElement('option');el.value=g;el.dataset.i18n='taxonomyGenre_'+i;el.textContent=H.t(el.dataset.i18n)||g;el.lang=H.locale;genreSelect.appendChild(el);});
-  genreSelect.addEventListener('change',function(){H.filters.genre=this.value;H.changed();});
-  taxonomy.shortcuts.forEach(function(pair){var el=document.createElement('button');el.type='button';el.dataset.ctAtalho=pair[1];el.dataset.i18n='taxonomyShortcut_'+pair[1];el.textContent=H.t(el.dataset.i18n)||pair[0];el.lang=H.locale;el.setAttribute('aria-pressed','false');
+  if(genreSelect) taxonomy.genres.forEach(function(g,i){var el=document.createElement('option');el.value=g;el.dataset.i18n='taxonomyGenre_'+i;el.textContent=H.t(el.dataset.i18n)||g;el.lang=H.locale;genreSelect.appendChild(el);});
+  if(genreSelect) genreSelect.addEventListener('change',function(){H.filters.genre=this.value;H.changed();});
+  if(shortcutsNode) taxonomy.shortcuts.forEach(function(pair){var el=document.createElement('button');el.type='button';el.dataset.ctAtalho=pair[1];el.dataset.i18n='taxonomyShortcut_'+pair[1];el.textContent=H.t(el.dataset.i18n)||pair[0];el.lang=H.locale;el.setAttribute('aria-pressed','false');
     el.addEventListener('click',function(){H.filters.shortcut=H.filters.shortcut===pair[1]?'':pair[1];H.filters.category='';H.filters.genre='';H.changed();});
     shortcutsNode.appendChild(el);
   });
-  H.changed = function () { genreSelect.value=H.filters.genre;shortcutsNode.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.ctAtalho===H.filters.shortcut));});updateLabels(); document.dispatchEvent(new CustomEvent('ct:filters')); };
+  H.changed = function () { if(genreSelect)genreSelect.value=H.filters.genre;if(shortcutsNode)shortcutsNode.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.ctAtalho===H.filters.shortcut));});updateLabels(); document.dispatchEvent(new CustomEvent('ct:filters')); };
   H.resetFilters = function () { locationRevision++; H.filters = { location: null, period: 'all', category: '', genre: '', shortcut: '' }; save('ct-home-location', null); H.changed(); };
   $('reset-filters').addEventListener('click', H.resetFilters);
   $('filters-toggle').addEventListener('click', function () { var open = this.getAttribute('aria-expanded') !== 'true'; this.setAttribute('aria-expanded', String(open)); $('catalog-filters').hidden = !open; });
