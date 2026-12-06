@@ -344,8 +344,13 @@ test.describe('Catálogo progressivo e isolamento de Cortesias',()=>{
   test('URL não autorizada nunca é enviada para carregar cortesias',async({page})=>{
     const state=fixture();
     await openCourtesy(page,state,'?evento=EVT-NAO-AUTORIZADO');
+    await expect(page.locator('#message')).toContainText('O evento do link não está disponível');
+    await cleared(page);
+    await expect(page.locator('#eventSelect')).toHaveValue('');
+    await expect(page.locator('#issueButton')).toBeDisabled();
+    expect(calls(state,LOAD)).toHaveLength(0);
+    await page.locator('#eventSelect').selectOption('EVT-CORT-E2E');
     await ready(page);
-    await expect(page.locator('#eventSelect')).toHaveValue('EVT-CORT-E2E');
     expect(calls(state,LOAD).map(c=>c.args[1])).toEqual(['EVT-CORT-E2E']);
   });
 
@@ -385,6 +390,13 @@ test.describe('Catálogo progressivo e isolamento de Cortesias',()=>{
       await cleared(page);
       await expect(page.locator('#activeCourtesy')).toHaveText('0');
       waiting.resolve(context==='evento'?eventData('B'):catalog('PROD-B',[{id:'B'}]));
+      if(context==='produtor'){
+        await expect(page.locator('#message')).toContainText('O evento do link não está disponível');
+        await cleared(page);
+        await expect(page.locator('#eventSelect')).toHaveValue('');
+        expect(calls(state,LOAD).filter(c=>c.args[1]==='B')).toHaveLength(0);
+        await page.locator('#eventSelect').selectOption('B');
+      }
       await ready(page);
       await expect(page.locator('#typeSelect')).toHaveValue('TIPO-B');
       await expect(page.locator('#lotSelect')).toHaveValue('LOTE-B');
