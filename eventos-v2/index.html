@@ -1608,6 +1608,7 @@
   <script>
     const CHAVE_EVENTO_GESTAO = 'CT_CENTRAL_EVENTO_OFICIAL_V1';
     let eventosCarregados = [];
+    let ultimaListagemEventos = null;
     let contextoCadastroSeguro = null;
     let resolverModalMensagemCT = null;
 
@@ -1771,6 +1772,7 @@
     function preencherTelaEventos(
       resposta
     ) {
+      ultimaListagemEventos = resposta;
       const selecionadoId =
         obterEventoGestaoLocal();
 
@@ -2362,7 +2364,15 @@
         eventoId
       );
 
-      carregarEventos();
+      // A seleção é local; ela não altera o evento ou a autorização dos módulos.
+      // Use somente a lista já recebida, sem uma segunda consulta para redesenhar.
+      if (ultimaListagemEventos &&
+          Array.isArray(ultimaListagemEventos.eventos) &&
+          ultimaListagemEventos.eventos.some(item => item && String(item.id) === String(eventoId))) {
+        preencherTelaEventos(ultimaListagemEventos);
+      } else {
+        carregarEventos();
+      }
     }
 
     function publicarEvento(

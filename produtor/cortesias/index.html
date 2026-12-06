@@ -456,14 +456,18 @@ async function load(afterMutation,selection){
   message(state.issueRefreshPending?'Cortesia emitida com sucesso. Atualizando a conferência do evento; não reenvie. Os ingressos serão exibidos após confirmar o acesso.':'Carregando cortesias do evento...','info');
   syncControls();
   try{
-    var r=await rpc('ctCortesiasCarregarPROD',[state.session.token,id]);
-    if(request!==state.loadRequest)return;
-    if(!r||r.sucesso!==true||r.autenticado!==true||r.autorizado!==true)throw new Error('Não foi possível carregar as cortesias do evento.');
+    var token=state.session.token, produtorId=String(state.produtor.id);
+    if(!historySessionValid())throw new Error('Sua sessão mudou ou expirou. Entre novamente pelo Portal do Produtor.');
+    var r=await rpc('ctCortesiasCarregarPROD',[token,id]);
+    if(request!==state.loadRequest||id!==eventId(state.evento))return;
+    if(!historySessionValid())throw new Error('Sua sessão mudou ou expirou. Entre novamente pelo Portal do Produtor.');
+    if(!r||r.sucesso!==true||r.autenticado!==true||r.autorizado!==true||
+      !r.evento||String(r.evento.id||'')!==id||String(r.produtorId||'')!==produtorId)throw new Error('Não foi possível confirmar o acesso às cortesias deste evento.');
     render(r,selection);
     if(r.reconciliacao&&r.reconciliacao.consistente!==true)message('A conferência encontrou divergência entre o ledger e os ingressos. Não emita novas cortesias até a reconciliação ser revisada.','error');
     else message('Cortesias carregadas com sucesso.','ok');
   }catch(e){if(request===state.loadRequest){
-    var preserveIssued=!(r&&(r.autenticado===false||r.autorizado===false));
+    var preserveIssued=historySessionValid()&&!(r&&(r.autenticado===false||r.autorizado===false||(r.evento&&String(r.evento.id||'')!==id)||(r.produtorId&&String(r.produtorId)!==produtorId)));
     clearEventData(!preserveIssued,preserveIssued);
     message(($('resultTickets').hasChildNodes()?'A cortesia já foi emitida. Recarregue o evento para consultar os ingressos. ':'')+(e.message||String(e)),'error');
     syncControls();
@@ -542,6 +546,7 @@ async function issue(){
   if(!payload.nome||payload.whatsapp.length<10||!payload.tipoId||!payload.loteId||!payload.motivo){message('Preencha nome, WhatsApp, tipo, lote e motivo.','error');return}
   if(state.data&&state.data.reconciliacao&&state.data.reconciliacao.consistente!==true){message('Existe divergência de reconciliação. Atualize/revise antes de emitir uma nova cortesia.','error');return}
   state.issueBusy=true;state.mutationBusy=true;renderHistory(state.data);syncControls();
+  message('Emitindo cortesia. Aguarde a confirmação; não reenvie.','info');
   try{
     var eventId=String(state.evento.id||state.evento.eventoId||'');
     var r=await rpc('ctCortesiasEmitirPROD',[state.session.token,eventId,payload]);

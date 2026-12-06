@@ -185,6 +185,16 @@ window.CTCheckoutTranslations={
     "es": "El CPF se envía al proveedor de pago y no se almacena en texto plano en el pedido.",
     "zh-Hans": "CPF 将发送给支付服务商，不会以明文保存在订单中。"
   },
+  "Informe o CPF ou CNPJ do comprador, inclusive para ingresso gratuito. O documento não fica armazenado em claro no pedido. Em compras pagas, ele é enviado ao provedor de pagamento.": {
+    "en-US": "Enter the buyer’s CPF or CNPJ, including for free tickets. The document number is not stored in plain text in the order. For paid purchases, it is sent to the payment provider.",
+    "es": "Indica el CPF o CNPJ del comprador, incluso para entradas gratuitas. El número no se guarda en texto plano en el pedido. En compras pagadas se envía al proveedor de pago.",
+    "zh-Hans": "免费门票也需填写购票人的 CPF 或 CNPJ。订单不会以明文保存证件号码。付费购票时，号码会发送给支付服务商。"
+  },
+  "CPF ou CNPJ": {
+    "en-US": "CPF or CNPJ",
+    "es": "CPF o CNPJ",
+    "zh-Hans": "CPF 或 CNPJ"
+  },
   "Pagamento PIX": {
     "en-US": "PIX payment",
     "es": "Pago PIX",
