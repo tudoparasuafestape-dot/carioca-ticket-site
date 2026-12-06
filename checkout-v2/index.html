@@ -1085,6 +1085,7 @@
         if(!state.type||!state.lot){el.couponMessage.className='coupon-msg err';checkoutUiWrite(el.couponMessage,'Selecione o ingresso e o lote primeiro.');return;}
         var couponSeq=state.couponSeq=(state.couponSeq||0)+1;
         state.couponBusy=true;el.couponApply.disabled=true;checkoutUiWrite(el.couponApply,'VALIDANDO...');
+        pausarTaxaDuranteCupom();
         google.script.run
           .withSuccessHandler(function(res){
             if(state.temporalRecoveryPending)return;
@@ -1102,7 +1103,7 @@
             el.couponMessage.className='coupon-msg ok';
             var avisoPromo=res.cupom&&res.cupom.observacaoPublica?String(res.cupom.observacaoPublica):res.cupom&&res.cupom.somenteAcesso?'Ingresso promocional: somente acesso. Não inclui o copo oficial do evento.':'';
             avisoPromo==='Ingresso promocional: somente acesso. Não inclui o copo oficial do evento.'?checkoutUiFormat(el.couponMessage,'Cupom aplicado! Você ganhou {amount} de desconto. Ingresso promocional: somente acesso. Não inclui o copo oficial do evento.',{amount:money(res.calculo&&res.calculo.descontoTotal||0)}):avisoPromo?checkoutUiWrite(el.couponMessage,'Cupom aplicado! Você ganhou '+money(res.calculo&&res.calculo.descontoTotal||0)+' de desconto. '+avisoPromo):checkoutUiFormat(el.couponMessage,'Cupom aplicado! Você ganhou {amount} de desconto.',{amount:money(res.calculo&&res.calculo.descontoTotal||0)});
-            renderPromotion();
+            updateSummary();
           })
           .withFailureHandler(function(){
             if(couponSeq!==state.couponSeq)return;
@@ -1184,9 +1185,41 @@
         showQuotePayStatus('Não foi possível confirmar o valor final. Clique em Atualizar total; nenhuma cobrança será criada.');
       }
 
+      function pausarTaxaDuranteCupom(){
+        ++state.feeSeq;
+        if(state.feeTimer){clearTimeout(state.feeTimer);state.feeTimer=null;}
+        state.feeBusy=false;state.feeReady=false;state.feePreview=null;
+        state.feeRevision='';state.feeQuotedAt=0;
+        el.payButton.disabled=true;
+        el.feeSummary.classList.add('hidden');
+        el.feeRetry.classList.add('hidden');
+        checkoutUiWrite(el.summaryPrice,'Confirmando...');
+        showQuotePayStatus('Confirmando o total');
+      }
+
+      function contextoCotacao(precoUnitario,quantidadeVendas){
+        var promocao=state.promotion&&state.promotion.cupom;
+        return JSON.stringify([
+          state.eventId,state.type.id,state.lot.id,Number(precoUnitario||0),Number(quantidadeVendas||1),
+          state.paymentMethod,String(promocao&&promocao.codigo||''),
+          state.campanhaOrigem,String(state.catalog.politicaComercial&&state.catalog.politicaComercial.revisao||'')
+        ]);
+      }
+
       function atualizarTaxa(valorIngressos,precoUnitario,quantidadeVendas){
         if(state.temporalRecoveryPending)return;
         if(!catalogLease||!catalogLease.isFresh()){temporalStale();scheduleCatalogRefresh();return;}
+        if(state.couponBusy){pausarTaxaDuranteCupom();return;}
+        var selection=contextoCotacao(precoUnitario,quantidadeVendas);
+        if(state.politicaComercialAtiva&&state.feeSelection===selection){
+          if(state.feeBusy){checkoutUiWrite(el.summaryPrice,'Calculando total...');return;}
+          if(state.feeReady&&state.feePreview&&state.feeQuotedAt&&
+              Date.now()>=state.feeQuotedAt&&Date.now()-state.feeQuotedAt<20000){
+            el.summaryPrice.textContent=money(state.feePreview.resumo.totalComprador);
+            return;
+          }
+        }
+        state.feeSelection=selection;
         var seq=++state.feeSeq;
 
         if(state.feeTimer){
@@ -1252,7 +1285,13 @@
                typeof resumo.subtotalIngressos!=='number'||
                typeof resumo.totalComprador!=='number'||
                !Number.isFinite(resumo.subtotalIngressos)||!Number.isFinite(resumo.totalComprador)||
-               resumo.subtotalIngressos<0||resumo.totalComprador<0){
+               resumo.subtotalIngressos<0||resumo.totalComprador<0||
+               ((state.catalog.politicaComercial||{}).regraGeralAutonoma===true&&
+                 (res.degradado!==false||res.rolloutAtivo!==true))||
+               !Number.isFinite(resumo.taxaComprador)||resumo.taxaComprador<0||
+               !Number.isFinite(resumo.adicionaisComprador)||resumo.adicionaisComprador<0||
+               Math.round(resumo.subtotalIngressos*100)+Math.round(resumo.taxaComprador*100)+
+                 Math.round(resumo.adicionaisComprador*100)!==Math.round(resumo.totalComprador*100)){
               showFeeQuoteError();
               return;
             }
@@ -1263,11 +1302,11 @@
             el.payButton.disabled=state.busy||state.temporalRecoveryPending||!catalogLease.isFresh()||
               (advanceSalesClosed()&&!savedIdempotency(state.paymentMethod));
 
-            var subtotal=Number(resumo.subtotalIngressos||valorIngressos||0);
+            var subtotal=resumo.subtotalIngressos;
             var taxaCt=Number(resumo.taxaCtTotal||0);
             var taxaComprador=Number(resumo.taxaComprador||0);
             var adicionais=Number(resumo.adicionaisComprador||0);
-            var total=Number(resumo.totalComprador||subtotal);
+            var total=resumo.totalComprador;
             var acrescimo=Math.max(0,taxaComprador+adicionais);
 
             el.feeBase.textContent=money(subtotal);
@@ -1419,7 +1458,7 @@
       }
 
       function createPayment(){
-        if(state.busy)return;
+        if(state.busy||state.couponBusy)return;
         if(showRecoveryPending())return;
         if(!catalogLease||!catalogLease.isFresh()){
           temporalStale();scheduleCatalogRefresh();
