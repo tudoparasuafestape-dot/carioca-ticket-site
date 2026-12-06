@@ -205,12 +205,30 @@ function openDecision(a){
 function closeDecision(){if(state.busy)return;$('decisionBackdrop').classList.add('hidden');$('decisionBackdrop').setAttribute('aria-hidden','true');state.action=''}
 async function confirmDecision(){
  if(!state.selected||!state.action||state.busy)return;var reason=String($('reason').value||'').trim();if(state.action==='REPROVAR'&&reason.length<3){toast('Informe o motivo do bloqueio.');return}
+ var alvo=state.selected;
  state.busy=true;$('confirmDecision').disabled=true;
  try{
-  var r=await rpc('ctEventoGovernancaMasterDecidirPROD',[state.session.token,state.selected.eventoId,state.action,reason]);
-  if(!r||r.sucesso!==true)throw new Error('A decisão não foi concluída.');
+  var r=await rpc('ctEventoGovernancaMasterDecidirPROD',[state.session.token,alvo.eventoId,state.action,reason]);
+  if(!r||r.sucesso!==true||r.autorizado!==true)throw new Error('A decisão não foi confirmada. Atualize a lista antes de repetir.');
   if(r.movimentouDinheiro===true||r.publicouVendas===true)throw new Error('Gate de segurança violado.');
-  state.selected=r.evento||state.selected;state.busy=false;closeDecision();toast(r.mensagem||'Decisão registrada.');await load();if(state.selected){var fresh=state.list.find(function(x){return x.eventoId===state.selected.eventoId});if(fresh){state.selected=fresh;renderList();renderDetail()}}
+  // Atualize a linha somente com confirmação do mesmo evento e produtor.
+  // A lista completa ainda reconcilia os filtros, os contadores e o detalhe.
+  var v=r.evento,recebido=readSession();
+  if(!recebido||recebido.token!==state.session.token){
+    $('app').classList.add('hidden');
+    $('gate').classList.remove('hidden');$('gateText').textContent='Sua sessão mudou. Entre novamente antes de consultar o resultado.';
+    state.busy=false;closeDecision();return;
+  }
+  var ok=v&&v.eventoId===alvo.eventoId&&v.produtorId===alvo.produtorId&&
+    ['PENDENTE_ANALISE','EM_ANALISE','APROVADO','BLOQUEADO'].indexOf(v.riscoStatus)>=0&&
+    typeof v.publicacaoAutorizada==='boolean'&&v.publicacaoAutorizada===(v.riscoStatus==='APROVADO');
+  if(ok){
+    var novo=Object.assign({},alvo,v);
+    state.list=state.list.map(function(x){return x.eventoId===alvo.eventoId&&x.produtorId===alvo.produtorId?novo:x});
+    if(state.selected&&state.selected.eventoId===alvo.eventoId)state.selected=novo;
+    renderList();
+  }
+  state.busy=false;closeDecision();toast(r.mensagem||'Decisão registrada.');await load();if(state.selected){var fresh=state.list.find(function(x){return x.eventoId===state.selected.eventoId});if(fresh){state.selected=fresh;renderList();renderDetail()}}
  }catch(e){toast(e&&e.message?e.message:String(e))}
  finally{state.busy=false;$('confirmDecision').disabled=false}
 }

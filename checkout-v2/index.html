@@ -323,8 +323,8 @@
         </div>
         <div>
           <label for="buyerCpf">CPF *</label>
-          <input id="buyerCpf" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="Somente para pagamento" data-checkout-placeholder="Somente para pagamento">
-          <div class="help" data-checkout-text="O CPF é enviado ao provedor de pagamento e não fica armazenado em claro no pedido.">O CPF é enviado ao provedor de pagamento e não fica armazenado em claro no pedido.</div>
+          <input id="buyerCpf" inputmode="numeric" autocomplete="off" maxlength="18" aria-describedby="buyerCpfHelp" placeholder="CPF ou CNPJ" data-checkout-placeholder="CPF ou CNPJ">
+          <div class="help" id="buyerCpfHelp" data-checkout-text="Informe o CPF ou CNPJ do comprador, inclusive para ingresso gratuito. O documento não fica armazenado em claro no pedido. Em compras pagas, ele é enviado ao provedor de pagamento.">Informe o CPF ou CNPJ do comprador, inclusive para ingresso gratuito. O documento não fica armazenado em claro no pedido. Em compras pagas, ele é enviado ao provedor de pagamento.</div>
         </div>
         <div>
           <label for="buyerWhatsapp">WhatsApp *</label>

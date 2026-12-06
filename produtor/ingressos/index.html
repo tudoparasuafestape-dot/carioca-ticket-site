@@ -216,12 +216,13 @@ function humanError(msg){
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function money(v){return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
 function badge(status){status=String(status||'').toUpperCase();var cls=status==='ATIVO'?'active':(status==='ENCERRADO'?'closed':'inactive');return '<span class="badge '+cls+'">'+esc(status||'—')+'</span>'}
-async function load(){
+async function load(comprovante){
   if(loadingConfig)return false;
   loadingConfig=true;
   document.getElementById('reloadConfig').disabled=true;
   document.getElementById('reloadConfig').textContent='Atualizando...';
-  document.getElementById('configStatus').textContent='Carregando configuração...';
+  document.getElementById('configStatus').textContent=comprovante?
+    comprovante+' Atualizando a lista…':'Carregando configuração...';
   try{
     var r=await rpc('ctIngressosConfigCarregarPROD',[token,eventId]);
     if(!r||r.sucesso!==true||!Array.isArray(r.tipos)||!Array.isArray(r.lotes))throw new Error(r&&r.mensagem||'Não foi possível carregar a configuração.');
@@ -376,7 +377,7 @@ async function saveType(e){
   if(saving)return;
   saving=true;formBusy(document.getElementById('typeForm'),true);document.getElementById('typeFeedback').textContent='Salvando...';
   var payload={id:document.getElementById('typeId').value,nome:document.getElementById('typeName').value,descricao:document.getElementById('typeDescription').value,preco:document.getElementById('typePrice').value,quantidade:document.getElementById('typeQuantity').value,capacidadePorVenda:document.getElementById('typeCapacity').value,ordem:document.getElementById('typeOrder').value,cor:document.getElementById('typeColor').value,status:document.getElementById('typeStatus').value};
-  try{var r=await rpc('ctIngressosConfigSalvarTipoPROD',[token,eventId,payload]);if(!r||r.sucesso!==true)throw new Error(r&&r.mensagem||'Falha ao salvar tipo.');document.getElementById('typeDialog').close();toast(r.mensagem||'Tipo salvo.');if(!await load())toast('Tipo salvo. Não foi possível atualizar a lista. Use Atualizar configuração.',true)}catch(err){document.getElementById('typeFeedback').textContent=humanError(err.message);toast(err.message,true)}finally{saving=false;formBusy(document.getElementById('typeForm'),false)}
+  try{var r=await rpc('ctIngressosConfigSalvarTipoPROD',[token,eventId,payload]);if(!r||r.sucesso!==true)throw new Error(r&&r.mensagem||'Falha ao salvar tipo.');document.getElementById('typeDialog').close();toast(r.mensagem||'Tipo salvo.');if(!await load('Tipo salvo.'))toast('Tipo salvo. Não foi possível atualizar a lista. Use Atualizar configuração.',true)}catch(err){document.getElementById('typeFeedback').textContent=humanError(err.message);toast(err.message,true)}finally{saving=false;formBusy(document.getElementById('typeForm'),false)}
 }
 async function saveLot(e){
   e.preventDefault();
@@ -385,7 +386,7 @@ async function saveLot(e){
   var erroPeriodo=ctLoteErroPeriodo_(payload.dataInicio,payload.dataFim,contextoTemporalLoteAberto);
   if(erroPeriodo){document.getElementById('lotFeedback').textContent=erroPeriodo;toast(erroPeriodo,true);return}
   saving=true;formBusy(document.getElementById('lotForm'),true);document.getElementById('lotFeedback').textContent='Salvando...';
-  try{var r=await rpc('ctIngressosConfigSalvarLotePROD',[token,eventId,payload]);if(!r||r.sucesso!==true)throw new Error(r&&r.mensagem||'Falha ao salvar lote.');document.getElementById('lotDialog').close();toast(r.mensagem||'Lote salvo.');if(!await load())toast('Lote salvo. Não foi possível atualizar a lista. Use Atualizar configuração.',true)}catch(err){document.getElementById('lotFeedback').textContent=humanError(err.message);toast(err.message,true)}finally{saving=false;formBusy(document.getElementById('lotForm'),false)}
+  try{var r=await rpc('ctIngressosConfigSalvarLotePROD',[token,eventId,payload]);if(!r||r.sucesso!==true)throw new Error(r&&r.mensagem||'Falha ao salvar lote.');document.getElementById('lotDialog').close();toast(r.mensagem||'Lote salvo.');if(!await load('Lote salvo.'))toast('Lote salvo. Não foi possível atualizar a lista. Use Atualizar configuração.',true)}catch(err){document.getElementById('lotFeedback').textContent=humanError(err.message);toast(err.message,true)}finally{saving=false;formBusy(document.getElementById('lotForm'),false)}
 }
 async function toggleType(id){
   var t=data.tipos.find(function(x){return x.id===id});if(!t)return;

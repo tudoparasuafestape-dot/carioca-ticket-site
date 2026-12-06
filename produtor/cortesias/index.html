@@ -273,6 +273,11 @@ async function loadCatalog(wanted){
   var previous=eventId(state.evento),selection=currentSelection();
   if(!previous&&state.issuedContext&&state.issuedContext.producerId===producerId)previous=state.issuedContext.eventId;
   if(wanted===undefined)wanted=previous;
+  var token=state.session.token;
+  // A leitura é autorizada no servidor. A resposta permanece fora da interface
+  // até o catálogo autenticado confirmar exatamente este produtor e evento.
+  var antecipada=/^EVT-[A-Z0-9-]{6,180}$/.test(String(wanted||''))?
+    rpc('ctCortesiasCarregarPROD',[token,wanted]).then(function(value){return {value:value}},function(error){return {error:error}}):null;
   clearEventData(false,true);
   state.evento=null;
   state.eventos=[];
@@ -294,7 +299,8 @@ async function loadCatalog(wanted){
       message('Nenhum evento autorizado foi encontrado para este produtor.','info');
       return;
     }
-    await load(false,selection);
+    var usarAntecipada=antecipada&&eventId(state.evento)===wanted&&state.session.token===token;
+    await load(false,selection,usarAntecipada?antecipada:null);
   }catch(e){
     if(request!==state.catalogRequest)return;
     state.catalogStatus='error';
@@ -443,7 +449,7 @@ function render(data,selection){
   renderHistory(data);
   $('guestsLink').href='/produtor/convidados/?evento='+encodeURIComponent(state.evento.id||state.evento.eventoId||'');
 }
-async function load(afterMutation,selection){
+async function load(afterMutation,selection,antecipada){
   if(state.loadBusy||state.catalogStatus!=='ready'||(state.mutationBusy&&!afterMutation))return;
   if(!state.evento){message('Selecione um evento.','info');return}
   var request=++state.loadRequest,id=eventId(state.evento);
@@ -456,14 +462,21 @@ async function load(afterMutation,selection){
   message(state.issueRefreshPending?'Cortesia emitida com sucesso. Atualizando a conferência do evento; não reenvie. Os ingressos serão exibidos após confirmar o acesso.':'Carregando cortesias do evento...','info');
   syncControls();
   try{
-    var r=await rpc('ctCortesiasCarregarPROD',[state.session.token,id]);
-    if(request!==state.loadRequest)return;
-    if(!r||r.sucesso!==true||r.autenticado!==true||r.autorizado!==true)throw new Error('Não foi possível carregar as cortesias do evento.');
+    var token=state.session.token, produtorId=String(state.produtor.id);
+    var antecipado=antecipada?await antecipada:null;
+    if(request!==state.loadRequest||id!==eventId(state.evento))return;
+    if(!historySessionValid())throw new Error('Sua sessão mudou ou expirou. Entre novamente pelo Portal do Produtor.');
+    if(antecipado&&antecipado.error)throw antecipado.error;
+    var r=antecipado?antecipado.value:await rpc('ctCortesiasCarregarPROD',[token,id]);
+    if(request!==state.loadRequest||id!==eventId(state.evento))return;
+    if(!historySessionValid())throw new Error('Sua sessão mudou ou expirou. Entre novamente pelo Portal do Produtor.');
+    if(!r||r.sucesso!==true||r.autenticado!==true||r.autorizado!==true||
+      !r.evento||String(r.evento.id||'')!==id||String(r.produtorId||'')!==produtorId)throw new Error('Não foi possível confirmar o acesso às cortesias deste evento.');
     render(r,selection);
     if(r.reconciliacao&&r.reconciliacao.consistente!==true)message('A conferência encontrou divergência entre o ledger e os ingressos. Não emita novas cortesias até a reconciliação ser revisada.','error');
     else message('Cortesias carregadas com sucesso.','ok');
   }catch(e){if(request===state.loadRequest){
-    var preserveIssued=!(r&&(r.autenticado===false||r.autorizado===false));
+    var preserveIssued=historySessionValid()&&!(r&&(r.autenticado===false||r.autorizado===false||(r.evento&&String(r.evento.id||'')!==id)||(r.produtorId&&String(r.produtorId)!==produtorId)));
     clearEventData(!preserveIssued,preserveIssued);
     message(($('resultTickets').hasChildNodes()?'A cortesia já foi emitida. Recarregue o evento para consultar os ingressos. ':'')+(e.message||String(e)),'error');
     syncControls();
