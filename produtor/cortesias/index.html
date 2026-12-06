@@ -297,7 +297,7 @@ function fillEvents(wanted){
     $('eventSelect').value='';
   }
 }
-async function loadCatalog(wanted){
+async function loadCatalog(wanted,inicioHml){
   if(state.mutationBusy||state.catalogStatus==='loading'||!state.produtor)return;
   var request=++state.catalogRequest,producerId=String(state.produtor.id);
   var previous=eventId(state.evento),selection=currentSelection();
@@ -312,7 +312,7 @@ async function loadCatalog(wanted){
   message('Carregando eventos autorizados...','info');
   syncControls();
   try{
-    var r=await rpc('ctPortalProdutorCarregarCatalogoEventosPROD',[state.session.token,producerId]);
+    var r=inicioHml ? inicioHml.catalog : await rpc('ctPortalProdutorCarregarCatalogoEventosPROD',[state.session.token,producerId]);
     if(request!==state.catalogRequest)return;
     if(!r||r.sucesso!==true||r.autenticado!==true||r.autorizado!==true||String(r.produtorId||'')!==producerId||!Array.isArray(r.eventos))throw new Error('Não foi possível carregar os eventos autorizados. Tente novamente.');
     if(r.eventos.some(function(e){return !e||typeof (e.id||e.eventoId)!=='string'||!eventId(e).trim()}))throw new Error('O catálogo de eventos recebido é inválido. Tente novamente.');
@@ -327,7 +327,7 @@ async function loadCatalog(wanted){
         : 'Nenhum evento autorizado foi encontrado para este produtor.','info');
       return;
     }
-    await load(false,selection);
+    await load(false,selection,inicioHml);
   }catch(e){
     if(request!==state.catalogRequest)return;
     state.catalogStatus='error';
@@ -476,7 +476,7 @@ function render(data,selection){
   renderHistory(data);
   $('guestsLink').href='/produtor/convidados/?evento='+encodeURIComponent(state.evento.id||state.evento.eventoId||'');
 }
-async function load(afterMutation,selection){
+async function load(afterMutation,selection,inicioHml){
   if(state.loadBusy||state.catalogStatus!=='ready'||(state.mutationBusy&&!afterMutation))return;
   if(!state.evento){message('Selecione um evento.','info');return}
   var request=++state.loadRequest,id=eventId(state.evento);
@@ -491,7 +491,7 @@ async function load(afterMutation,selection){
   try{
     var token=state.session.token, produtorId=String(state.produtor.id);
     if(!historySessionValid())throw new Error('Sua sessão mudou ou expirou. Entre novamente pelo Portal do Produtor.');
-    var r=await rpc('ctCortesiasCarregarPROD',[token,id,'PAINEL_SEM_CONVITES_V1']);
+    var r=inicioHml ? (inicioHml.eventId===id ? inicioHml.panel : null) : await rpc('ctCortesiasCarregarPROD',[token,id,'PAINEL_SEM_CONVITES_V1']);
     if(request!==state.loadRequest||id!==eventId(state.evento))return;
     if(!historySessionValid())throw new Error('Sua sessão mudou ou expirou. Entre novamente pelo Portal do Produtor.');
     if(!r||r.sucesso!==true||r.autenticado!==true||r.autorizado!==true||
@@ -611,7 +611,21 @@ async function boot(){
   if(!state.session){location.replace('/produtor/');return}
   state.bootBusy=true;message('Conferindo sua sessão...','info');syncControls();
   try{
-    var r=await rpc('ctPortalProdutorRestaurarSessaoIsoladaPROD',[state.session.token]);
+    
+    var inicioHml=null,r=null,combined=null;
+    var attempt=query('pilotoCortesia')==='1'&&requiredLinkEvent==="EVT-07122026-TESTE-INTERNO-CARNAVAL-SEM-VENDAS-0B2285F0";if(attempt)combined=await rpc('ctCortesiasIniciarPainelPilotoPROD',[state.session.token,requiredLinkEvent]);
+    if(!historySessionValid())throw new Error('Sua sessão mudou ou expirou. Entre novamente pelo Portal do Produtor.');
+    if(!attempt||(combined && combined.status==='BOOTSTRAP_NOT_AVAILABLE')){
+      r=await rpc('ctPortalProdutorRestaurarSessaoIsoladaPROD',[state.session.token]);
+    } else {
+      if(!combined || !['OK','SESSION_DENIED','EMPTY_PRODUCERS','PROFILE_DENIED','CATALOG_DENIED','EVENT_NOT_IN_CATALOG','EMPTY_CATALOG','EVENT_DENIED'].includes(combined.status))throw new Error('Não foi possível carregar Cortesias. Tente novamente.');
+      if(combined.status==='SESSION_DENIED'){location.replace('/produtor/');return}
+      if(combined.status==='EMPTY_PRODUCERS')throw new Error('Nenhum produtor autorizado foi encontrado.');
+      if(combined.status==='PROFILE_DENIED')throw new Error('Seu perfil não possui permissão para emitir cortesias.');
+      if(!Array.isArray(combined.producers))throw new Error('Não foi possível confirmar o produtor.');
+      inicioHml={catalog:combined.status==='CATALOG_DENIED'?null:{sucesso:true,autenticado:true,autorizado:true,produtorId:combined.producerId,eventos:combined.events},eventId:combined.eventId,panel:combined.status==='OK'?combined.data:null};
+      r={autenticado:true,usuario:{perfil:combined.perfil},produtores:combined.producers};
+    }
     if(!r||r.autenticado!==true){location.replace('/produtor/');return}
     state.produtores=Array.isArray(r.produtores)?r.produtores:[];
     if(!state.produtores.length)throw new Error('Nenhum produtor autorizado foi encontrado.');
@@ -620,7 +634,7 @@ async function boot(){
     if(!allowed)throw new Error('Seu perfil não possui permissão para emitir cortesias.');
     fillProducers();
     state.bootBusy=false;
-    await loadCatalog(query('evento'));
+    await loadCatalog(query('evento'),inicioHml);
   }catch(e){message(e.message||String(e),'error')}
   finally{state.bootBusy=false;syncControls()}
 }
