@@ -29,19 +29,24 @@ test('cortesias só consultam eventos do catálogo atual e não exibem dados de 
   const id='EVT-INTERNO-01',cat=defer(),data=defer(),calls=[],messages=[],shown=[];
   const state={session:{token:'S'},produtor:{id:'P'},evento:null,eventos:[],catalogRequest:0,loadRequest:0,catalogStatus:'idle'};
   let tokenOk=true;
-  const elem=()=>({innerHTML:'',classList:{add(){}},hasChildNodes:()=>false});const dom={};
+  const elem=()=>({innerHTML:'',classList:{add(){}},hasChildNodes:()=>false,insertAdjacentHTML(){}});const dom={};
   const c={state,$:k=>dom[k]??(dom[k]=elem()),eventId:e=>e?.id||'',currentSelection:()=>({}),clearEventData(){},syncControls(){},resetHistory(){},message:s=>messages.push(s),historySessionValid:()=>tokenOk};
   c.render=r=>shown.push(r.evento.id);
-  c.fillEvents=w=>{state.evento=state.eventos.find(e=>e.id===w)||state.eventos[0]||null};
+  c.query=()=>id;c.esc=x=>String(x??'');
   c.rpc=(name,args)=>{calls.push([name,args[1]]);if(name.includes('Catalogo'))return cat.promise;if(args[1]===id)return data.promise;return Promise.resolve({sucesso:true,autenticado:true,autorizado:true,evento:{id:args[1]},produtorId:'P'})};
-  vm.createContext(c);vm.runInContext(FUN(courtesy,'async function loadCatalog(','function lotForType(')+FUN(courtesy,'async function load(afterMutation','async function saveLimit('),c);
+  vm.createContext(c);vm.runInContext(FUN(courtesy,"var requiredLinkEvent=query('evento');",'function lotForType(')+FUN(courtesy,'async function load(afterMutation','async function saveLimit('),c);
   const p=c.loadCatalog(id);a.deepEqual(calls.map(x=>x[0]),['ctPortalProdutorCarregarCatalogoEventosPROD']);
   data.resolve({sucesso:true,autenticado:true,autorizado:true,evento:{id},produtorId:situation==='wrong-producer'?'Q':'P'});
   await Promise.resolve();a.deepEqual(shown,[]);
   if(situation==='expired')tokenOk=false;
   cat.resolve({sucesso:true,autenticado:true,autorizado:situation!=='denied',produtorId:'P',eventos:[{id:situation==='wrong-event'?'EVT-OUTRO-001':id}]});
   await p;
-  a.deepEqual(shown,situation==='same'?[id]:situation==='wrong-event'?['EVT-OUTRO-001']:[]);
+  a.deepEqual(shown,situation==='same'?[id]:[]);
+  if(situation==='wrong-event'){
+   a.equal(calls.length,1);
+   a.equal(dom.eventSelect.value,'');
+   a.ok(messages.some(s=>s.includes('O evento do link não está disponível')));
+  }
   a.equal(calls.filter(x=>x[1]===id).length,['same','wrong-producer'].includes(situation)?1:0);
  }
 });
