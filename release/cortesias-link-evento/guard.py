@@ -13,6 +13,8 @@ origin = 'https://cariocaticket.com.br'
 scope = 'PUBLICAR_SO_CORTESIAS_LINK_EVENTO'
 wf = '.github/workflows/ct-cortesias-link-evento-exact.yml'
 here = 'release/cortesias-link-evento/guard.py'
+test = 'tests/e2e/producer-courtesy.spec.js'
+test_sha = '1580a317c58cc850cc7746b924b767fd8cfff472f79ad36ad7509f06a34d2d93'
 targets = {'produtor/cortesias/index.html': ('c8065912f5841e678d4b15a7f8013aeeba15c3233ce42d4ff717c3b33a313c3a', 'f55ae2ab008eaae129ee2537df54ef89aca75e64e6141c3f7bd6baa9afc75344')}
 protected = {
     '/assets/ct-producer-cover-attach-v1.js':'assets/ct-producer-cover-attach-v1.js',
@@ -110,7 +112,8 @@ def current_public(entries,post=False):
 
 def candidate(prior,output):
     names=subprocess.check_output(['git','diff','--name-only',base,'HEAD'],text=True).splitlines()
-    check(set(names)=={wf,here,*targets},'files outside reviewed scope')
+    check(set(names)=={wf,here,test,*targets},'files outside reviewed scope')
+    check(sh(pathlib.Path(test).read_bytes())==test_sha,'regression test differs')
     return seal(prior,output,{p:pathlib.Path(p).read_bytes() for p in targets})
 
 def seal(prior,output,payloads):
