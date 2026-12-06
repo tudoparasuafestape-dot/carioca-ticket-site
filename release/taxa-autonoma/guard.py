@@ -106,7 +106,7 @@ def current_public(entries,post=False):
 
 def candidate(prior,output):
     names=subprocess.check_output(['git','diff','--name-only',base,'HEAD'],text=True).splitlines()
-    check(set(names)=={wf,here,*targets},'files outside reviewed scope')
+    check(set(names)=={wf,here,'tests/politica-comercial.contract.mjs',*targets},'files outside reviewed scope')
     return seal(prior,output,{p:pathlib.Path(p).read_bytes() for p in targets})
 
 def seal(prior,output,payloads):

@@ -17,7 +17,10 @@ function requireAll(path,items){
 
 const master=requireAll('backoffice/politicas-comerciais/index.html',[
   '<title>Políticas Comerciais | Backoffice Master</title>',
-  '10% é o padrão da plataforma',
+  'Defina uma regra para toda a plataforma',
+  '<option value="FIXO_POR_INGRESSO" disabled>',
+  'Valor fixo por unidade vendida (R$)',
+  'Pedidos já registrados não mudam.',
   'COMPRADOR','PRODUTOR','DIVIDIDA',
   'PARCEIRO_CT','PROMOTOR','INFLUENCIADOR','AGENCIA','VENDEDOR','OUTRO',
   'MARGEM_CT','PERCENTUAL_INGRESSOS','PERCENTUAL_TAXA_CT','FIXO_POR_INGRESSO',
