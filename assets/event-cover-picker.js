@@ -56,6 +56,16 @@
       label.append(input, img, name); el('Assets').appendChild(label);
     }
   }
+  async function consultarRevisao(mine, target) {
+    try {
+      const r=await call('ctEventoCapaRevisaoProdutorStatusPROD',{eventId:target});
+      if(mine!==generation||target!==eventId||r?.ok!==true||r.eventId!==target)return false;
+      const labels={APROVADA_PRIVADA:'Capa aprovada. Isso não abre vendas.',AGUARDANDO_APROVACAO:'Capa enviada. Aguarde a aprovação do administrador da Carioca Ticket (Master). Não é preciso reenviar.',ENVIO_PENDENTE:'Envio pendente. Use “Verificar envio” em “Anexar capa”.',SEM_ANEXO:'Use “Anexar capa” para enviar a primeira imagem.'};
+      if(!Object.hasOwn(labels,r.estado))return false;
+      message(labels[r.estado]);
+      return true;
+    } catch (_) {return false;}
+  }
   async function load() {
     const mine = ++generation; busy = true; current = null; controls(); message('Consultando as artes autorizadas…');
     try {
@@ -68,17 +78,18 @@
       } else if (pending) message('O envio anterior ainda não foi confirmado. Consulte novamente; não repetiremos a gravação automaticamente.');
       else if (data.assets.length) message('Confira a arte completa, selecione e informe o motivo.');
       else if (data.capaRevisaoAtiva===true) {
-        try {
-          const target=eventId;
-          const r=await call('ctEventoCapaRevisaoProdutorStatusPROD',{eventId:target});
-          if(mine!==generation||target!==eventId)return;
-          if(r?.ok!==true||r.eventId!==target)throw Error('CAPA_INDISPONIVEL');
-          message({APROVADA_PRIVADA:'Capa aprovada. Isso não abre vendas.',AGUARDANDO_APROVACAO:'Rascunho salvo. Aguarde a revisão do Master.',ENVIO_PENDENTE:'Envio pendente. Use “Verificar envio” em “Anexar capa”.',SEM_ANEXO:'Use “Anexar capa” para enviar a primeira imagem.'}[r.estado]||'Nenhuma arte aprovada disponível para este evento.');
-        } catch (_) {
-          if (mine===generation) message('Nenhuma arte aprovada disponível para este evento.');
-        }
+        if(!await consultarRevisao(mine,eventId)&&mine===generation)message('Nenhuma arte aprovada disponível para este evento.');
       } else message('Nenhuma arte aprovada disponível para este evento.');
-    } catch (_) { if (mine === generation) { current = null; message('Não foi possível consultar. Confira sua sessão e permissão e tente novamente.'); } }
+    } catch (_) {
+      if (mine !== generation) return;
+      current=null;
+      // If a save is unconfirmed, never hide that warning or suggest a second save.
+      if(unresolved.has(eventId)) {
+        message('O envio anterior não pôde ser confirmado. Não repita a gravação agora.');
+      } else if(!await consultarRevisao(mine,eventId)&&mine===generation) {
+        message('Não foi possível consultar as artes ou a revisão agora. Tente novamente.');
+      }
+    }
     finally { if (mine === generation) { busy = false; controls(); } }
   }
   function open(id, source) {
