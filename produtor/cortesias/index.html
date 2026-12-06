@@ -286,18 +286,24 @@ function fillProducers(){
   $('producerSelect').innerHTML=state.produtores.map(function(p){return'<option value="'+esc(p.id)+'">'+esc(p.nomeFantasia||p.responsavelNome||p.nome||p.id)+'</option>'}).join('');
   state.produtor=state.produtores[0]||null;
 }
+var requiredLinkEvent=query('evento');
 function fillEvents(wanted){
   var events=state.eventos;
   $('eventSelect').innerHTML=events.map(function(e){return'<option value="'+esc(e.id||e.eventoId)+'">'+esc(e.nome||e.eventoNome||e.id)+'</option>'}).join('');
-  state.evento=events.find(function(e){return String(e.id||e.eventoId)===wanted})||events[0]||null;
-  if(state.evento)$('eventSelect').value=String(state.evento.id||state.evento.eventoId);
+  state.evento=events.find(function(e){return eventId(e)===wanted})||(!requiredLinkEvent&&events[0])||null;
+  if(state.evento)$('eventSelect').value=eventId(state.evento);
+  else if(requiredLinkEvent&&events.length){
+    $('eventSelect').insertAdjacentHTML('afterbegin','<option value="" disabled selected>Selecione um evento autorizado</option>');
+    $('eventSelect').value='';
+  }
 }
 async function loadCatalog(wanted){
   if(state.mutationBusy||state.catalogStatus==='loading'||!state.produtor)return;
   var request=++state.catalogRequest,producerId=String(state.produtor.id);
   var previous=eventId(state.evento),selection=currentSelection();
   if(!previous&&state.issuedContext&&state.issuedContext.producerId===producerId)previous=state.issuedContext.eventId;
-  if(wanted===undefined)wanted=previous;
+  if(requiredLinkEvent)wanted=requiredLinkEvent;
+  else if(wanted===undefined)wanted=previous;
   clearEventData(false,true);
   state.evento=null;
   state.eventos=[];
@@ -315,8 +321,10 @@ async function loadCatalog(wanted){
     fillEvents(wanted);
     if(eventId(state.evento)!==previous){clearEventData(true);selection=null}
     if(!state.evento){
-      $('eventSelect').innerHTML='<option value="">Nenhum evento autorizado</option>';
-      message('Nenhum evento autorizado foi encontrado para este produtor.','info');
+      if(!state.eventos.length)$('eventSelect').innerHTML='<option value="">Nenhum evento autorizado</option>';
+      message(requiredLinkEvent
+        ? 'O evento do link não está disponível para este produtor. Confira o produtor ou selecione outro evento.'
+        : 'Nenhum evento autorizado foi encontrado para este produtor.','info');
       return;
     }
     await load(false,selection);
@@ -629,6 +637,7 @@ $('eventSelect').onchange=function(){
   if(state.bootBusy||state.mutationBusy||state.catalogStatus!=='ready'){$('eventSelect').value=eventId(state.evento);return}
   clearEventData(true);
   state.evento=state.eventos.find(function(e){return eventId(e)===String($('eventSelect').value)})||null;
+  if(state.evento)requiredLinkEvent='';
   load();
 };
 $('loadButton').onclick=function(){if(state.catalogStatus==='error')loadCatalog();else load()};
