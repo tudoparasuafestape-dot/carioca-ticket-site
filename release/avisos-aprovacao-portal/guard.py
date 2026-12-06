@@ -13,7 +13,7 @@ origin = 'https://cariocaticket.com.br'
 scope = 'PUBLICAR_SO_AVISOS_PORTAL'
 wf = '.github/workflows/ct-avisos-aprovacao-portal-exact.yml'
 here = 'release/avisos-aprovacao-portal/guard.py'
-targets = {'eventos-v2/index.html': ('830764f262a50fcaf0c15d7d5c4a70117d38beda9ca703b673d693ca44bb76db', '817f968c559bb5f4b15127c0d27497ffe77501c102ea098d9d3420a7728a7f04'), 'produtor-v2/index.html': ('cd366650881d6898ff77568bdce185e2ee5c604ef1487a26027aae694b666ef6', 'e7fe7f7681d6305ffb2da6c1117b6822e496c226bdf456ac2f859c9adbf0b7c5'), 'assets/ct-producer-cover-attach-v1.js': ('872186bae576b61ee4ded013a858503695409be6f48a98f4887ce7246f6f1e96', 'c5fda36aa279b55f48f9b5ee89882f6dfe2614b57c091515b5fe1587d5007bd2'), 'assets/event-cover-picker.js': ('175b00b925211e73deb354874e6e68440a111eddb9dc0111b59e542fd7780540', '726cef52847cbcebee134f0492fc4603f6dd20bb0c3e29bf4b3a5047cc286e36')}
+targets = {'eventos-v2/index.html': ('830764f262a50fcaf0c15d7d5c4a70117d38beda9ca703b673d693ca44bb76db', '54bd02f1b44534d70677ef9f2c2f563d5011c1631f60dac94f710cb19554c54c'), 'produtor-v2/index.html': ('cd366650881d6898ff77568bdce185e2ee5c604ef1487a26027aae694b666ef6', 'e7fe7f7681d6305ffb2da6c1117b6822e496c226bdf456ac2f859c9adbf0b7c5'), 'assets/ct-producer-cover-attach-v1.js': ('872186bae576b61ee4ded013a858503695409be6f48a98f4887ce7246f6f1e96', 'c5fda36aa279b55f48f9b5ee89882f6dfe2614b57c091515b5fe1587d5007bd2'), 'assets/event-cover-picker.js': ('175b00b925211e73deb354874e6e68440a111eddb9dc0111b59e542fd7780540', '726cef52847cbcebee134f0492fc4603f6dd20bb0c3e29bf4b3a5047cc286e36')}
 protected = {
     '/assets/ct-producer-cover-attach-v1.js':'assets/ct-producer-cover-attach-v1.js',
     '/assets/event-cover-picker.js':'assets/event-cover-picker.js',
