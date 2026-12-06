@@ -33,6 +33,13 @@ button,input,select,textarea{font:inherit}.hidden{display:none!important}
 .history-ticket{margin-top:10px;max-width:340px;overflow-wrap:anywhere}.history-ticket .btn{min-height:44px;display:inline-flex;align-items:center}.history-ticket input{width:100%;margin-top:8px}.history-ticket [role=status]{display:block;margin-top:6px}
 @media(max-width:850px){.rulebar,.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.selectors{grid-template-columns:1fr 1fr}.selectors .btn{grid-column:1/-1}.topin{padding:9px 0}}
 @media(max-width:620px){html,body{max-width:100%;overflow-x:hidden}.topin{flex-direction:column;align-items:stretch}.actions{display:grid;grid-template-columns:1fr 1fr}.selectors,.formgrid{grid-template-columns:1fr}.selectors>*,.formgrid>*,.rulebar>*,.metrics>*{min-width:0}.full,.selectors .btn{grid-column:auto}.rulebar,.metrics{grid-template-columns:1fr 1fr}.inline{display:grid}.hero{padding:19px}.metric strong{font-size:20px}.tablewrap{max-width:calc(100vw - 64px)}}
+.btn:focus-visible,.field select:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+.waitpanel{margin:0 0 14px;padding:15px 16px;border:1px solid var(--line);border-radius:15px;background:var(--card);color:var(--muted);font-size:13px;line-height:1.5}
+.waitpanel p{margin:10px 0 0}
+.waittrack{height:3px;background:var(--line);border-radius:99px;overflow:hidden}
+.waittrack::before{content:"";display:block;width:28%;height:100%;border-radius:99px;background:var(--gold);animation:ctWait 1.3s ease-in-out infinite alternate}
+@keyframes ctWait{from{transform:translateX(0)}to{transform:translateX(257%)}}
+@media(prefers-reduced-motion:reduce){.waittrack::before{animation:none;width:100%}}
 </style>
 </head>
 <body>
@@ -71,6 +78,10 @@ button,input,select,textarea{font:inherit}.hidden{display:none!important}
 
   <div id="message" class="message" role="status" aria-live="polite"></div>
 
+  <div id="readWait" class="waitpanel hidden">
+    <div class="waittrack" aria-hidden="true"></div>
+    <p id="waitHint"></p>
+  </div>
   <section id="content" class="hidden">
     <section class="metrics">
       <div class="metric gold"><small>Acessos cortesia ativos</small><strong id="activeCourtesy">0</strong></div>
@@ -220,6 +231,19 @@ function copy(text){if(navigator.clipboard&&window.isSecureContext)return naviga
 function clearIssueKey(){if(!state.issueBusy)state.issueKey=null}
 function query(name){return String(new URL(location.href).searchParams.get(name)||'').trim()}
 function eventId(event){return String(event&&(event.id||event.eventoId)||'')}
+var readWaitPhase='', readWaitTimer=0;
+function syncReadWait(){
+  var phase=state.mutationBusy?'':state.bootBusy?'session':state.catalogStatus==='loading'?'catalog:'+state.catalogRequest:state.loadBusy?'event:'+state.loadRequest:'';
+  if(phase===readWaitPhase)return;
+  clearTimeout(readWaitTimer);
+  readWaitPhase=phase;
+  var box=$('readWait'),hint=$('waitHint');
+  box.classList.toggle('hidden',!phase);
+  hint.textContent=phase?'Você pode voltar ao Portal enquanto a consulta carrega.':'';
+  if(phase)readWaitTimer=setTimeout(function(){
+    if(readWaitPhase===phase)hint.textContent='A consulta ainda está em andamento. Não precisa clicar de novo.';
+  },8000);
+}
 function syncControls(){
   var blocked=state.bootBusy||state.mutationBusy;
   $('producerSelect').disabled=blocked||!state.produtores.length;
@@ -228,7 +252,8 @@ function syncControls(){
   $('loadButton').disabled=blocked||state.catalogStatus==='loading'||state.loadBusy||(!state.evento&&state.catalogStatus==='ready');
   $('loadButton').textContent=state.catalogStatus==='loading'?'Carregando eventos...':state.loadBusy?'Carregando evento...':state.catalogStatus==='error'?'Tentar novamente':'Carregar evento';
   document.querySelectorAll('#content button,#content input,#content select,#content textarea').forEach(function(el){var ticket=el.closest('[data-history-code],[data-issued-code]');el.disabled=blocked||state.loadBusy||!state.data||!!(ticket&&state.historyPending[ticket.dataset.historyCode||ticket.dataset.issuedCode])});
-  loading(blocked);
+  loading(state.mutationBusy);
+  syncReadWait();
 }
 function clearEventData(resetForm,preserveIssued){
   resetHistory();
@@ -576,7 +601,7 @@ async function cancelCourtesy(id){
 async function boot(){
   state.session=readSession();
   if(!state.session){location.replace('/produtor/');return}
-  state.bootBusy=true;syncControls();
+  state.bootBusy=true;message('Conferindo sua sessão...','info');syncControls();
   try{
     var r=await rpc('ctPortalProdutorRestaurarSessaoIsoladaPROD',[state.session.token]);
     if(!r||r.autenticado!==true){location.replace('/produtor/');return}
