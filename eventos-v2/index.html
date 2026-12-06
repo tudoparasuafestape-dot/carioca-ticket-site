@@ -2510,12 +2510,12 @@
         risco === 'PENDENTE_ANALISE'
       ) {
         cabecalho =
-          'A autorização já foi solicitada automaticamente e está aguardando análise da Carioca Ticket. Você não precisa enviar outra solicitação.';
+          'Solicitação de publicação recebida. Aguarde a análise do administrador da Carioca Ticket. Não é preciso enviar outra solicitação. Confira abaixo se há itens que você ainda precisa completar.';
       } else if (
         risco === 'EM_ANALISE'
       ) {
         cabecalho =
-          'Seu evento já está em análise pela Carioca Ticket. Você não precisa enviar outra solicitação.';
+          'O administrador da Carioca Ticket está analisando sua solicitação de publicação. Não envie outra. Confira abaixo se há itens que você ainda precisa completar.';
       } else if (
         risco === 'BLOQUEADO'
       ) {
@@ -3224,7 +3224,7 @@
             }
 
             mostrarMensagemCadastro(
-              'Evento salvo como rascunho e enviado automaticamente para análise da Carioca Ticket. Você não precisa solicitar autorização em outra tela.',
+              'Rascunho salvo. A solicitação de publicação foi enviada ao administrador da Carioca Ticket. Aguarde a análise; você não precisa pedir novamente e pode continuar preenchendo o evento.',
               true
             );
 
