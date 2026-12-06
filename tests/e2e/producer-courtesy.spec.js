@@ -193,6 +193,7 @@ async function installMock(page,state){
         state.loadCalls++;
         expect(args[0]).toBe('CT-PROD-CORTESIA-E2E');
         expect(args[1]).toBe('EVT-CORT-E2E');
+        expect(args[2]).toBe('PAINEL_SEM_CONVITES_V1');
         resultado=baseData(state);
       }else if(method===CONSULT){
         expect(args[3]).toBe('');

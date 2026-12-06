@@ -458,7 +458,7 @@ async function load(afterMutation,selection){
   try{
     var token=state.session.token, produtorId=String(state.produtor.id);
     if(!historySessionValid())throw new Error('Sua sessão mudou ou expirou. Entre novamente pelo Portal do Produtor.');
-    var r=await rpc('ctCortesiasCarregarPROD',[token,id]);
+    var r=await rpc('ctCortesiasCarregarPROD',[token,id,'PAINEL_SEM_CONVITES_V1']);
     if(request!==state.loadRequest||id!==eventId(state.evento))return;
     if(!historySessionValid())throw new Error('Sua sessão mudou ou expirou. Entre novamente pelo Portal do Produtor.');
     if(!r||r.sucesso!==true||r.autenticado!==true||r.autorizado!==true||
