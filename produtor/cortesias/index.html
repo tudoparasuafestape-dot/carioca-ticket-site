@@ -273,11 +273,6 @@ async function loadCatalog(wanted){
   var previous=eventId(state.evento),selection=currentSelection();
   if(!previous&&state.issuedContext&&state.issuedContext.producerId===producerId)previous=state.issuedContext.eventId;
   if(wanted===undefined)wanted=previous;
-  var token=state.session.token;
-  // A leitura é autorizada no servidor. A resposta permanece fora da interface
-  // até o catálogo autenticado confirmar exatamente este produtor e evento.
-  var antecipada=/^EVT-[A-Z0-9-]{6,180}$/.test(String(wanted||''))?
-    rpc('ctCortesiasCarregarPROD',[token,wanted]).then(function(value){return {value:value}},function(error){return {error:error}}):null;
   clearEventData(false,true);
   state.evento=null;
   state.eventos=[];
@@ -299,8 +294,7 @@ async function loadCatalog(wanted){
       message('Nenhum evento autorizado foi encontrado para este produtor.','info');
       return;
     }
-    var usarAntecipada=antecipada&&eventId(state.evento)===wanted&&state.session.token===token;
-    await load(false,selection,usarAntecipada?antecipada:null);
+    await load(false,selection);
   }catch(e){
     if(request!==state.catalogRequest)return;
     state.catalogStatus='error';
@@ -449,7 +443,7 @@ function render(data,selection){
   renderHistory(data);
   $('guestsLink').href='/produtor/convidados/?evento='+encodeURIComponent(state.evento.id||state.evento.eventoId||'');
 }
-async function load(afterMutation,selection,antecipada){
+async function load(afterMutation,selection){
   if(state.loadBusy||state.catalogStatus!=='ready'||(state.mutationBusy&&!afterMutation))return;
   if(!state.evento){message('Selecione um evento.','info');return}
   var request=++state.loadRequest,id=eventId(state.evento);
@@ -463,11 +457,8 @@ async function load(afterMutation,selection,antecipada){
   syncControls();
   try{
     var token=state.session.token, produtorId=String(state.produtor.id);
-    var antecipado=antecipada?await antecipada:null;
-    if(request!==state.loadRequest||id!==eventId(state.evento))return;
     if(!historySessionValid())throw new Error('Sua sessão mudou ou expirou. Entre novamente pelo Portal do Produtor.');
-    if(antecipado&&antecipado.error)throw antecipado.error;
-    var r=antecipado?antecipado.value:await rpc('ctCortesiasCarregarPROD',[token,id]);
+    var r=await rpc('ctCortesiasCarregarPROD',[token,id]);
     if(request!==state.loadRequest||id!==eventId(state.evento))return;
     if(!historySessionValid())throw new Error('Sua sessão mudou ou expirou. Entre novamente pelo Portal do Produtor.');
     if(!r||r.sucesso!==true||r.autenticado!==true||r.autorizado!==true||
@@ -555,6 +546,7 @@ async function issue(){
   if(!payload.nome||payload.whatsapp.length<10||!payload.tipoId||!payload.loteId||!payload.motivo){message('Preencha nome, WhatsApp, tipo, lote e motivo.','error');return}
   if(state.data&&state.data.reconciliacao&&state.data.reconciliacao.consistente!==true){message('Existe divergência de reconciliação. Atualize/revise antes de emitir uma nova cortesia.','error');return}
   state.issueBusy=true;state.mutationBusy=true;renderHistory(state.data);syncControls();
+  message('Emitindo cortesia. Aguarde a confirmação; não reenvie.','info');
   try{
     var eventId=String(state.evento.id||state.evento.eventoId||'');
     var r=await rpc('ctCortesiasEmitirPROD',[state.session.token,eventId,payload]);

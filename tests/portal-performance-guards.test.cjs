@@ -23,7 +23,7 @@ test('seleção redesenha o evento da lista confirmada sem RPC; cancelar não mu
     a.deepEqual(c.calls,approve?[['save',item.id],['render',1]]:[]);
   }
 });
-test('cortesia direcionada inicia duas leituras juntas, sem exibir dados até validar o catálogo',async()=>{
+test('cortesias só consultam eventos do catálogo atual e não exibem dados de outra sessão',async()=>{
  const defer=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return{promise,resolve,reject}};
  for(const situation of ['same','wrong-event','wrong-producer','expired','denied']) {
   const id='EVT-INTERNO-01',cat=defer(),data=defer(),calls=[],messages=[],shown=[];
@@ -35,14 +35,14 @@ test('cortesia direcionada inicia duas leituras juntas, sem exibir dados até va
   c.fillEvents=w=>{state.evento=state.eventos.find(e=>e.id===w)||state.eventos[0]||null};
   c.rpc=(name,args)=>{calls.push([name,args[1]]);if(name.includes('Catalogo'))return cat.promise;if(args[1]===id)return data.promise;return Promise.resolve({sucesso:true,autenticado:true,autorizado:true,evento:{id:args[1]},produtorId:'P'})};
   vm.createContext(c);vm.runInContext(FUN(courtesy,'async function loadCatalog(','function lotForType(')+FUN(courtesy,'async function load(afterMutation','async function saveLimit('),c);
-  const p=c.loadCatalog(id);a.deepEqual(calls.map(x=>x[0]),['ctCortesiasCarregarPROD','ctPortalProdutorCarregarCatalogoEventosPROD']);
+  const p=c.loadCatalog(id);a.deepEqual(calls.map(x=>x[0]),['ctPortalProdutorCarregarCatalogoEventosPROD']);
   data.resolve({sucesso:true,autenticado:true,autorizado:true,evento:{id},produtorId:situation==='wrong-producer'?'Q':'P'});
   await Promise.resolve();a.deepEqual(shown,[]);
   if(situation==='expired')tokenOk=false;
   cat.resolve({sucesso:true,autenticado:true,autorizado:situation!=='denied',produtorId:'P',eventos:[{id:situation==='wrong-event'?'EVT-OUTRO-001':id}]});
   await p;
   a.deepEqual(shown,situation==='same'?[id]:situation==='wrong-event'?['EVT-OUTRO-001']:[]);
-  a.equal(calls.filter(x=>x[1]===id).length,1);
+  a.equal(calls.filter(x=>x[1]===id).length,['same','wrong-producer'].includes(situation)?1:0);
  }
 });
 test('Master mostra o recibo do evento certo antes de reler, sem aplicar resposta de outro evento ou sessão',async()=>{
