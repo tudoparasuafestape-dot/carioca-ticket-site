@@ -297,7 +297,33 @@ function fillEvents(wanted){
     $('eventSelect').value='';
   }
 }
-async function loadCatalog(wanted,inicioHml,prefetchHml){
+
+var ctReaberturaKey='CT_CORTESIAS_REABERTURA_V1';
+var ctReaberturaMax=5*60*1000;
+function ctLimparReabertura(){
+  try{sessionStorage.removeItem(ctReaberturaKey);}catch(_){}
+}
+async function ctSeloSessao(s){
+  if(!s||typeof s!=='string'||!crypto.subtle)return '';
+  var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(b),function(x){return x.toString(16).padStart(2,'0');}).join('');
+}
+async function ctReaberturaValida(token,evento,produtor){
+  try{
+    var v=JSON.parse(sessionStorage.getItem(ctReaberturaKey)||'null'),t=Date.now();
+    if(!v||!Number.isSafeInteger(v.t)||v.t>t||t-v.t>=ctReaberturaMax||v.e!==evento||v.p!==produtor)return false;
+    var selo=await ctSeloSessao(token);
+    return !!selo&&selo===v.s&&token===state.session?.token&&historySessionValid();
+  }catch(_){return false;}
+}
+function ctLembrarReabertura(token,evento,produtor,req){
+  ctSeloSessao(token).then(function(selo){
+    if(!selo||req!==state.loadRequest||token!==state.session?.token||!historySessionValid()||
+       eventId(state.evento)!==evento||String(state.produtor&&state.produtor.id)!==produtor)return;
+    try{sessionStorage.setItem(ctReaberturaKey,JSON.stringify({t:Date.now(),e:evento,p:produtor,s:selo}));}catch(_){}
+  }).catch(function(){});
+}
+async function loadCatalog(wanted,inicioHml,podeReabrir){
   if(state.mutationBusy||state.catalogStatus==='loading'||!state.produtor)return;
   var request=++state.catalogRequest,producerId=String(state.produtor.id);
   var previous=eventId(state.evento),selection=currentSelection();
@@ -314,8 +340,10 @@ async function loadCatalog(wanted,inicioHml,prefetchHml){
   try{
     var tokenInicial=state.session.token, prefetch=null;
     var esperaCatalogo=inicioHml ? Promise.resolve(inicioHml.catalog) : rpc('ctPortalProdutorCarregarCatalogoEventosPROD',[tokenInicial,producerId]);
+    esperaCatalogo.catch(function(){});
     // HML exclui outros links, trocas de produtor, reaberturas e o piloto antigo.
-    if(prefetchHml && !inicioHml && wanted==="EVT-07122026-TESTE-INTERNO-CARNAVAL-SEM-VENDAS-0B2285F0" && historySessionValid()){
+    if(podeReabrir && !inicioHml && requiredLinkEvent===wanted && wanted && await ctReaberturaValida(tokenInicial,wanted,producerId) &&
+       request===state.catalogRequest && producerId===String(state.produtor&&state.produtor.id) && historySessionValid()){
       prefetch=rpc('ctCortesiasCarregarPROD',[tokenInicial,wanted,'PAINEL_SEM_CONVITES_V1']).then(
         function(panel){return {eventId:wanted,panel:panel};},
         function(){return null;}
@@ -517,8 +545,12 @@ async function load(afterMutation,selection,inicioHml){
       !r.evento||String(r.evento.id||'')!==id||String(r.produtorId||'')!==produtorId)throw new Error('Não foi possível confirmar o acesso às cortesias deste evento.');
     render(r,selection);
     if(r.reconciliacao&&r.reconciliacao.consistente!==true)message('A conferência encontrou divergência entre o ledger e os ingressos. Não emita novas cortesias até a reconciliação ser revisada.','error');
-    else message('Cortesias carregadas com sucesso.','ok');
+    else {
+      if(r.reconciliacao&&r.reconciliacao.consistente===true)ctLembrarReabertura(token,id,produtorId,request);
+      message('Cortesias carregadas com sucesso.','ok');
+    }
   }catch(e){if(request===state.loadRequest){
+    ctLimparReabertura();
     var preserveIssued=historySessionValid()&&!(r&&(r.autenticado===false||r.autorizado===false||(r.evento&&String(r.evento.id||'')!==id)||(r.produtorId&&String(r.produtorId)!==produtorId)));
     clearEventData(!preserveIssued,preserveIssued);
     message(($('resultTickets').hasChildNodes()?'A cortesia já foi emitida. Recarregue o evento para consultar os ingressos. ':'')+(e.message||String(e)),'error');
@@ -627,7 +659,7 @@ async function cancelCourtesy(id){
 }
 async function boot(){
   state.session=readSession();
-  if(!state.session){location.replace('/produtor/');return}
+  if(!state.session){ctLimparReabertura();location.replace('/produtor/');return}
   state.bootBusy=true;message('Conferindo sua sessão...','info');syncControls();
   try{
     
@@ -645,7 +677,7 @@ async function boot(){
       inicioHml={catalog:combined.status==='CATALOG_DENIED'?null:{sucesso:true,autenticado:true,autorizado:true,produtorId:combined.producerId,eventos:combined.events},eventId:combined.eventId,panel:combined.status==='OK'?combined.data:null};
       r={autenticado:true,usuario:{perfil:combined.perfil},produtores:combined.producers};
     }
-    if(!r||r.autenticado!==true){location.replace('/produtor/');return}
+    if(!r||r.autenticado!==true){ctLimparReabertura();location.replace('/produtor/');return}
     state.produtores=Array.isArray(r.produtores)?r.produtores:[];
     if(!state.produtores.length)throw new Error('Nenhum produtor autorizado foi encontrado.');
     var profile=String(r.usuario&&r.usuario.perfil||'').toUpperCase();
@@ -653,9 +685,7 @@ async function boot(){
     if(!allowed)throw new Error('Seu perfil não possui permissão para emitir cortesias.');
     fillProducers();
     state.bootBusy=false;
-    await loadCatalog(query('evento'),inicioHml,!attempt && query('pilotoParaleloCortesia')==='1' && requiredLinkEvent==="EVT-07122026-TESTE-INTERNO-CARNAVAL-SEM-VENDAS-0B2285F0" && (function dentroJanela(now,from,until){
- return Number.isSafeInteger(now)&&Number.isSafeInteger(from)&&Number.isSafeInteger(until)&&until>from&&until-from<=900000&&now>=from&&now<until;
-})(Date.now(),1796609166731,1796610066731));
+    await loadCatalog(query('evento'),inicioHml,!attempt);
   }catch(e){message(e.message||String(e),'error')}
   finally{state.bootBusy=false;syncControls()}
 }
