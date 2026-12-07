@@ -655,7 +655,7 @@ async function boot(){
     state.bootBusy=false;
     await loadCatalog(query('evento'),inicioHml,!attempt && query('pilotoParaleloCortesia')==='1' && requiredLinkEvent==="EVT-07122026-TESTE-INTERNO-CARNAVAL-SEM-VENDAS-0B2285F0" && (function dentroJanela(now,from,until){
  return Number.isSafeInteger(now)&&Number.isSafeInteger(from)&&Number.isSafeInteger(until)&&until>from&&until-from<=900000&&now>=from&&now<until;
-})(Date.now(),1796608896045,1796609796045));
+})(Date.now(),1796609166731,1796610066731));
   }catch(e){message(e.message||String(e),'error')}
   finally{state.bootBusy=false;syncControls()}
 }

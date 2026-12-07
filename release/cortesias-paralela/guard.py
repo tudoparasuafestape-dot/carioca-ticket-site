@@ -13,7 +13,7 @@ origin = 'https://cariocaticket.com.br'
 scope = 'PUBLICAR_SO_CORTESIAS_PARALELA'
 wf = '.github/workflows/ct-cortesias-paralela-exact.yml'
 here = 'release/cortesias-paralela/guard.py'
-targets = {'produtor/cortesias/index.html': ('afde6ed119f09175a52efe07aa8d2a1c3bf092462bdcdd222e72aa311d53d45f', 'df3d4aecf62da7e0140c31b96611f63e571b74ff95f834057b0ef23f0d027462')}
+targets = {'produtor/cortesias/index.html': ('df3d4aecf62da7e0140c31b96611f63e571b74ff95f834057b0ef23f0d027462', '74108b9845294820cc150b06ebb97f73cdeadc1795fcb04d2caec059f6628e81')}
 protected = {
     '/assets/ct-producer-cover-attach-v1.js':'assets/ct-producer-cover-attach-v1.js',
     '/assets/event-cover-picker.js':'assets/event-cover-picker.js',
@@ -134,12 +134,12 @@ def seal(prior,output,payloads):
 if __name__=='__main__':
     cmd,dest=sys.argv[1:3];sha,run=context();out=pathlib.Path(dest)
     if cmd in ('prepare','inspect'):
-        if cmd == 'prepare': check(int(time.time()*1000) < 1796609586045, 'pilot window does not leave enough time for paired measurements')
+        if cmd == 'prepare': check(int(time.time()*1000) < 1796609856731, 'pilot window does not leave enough time for paired measurements')
         live(sha,run);prior=baseline();current_public(prior)
         out.mkdir(parents=True,exist_ok=False)
         result=candidate(prior,out/'artifact.tar')
     elif cmd=='recheck':
-        check(int(time.time()*1000) < 1796609616045, 'pilot window is too short to publish')
+        check(int(time.time()*1000) < 1796609886731, 'pilot window is too short to publish')
         live(sha,run);prior=baseline();current_public(prior)
         artifact=int(os.environ['CT_UPLOADED_ARTIFACT'])
         m=api('/actions/artifacts/'+str(artifact));w=m.get('workflow_run') or {}
