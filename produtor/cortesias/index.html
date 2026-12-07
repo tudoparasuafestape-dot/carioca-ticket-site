@@ -297,7 +297,7 @@ function fillEvents(wanted){
     $('eventSelect').value='';
   }
 }
-async function loadCatalog(wanted,inicioHml){
+async function loadCatalog(wanted,inicioHml,prefetchHml){
   if(state.mutationBusy||state.catalogStatus==='loading'||!state.produtor)return;
   var request=++state.catalogRequest,producerId=String(state.produtor.id);
   var previous=eventId(state.evento),selection=currentSelection();
@@ -312,10 +312,27 @@ async function loadCatalog(wanted,inicioHml){
   message('Carregando eventos autorizados...','info');
   syncControls();
   try{
-    var r=inicioHml ? inicioHml.catalog : await rpc('ctPortalProdutorCarregarCatalogoEventosPROD',[state.session.token,producerId]);
+    var tokenInicial=state.session.token, prefetch=null;
+    var esperaCatalogo=inicioHml ? Promise.resolve(inicioHml.catalog) : rpc('ctPortalProdutorCarregarCatalogoEventosPROD',[tokenInicial,producerId]);
+    // HML exclui outros links, trocas de produtor, reaberturas e o piloto antigo.
+    if(prefetchHml && !inicioHml && wanted==="EVT-07122026-TESTE-INTERNO-CARNAVAL-SEM-VENDAS-0B2285F0" && historySessionValid()){
+      prefetch=rpc('ctCortesiasCarregarPROD',[tokenInicial,wanted,'PAINEL_SEM_CONVITES_V1']).then(
+        function(panel){return {eventId:wanted,panel:panel};},
+        function(){return null;}
+      );
+    }
+    var r=await esperaCatalogo;
+    if(prefetch && !historySessionValid())throw new Error('Sua sessão mudou ou expirou. Entre novamente pelo Portal do Produtor.');
     if(request!==state.catalogRequest)return;
     if(!r||r.sucesso!==true||r.autenticado!==true||r.autorizado!==true||String(r.produtorId||'')!==producerId||!Array.isArray(r.eventos))throw new Error('Não foi possível carregar os eventos autorizados. Tente novamente.');
     if(r.eventos.some(function(e){return !e||typeof (e.id||e.eventoId)!=='string'||!eventId(e).trim()}))throw new Error('O catálogo de eventos recebido é inválido. Tente novamente.');
+    var lido=null;
+    if(prefetch && r.eventos.some(function(e){return eventId(e)===wanted;})){
+      message('Carregando cortesias do evento...','info');
+      lido=await prefetch;
+      if(request!==state.catalogRequest || producerId!==String(state.produtor&&state.produtor.id))return;
+      if(tokenInicial!==state.session.token || !historySessionValid())throw new Error('Sua sessão mudou ou expirou. Entre novamente pelo Portal do Produtor.');
+    }
     state.eventos=r.eventos;
     state.catalogStatus='ready';
     fillEvents(wanted);
@@ -327,7 +344,9 @@ async function loadCatalog(wanted,inicioHml){
         : 'Nenhum evento autorizado foi encontrado para este produtor.','info');
       return;
     }
-    await load(false,selection,inicioHml);
+    // load mantém as validações de acesso, produtor, evento, ledger e estado do formulário.
+    // null indica apenas falha no transporte; negativas não disparam nova consulta.
+    await load(false,selection,lido && lido.eventId===eventId(state.evento) ? lido : inicioHml);
   }catch(e){
     if(request!==state.catalogRequest)return;
     state.catalogStatus='error';
@@ -634,7 +653,9 @@ async function boot(){
     if(!allowed)throw new Error('Seu perfil não possui permissão para emitir cortesias.');
     fillProducers();
     state.bootBusy=false;
-    await loadCatalog(query('evento'),inicioHml);
+    await loadCatalog(query('evento'),inicioHml,!attempt && query('pilotoParaleloCortesia')==='1' && requiredLinkEvent==="EVT-07122026-TESTE-INTERNO-CARNAVAL-SEM-VENDAS-0B2285F0" && (function dentroJanela(now,from,until){
+ return Number.isSafeInteger(now)&&Number.isSafeInteger(from)&&Number.isSafeInteger(until)&&until>from&&until-from<=900000&&now>=from&&now<until;
+})(Date.now(),1796609166731,1796610066731));
   }catch(e){message(e.message||String(e),'error')}
   finally{state.bootBusy=false;syncControls()}
 }
