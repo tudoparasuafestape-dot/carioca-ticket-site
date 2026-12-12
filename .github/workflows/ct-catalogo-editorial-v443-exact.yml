@@ -1,0 +1,93 @@
+name: CT - Catálogo editorial v443 exato
+on:
+  workflow_dispatch:
+    inputs:
+      verify_only:
+        type: boolean
+        required: true
+        default: true
+        description: Confere os hashes sem publicar
+      reviewed_sha:
+        type: string
+        required: true
+        description: SHA completo revisado da main
+      operation:
+        type: choice
+        options: [promote, rollback]
+        default: promote
+        required: true
+        description: Reversão exige aprovação separada
+      scope:
+        type: string
+        required: true
+        description: PUBLICAR_SO_CATALOGO_EDITORIAL ou REVERTER_SO_CATALOGO_EDITORIAL
+permissions:
+  contents: read
+concurrency:
+  group: ct-pages-production
+  cancel-in-progress: false
+env:
+  CT_REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+  CT_RELEASE_SCOPE: ${{ inputs.scope }}
+  CT_OPERATION: ${{ inputs.operation }}
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pages: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Provar o arquivo atual e a reversão, somente leitura
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release/catalogo-editorial-v443/guard.py inspect "$CT_OPERATION" unused
+  publish:
+    needs: inspect
+    if: inputs.verify_only == false && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Selar o artefato exato sem alterar os checkouts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release/catalogo-editorial-v443/guard.py prepare "$CT_OPERATION" "$RUNNER_TEMP/pages-exato"
+      - name: Carregar somente o TAR selado
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/pages-exato/artifact.tar
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+      - name: Reconferir o alvo imediatamente antes de publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release/catalogo-editorial-v443/guard.py inspect "$CT_OPERATION" unused
+      - name: Publicar somente o artefato verificado
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+        with:
+          artifact_name: github-pages
+      - name: Conferir a Home, a Agenda e os checkouts por conteúdo estático
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release/catalogo-editorial-v443/guard.py verify "$CT_OPERATION" unused
