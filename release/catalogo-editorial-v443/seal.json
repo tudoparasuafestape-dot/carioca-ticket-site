@@ -1,0 +1,37 @@
+{
+  "site": {
+    "assets/home-event-rail.js": {
+      "before": "9923ec03b86529ec6f5b76a4889794e9d3251338df5641440c4e64623c1b2d40",
+      "after": "2ed33f0f63474eed7efd06bfa41659ecfa1ec28b65a573179b85448b8d1268cd"
+    },
+    "assets/public-event-catalog.js": {
+      "before": "53811d7fde94f6fef5ebbf6ed0a609856faf53fbef21abfa8ebdeb741f8f827a",
+      "after": "5699c807cfc631ee9767e449a1f3e35ccee8e1da96ff060d620c1f95b3eccbed"
+    },
+    "backoffice/eventos/index.html": {
+      "before": "cf4e1173efeadcc51df855305d445950e3dfd666b932d56b271d8ee8a5065abf",
+      "after": "926f82709d58df9d3e166b681216583530d52bdc7a7519ece1538d790f779726"
+    },
+    "evento-v2/index.html": {
+      "before": "7584c07f953a9cfb6f7485adf11edaa7040d3fda87f3039031a6a6a7ee926b15",
+      "after": "013f09de1ded5f58e09af1048d59f8afc90970baea7524b74da3e781085aa537"
+    },
+    "evento/index.html": {
+      "before": "40961bcf93542ae226931fce0fdac840b36924b847cf0a7b462cc65766507668",
+      "after": "06c54d0cf3687da7dfabc94dfa8b480ed5e542930db66ff7ade53e59a363e6fd"
+    },
+    "index.html": {
+      "before": "c81460dcbfe56358cfc05e3e682713c24e96bf41914258923b3fab3bc8f7989e",
+      "after": "d247548bf2ffcb88d6d1719b236172036154794cb72cca5bc392a95d8c855551"
+    }
+  },
+  "site_patch_sha256": "8a44815c0bae7ff0f29dcbde4cd7dce1b63e6d0e9d0493d5858b07c1a8914633",
+  "site_base_artifact": {
+    "id": 16024545703,
+    "zip_sha256": "2d3c98b6bc20c945e78807e38c2bdec37bd0925f80f8fc2bb0dfc677d5abe25e",
+    "run_id": 47736400624,
+    "checkout_sha": "fd89ee2131c136d17238452ddc36ffa1e93a611e"
+  },
+  "archive_before": "251fe9e2c8f7618f2ef6884764ba2dc3e5a1be242e4da997df7d65ee33c4866d",
+  "archive_after": "a585fd3724be98fcce6594e0ac2b6aa493035f7e2122cdc92ae6c27ad42546ae"
+}
