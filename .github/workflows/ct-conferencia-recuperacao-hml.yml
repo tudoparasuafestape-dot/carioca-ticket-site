@@ -1,0 +1,20 @@
+name: CT - Teste mobile do primeiro fechamento
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'assets/ct-master-conferencia-v2.js'
+      - 'tests/ct-master-conferencia-v2.browser.cjs'
+      - '.github/workflows/ct-conferencia-recuperacao-hml.yml'
+permissions:
+  contents: read
+jobs:
+  mobile-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install browser test dependencies
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Verify first review with isolated mobile fixtures
+        run: node --test tests/ct-master-conferencia-v2.browser.cjs
