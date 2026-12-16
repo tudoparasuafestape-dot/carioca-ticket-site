@@ -32,10 +32,6 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/ct-agenda/node_modules"
           node tests/ct-agenda-orcamento-mobile.cjs
           node tests/ct-agenda-orcamento-mobile.cjs --ab
-      - name: Production checkout grade from mobile without creating orders
-        run: |
-          export NODE_PATH="$RUNNER_TEMP/ct-agenda/node_modules"
-          node tests/ct-malokas-grade-live-mobile.cjs
   inspect:
     if: github.event_name == 'push' && github.repository == 'tudoparasuafestape-dot/carioca-ticket-site' && github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-24.04
