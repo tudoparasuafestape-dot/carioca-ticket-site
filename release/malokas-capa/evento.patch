@@ -1,0 +1,40 @@
+--- base/evento/index.html	2026-12-16 00:39:50.856085310 -0300
++++ site/evento/index.html	2026-12-16 00:46:21.499561238 -0300
+@@ -995,6 +995,7 @@
+         mostrar:function(base64){
+           var bytes=Uint8Array.from(atob(base64),function(c){return c.charCodeAt(0);});
+           var url=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));
++          $('coverImage').onerror=function(){configurarMidiaPrincipal((state.data||{}).visual||{});};
+           $('coverImage').src=url;
+           $('coverImage').classList.remove('hidden');
+           $('coverFallback').classList.add('hidden');
+@@ -1002,9 +1003,7 @@
+         },
+         ocultar:function(){
+           if(!String($('coverImage').getAttribute('src')||'').startsWith('blob:'))return;
+-          $('coverImage').removeAttribute('src');
+-          $('coverImage').classList.add('hidden');
+-          $('coverFallback').classList.remove('hidden');
++          configurarMidiaPrincipal((state.data||{}).visual||{});
+         },
+         liberar:function(url){URL.revokeObjectURL(url);}
+       });
+@@ -1020,11 +1019,13 @@
+       function configurarMidiaPrincipal(v){
+         var imagem=$('coverImage');
+         var fallback=$('coverFallback');
+-        var imagemUrl=usaCapaInline(state.data)?'':String(
+-          v.capaUrl||
+-          v.posterUrl||
+-          ''
+-        ).trim();
++        var fixa=state.eventoId==='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC' ? '/assets/event-covers/1002495545_15_40r2.jpg' : '';
++        var imagemUrl=(!usaCapaInline(state.data)&&String(v.capaUrl||v.posterUrl||'').trim())||fixa||'';
++        imagem.onerror=function(){
++          if(fixa&&imagem.getAttribute('src')!==fixa){imagem.src=fixa;return;}
++          imagem.onerror=null; imagem.removeAttribute('src'); imagem.classList.add('hidden');
++          fallback.classList.remove('hidden');
++        };
+ 
+         /*
+          * REGRA OFICIAL DE PRODUTO:
