@@ -1098,7 +1098,7 @@
       // Uma peça por unidade comprada; não usa CPF, contato nem grava seleção antes do pedido.
       var ctGradeUsada='';
       function ctGradeContrato(){
-        if(!state.type||!state.lot)return null;
+        if(!state.type)return null;
         var t=state.type,v=t.tipoVestuario,raw=t.tamanhosVestuario;
         if(!['camisa','abada'].includes(v))return null;
         if(!Array.isArray(raw)||!raw.length||raw.length>12)return {v:v,items:[]};
