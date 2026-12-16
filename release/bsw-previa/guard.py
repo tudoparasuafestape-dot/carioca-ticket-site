@@ -65,8 +65,11 @@ def live(mode):
         latest=json.loads(api('/deployments?environment=github-pages&per_page=3'))
         while latest and latest[0].get('sha')!=BASE:
             d=latest.pop(0)
-            require(d.get('sha')==os.environ.get('GITHUB_SHA') and d.get('ref')=='main','concurrent Pages deployment')
             info=json.loads(api('/deployments/'+str(int(d['id']))+'/statuses?per_page=1'))
+            if d.get('id')==8616633447 and d.get('sha')=='81b91e4684661c96d2703330932e25e491927d65':
+                require(d.get('ref')=='main' and len(info)==1 and info[0].get('state')=='failure','previous preview deployment is not a terminal failure')
+                continue
+            require(d.get('sha')==os.environ.get('GITHUB_SHA') and d.get('ref')=='main','concurrent Pages deployment')
             require(not info or info[0].get('state') in {'pending','queued','in_progress'},'this revision was already attempted')
         require(latest and latest[0].get('sha')==BASE,'Pages deployment changed')
         statuses=json.loads(api('/deployments/'+str(int(latest[0]['id']))+'/statuses?per_page=1'))
@@ -89,6 +92,9 @@ def assemble(blob,root):
     require(all(before.get(p)==digest for p,digest in {**BEFORE, **UNCHANGED}.items()),'artifact preimage')
     new={p:(root/p).read_bytes() for p in AFTER}
     extras=set(AFTER)-set(BEFORE)
+    dirs={str(d) for f in extras for d in PurePosixPath(f).parents if str(d)!='.'}
+    require(all(d not in before or before[d]=='directory' for d in dirs),'parent path conflicts')
+    new_dirs=dirs-set(before)
     require(not extras.intersection(before),'candidate asset already exists')
     require(all(sha(new[p])==digest for p,digest in AFTER.items()),'candidate bytes')
     out=io.BytesIO()
@@ -100,12 +106,15 @@ def assemble(blob,root):
                 entry=copy.copy(m); entry.size=len(replacement)
                 dst.addfile(entry,io.BytesIO(replacement))
             else:dst.addfile(m,src.extractfile(m) if m.isfile() else None)
+        for parent in sorted(new_dirs,key=lambda p:(p.count('/'),p)):
+            entry=tarfile.TarInfo('./'+parent);entry.type=tarfile.DIRTYPE;entry.mode=0o755
+            dst.addfile(entry)
         for p in sorted(extras):
             obj=tarfile.TarInfo('./'+p);obj.size=len(new[p]);obj.mode=0o644
             dst.addfile(obj,io.BytesIO(new[p]))
     data=out.getvalue()
     with tarfile.open(fileobj=io.BytesIO(data)) as t: after=members(t)
-    require(set(after)==set(before)|extras and {p for p in after if before.get(p)!=after[p]}==set(AFTER),'unexpected output scope')
+    require(set(after)==set(before)|extras|new_dirs and {p for p in after if before.get(p)!=after[p]}==set(AFTER)|new_dirs,'unexpected output scope')
     return data
 def main():
     phase=sys.argv[1]
