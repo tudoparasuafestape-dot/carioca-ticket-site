@@ -1,0 +1,20 @@
+'use strict';
+const a=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path'),{createHash}=require('node:crypto');
+const root=path.join(__dirname,'../../conferencia/bsw-folia-0952aa61');
+const f=fs.readFileSync(path.join(root,'index.html'),'utf8'), artwork=fs.readFileSync(path.join(root,'capa-oficial.jpg'));
+a.equal(createHash('sha256').update(artwork).digest('hex'),'c219045cbc73238efc3c9630550de94c512c37bc0b0b77e3497cb66ddd48e3d7');
+a.match(f,/noindex,nofollow,noarchive/);
+a.match(f,/form-action 'none'.*connect-src 'none'/);
+a.doesNotMatch(f,/<(?:form|button|script|iframe|object|embed)\b|on(?:click|load|submit)=|(?:action|href)="[^"]*(?:checkout|pix|reservar|pedido)/i);
+a.match(f,/aspect-ratio:4\/5/); a.match(f,/object-fit:cover/);
+a.match(f,/<select id="tamanho" required><option value="" selected>/);
+a.deepEqual([...f.matchAll(/<option>([^<]+)<\/option>/g)].map(x=>x[1]),['P','M','G','GG','XGG','XXGG']);
+const [base,taxa,total]=[...f.matchAll(/data-centavos="(\d+)"/g)].map(x=>Number(x[1]));
+a.equal(base,5000);a.equal(taxa,base*8/100);a.equal(total,5400);a.equal(base+taxa,total);
+function link(id){return new URL(f.match(new RegExp('id="'+id+'"[^>]*href="([^"]+)"'))[1].replaceAll('&amp;','&'));}
+const gps='-8.049417,-34.959194';
+a.equal(link('maps').searchParams.get('destination'),gps);a.equal(link('waze').searchParams.get('ll'),gps);
+const u=JSON.parse(link('uber').searchParams.get('drop[0]'));
+a.equal([u.latitude,u.longitude].join(','),gps);
+a.deepEqual([link('maps').hostname,link('waze').hostname,link('uber').hostname],['www.google.com','www.waze.com','m.uber.com']);
+console.log('OK: passive preview, official cover, 5400 cents, six required sizes, three destinations, no purchase.');
