@@ -118,6 +118,15 @@
         <div class="field"><label for="typeOrder">Ordem</label><input id="typeOrder" type="number" min="0" step="1" value="1"></div>
       </div>
       <div class="field"><label for="typeColor">Cor de identificação</label><input id="typeColor" type="color" value="#D4AF37"></div>
+      <fieldset class="field" style="border:1px solid currentColor;border-radius:9px;padding:12px">
+        <legend>Vestuário por ingresso</legend>
+        <label for="typeGradeTipo">Opção de tamanho</label>
+        <select id="typeGradeTipo"><option value="">Sem tamanho</option><option value="camisa">Camisa</option><option value="abada">Abadá</option></select>
+        <div id="typeGradeList" hidden>
+          <p>O tamanho é obrigatório no checkout quando esta grade está ativa. Limite vazio significa sem limite por tamanho; zero indisponibiliza o tamanho.</p>
+          <div id="typeGradeRows"></div><button class="btn secondary" type="button" id="typeGradeAdd">Adicionar tamanho</button>
+        </div>
+      </fieldset>
       <p id="typeFeedback" role="status" aria-live="polite"></p>
       <div class="modal-actions"><button class="btn secondary" type="button" data-close="typeDialog">Cancelar</button><button class="btn" type="submit">Salvar tipo</button></div>
     </div>
@@ -269,6 +278,49 @@ function fillTypeOptions(){
   if(current&&data.tipos.some(function(t){return t.id===current}))sel.value=current;
   document.getElementById('newLot').disabled=!data.tipos.length;
 }
+var ctGradeConfig={inicial:'', alterada:false};
+function ctGradePortalLinha(tamanho,limite){
+  var row=document.createElement('div');row.className='grid2';row.setAttribute('data-grade-linha','');
+  var a=document.createElement('label'),b=document.createElement('label'),x=document.createElement('input'),n=document.createElement('input'),del=document.createElement('button');
+  a.textContent='Tamanho';x.value=tamanho||'';x.maxLength=12;x.autocomplete='off';x.setAttribute('data-grade-tamanho','');a.append(x);
+  b.textContent='Limite (vazio = sem limite)';n.type='number';n.min='0';n.max='100000000';n.step='1';n.value=limite===null||limite===undefined?'':String(limite);n.setAttribute('data-grade-limite','');b.append(n);
+  del.type='button';del.textContent='Remover tamanho';del.className='btn secondary';del.addEventListener('click',function(){row.remove();ctGradeConfig.alterada=true;});
+  row.addEventListener('input',function(){ctGradeConfig.alterada=true;});row.append(a,b,del);document.getElementById('typeGradeRows').append(row);
+}
+function ctGradePortalAbrir(t){
+  var tipo=t&&['abada','camisa'].includes(t.tipoVestuario)?t.tipoVestuario:'';
+  var g=t&&Array.isArray(t.tamanhosVestuario)?t.tamanhosVestuario:[];
+  ctGradeConfig={inicial:tipo,alterada:false};
+  document.getElementById('typeGradeTipo').value=tipo;
+  document.getElementById('typeGradeList').hidden=!tipo;document.getElementById('typeGradeRows').replaceChildren();
+  if(tipo)g.forEach(function(o){ctGradePortalLinha(o.tamanho,o.limite);});
+}
+function ctGradePortalPayload(){
+  var t=document.getElementById('typeGradeTipo').value;
+  if(!ctGradeConfig.alterada)return undefined;
+  if(!t)return {tipo:'',tamanhos:[]};
+  if(Number(document.getElementById('typeCapacity').value)!==1)throw Error('Para escolher um tamanho por ingresso, use 1 acesso por venda.');
+  var linhas=document.querySelectorAll('#typeGradeRows [data-grade-linha]');
+  if(!linhas.length||linhas.length>12)throw Error('Informe de 1 a 12 tamanhos.');
+  var usados=new Set(),l=Array.from(linhas,function(r){
+    var s=r.querySelector('[data-grade-tamanho]').value.trim().toUpperCase();
+    var bruto=r.querySelector('[data-grade-limite]').value.trim();
+    if(!/^[A-Z0-9][A-Z0-9_-]{0,11}$/.test(s)||usados.has(s))throw Error('Use códigos diferentes, de até 12 caracteres: letras, números, hífen ou sublinhado.');
+    if(bruto&&(!/^\d{1,9}$/.test(bruto)||Number(bruto)>100000000))throw Error('O limite deve ser um número inteiro não negativo, ou ficar vazio.');
+    usados.add(s);return {tamanho:s,limite:bruto?Number(bruto):null};
+  });
+  return {tipo:t,tamanhos:l};
+}
+document.getElementById('typeGradeTipo').addEventListener('change',function(ev){
+  ctGradeConfig.alterada=true;document.getElementById('typeGradeList').hidden=!ev.target.value;
+  if(ev.target.value&&!document.getElementById('typeGradeRows').children.length)
+    ['P','M','G','GG'].forEach(function(x){ctGradePortalLinha(x,null);});
+});
+document.getElementById('typeGradeAdd').addEventListener('click',function(){
+  if(document.getElementById('typeGradeRows').children.length>=12)return;
+  ctGradeConfig.alterada=true;ctGradePortalLinha('',null);
+});
+
 function openType(id){
   if(saving||loadingConfig||!configReady)return;
   var t=id?data.tipos.find(function(x){return x.id===id}):null;
@@ -283,6 +335,7 @@ function openType(id){
   document.getElementById('typeColor').value=(t&&/^#[0-9A-F]{6}$/i.test(t.cor||''))?t.cor:'#D4AF37';
   document.getElementById('typeStatus').value=t?String(t.status||'ATIVO').toUpperCase():'ATIVO';
   document.getElementById('typeFeedback').textContent='';
+  ctGradePortalAbrir(t);
   document.getElementById('typeDialog').showModal();
 }
 function ctLoteContextoTemporal_(fonte, eventoId) {
@@ -375,8 +428,11 @@ function openLot(id){
 async function saveType(e){
   e.preventDefault();
   if(saving)return;
+  var g;
+  try{g=ctGradePortalPayload();}catch(err){document.getElementById('typeFeedback').textContent=err.message;return;}
   saving=true;formBusy(document.getElementById('typeForm'),true);document.getElementById('typeFeedback').textContent='Salvando...';
   var payload={id:document.getElementById('typeId').value,nome:document.getElementById('typeName').value,descricao:document.getElementById('typeDescription').value,preco:document.getElementById('typePrice').value,quantidade:document.getElementById('typeQuantity').value,capacidadePorVenda:document.getElementById('typeCapacity').value,ordem:document.getElementById('typeOrder').value,cor:document.getElementById('typeColor').value,status:document.getElementById('typeStatus').value};
+  if(g!==undefined)payload.vestuarioGrade=g;
   try{var r=await rpc('ctIngressosConfigSalvarTipoPROD',[token,eventId,payload]);if(!r||r.sucesso!==true)throw new Error(r&&r.mensagem||'Falha ao salvar tipo.');document.getElementById('typeDialog').close();toast(r.mensagem||'Tipo salvo.');if(!await load('Tipo salvo.'))toast('Tipo salvo. Não foi possível atualizar a lista. Use Atualizar configuração.',true)}catch(err){document.getElementById('typeFeedback').textContent=humanError(err.message);toast(err.message,true)}finally{saving=false;formBusy(document.getElementById('typeForm'),false)}
 }
 async function saveLot(e){
