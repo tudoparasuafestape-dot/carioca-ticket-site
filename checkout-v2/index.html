@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta name="ct-checkout-build" content="ct473r2-20261216">
-  <script src="/pwa-register.js?v=ct473r2-20261216" defer></script>
+  <meta name="ct-checkout-build" content="ct-checkout-espera-v1-20261216">
+  <script src="/pwa-register.js?v=ct-checkout-espera-v1-20261216" defer></script>
   <base target="_top">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -108,6 +108,18 @@
     .coupon-remove{border:0;background:transparent;color:#b42318;padding:0;min-height:auto;font-size:11px;font-weight:900;text-decoration:underline}
     @media(max-width:640px){.payment-methods{grid-template-columns:1fr}}
 
+
+    .ct-checkout-fields{min-inline-size:0;min-width:0;margin:0;padding:0;border:0}
+    .ct-checkout-fields:disabled :is(input,select,button,textarea){opacity:.55;cursor:wait}
+    #ctCheckoutProgressBox{position:sticky;top:8px;z-index:20;margin:0 0 12px;padding:10px 12px;border:1px solid #84adff;border-radius:12px;background:#eff8ff;color:#1849a9;font:700 14px/1.4 system-ui}
+    #ctCheckoutProgress{margin:0}
+    #ctCheckoutProgressBox[data-state=""]{display:none}
+    #ctCheckoutProgressRetry{display:block;margin-top:5px;min-height:44px}
+    #ctCheckoutProgressRetry[hidden]{display:none}
+    #ctCheckoutProgressBox[data-state="error"]{background:#fef3f2;border-color:#fda29b;color:#912018}
+    #ctCheckoutProgressBox[data-state="ok"]{position:static;background:#ecfdf3;border-color:#75e0a7;color:#085d3a}
+    @media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+
   </style>
   <link rel="stylesheet" href="/assets/checkout-home-navigation.css?v=20261009a">
   <script src="/assets/checkout-home-navigation.js?v=20261009a"></script>
@@ -180,7 +192,9 @@
       timer:setTimeout(function(){
         var p=cleanup(id);
         if(p)p.failure(new Error('CT_PUBLIC_RPC_TIMEOUT'));
-      },String(method||'')==='ctCheckoutPixPublicoIniciarPROD'?120000:45000)
+      },method==='ctPoliticaComercialPreviewPublicoPROD'?22000:
+        method==='ctCheckoutPublicoCarregarEventoPROD'?32000:
+        method==='ctCuponsPublicoValidarSeguroPROD'?22000:(method==='ctCheckoutPixPublicoIniciarPROD'?120000:45000))
     };
 
     form.submit();
@@ -267,7 +281,9 @@
   </header>
 
   <main class="wrap">
+    <div id="ctCheckoutProgressBox" data-state="pending"><p id="ctCheckoutProgress" role="status" aria-live="polite" aria-atomic="true">Validando disponibilidade e lotes. Aguarde…</p><button id="ctCheckoutProgressRetry" type="button" class="secondary" hidden data-checkout-text="Tentar novamente">Tentar novamente</button></div>
     <section id="salePanel" class="panel">
+      <fieldset id="ctCheckoutSaleFields" aria-describedby="ctCheckoutProgress" aria-busy="true" class="ct-checkout-fields" disabled>
       <div class="step"><span class="step-num">1</span><strong data-checkout-text="Escolha seu ingresso">Escolha seu ingresso</strong></div>
       <div class="grid2">
         <div>
@@ -320,9 +336,11 @@
         </div>
       </div>
       <div id="participants"></div>
+          </fieldset>
     </section>
 
     <section id="buyerPanel" class="panel">
+      <fieldset id="ctCheckoutBuyerFields" aria-describedby="ctCheckoutProgress" aria-busy="true" class="ct-checkout-fields" disabled>
       <div class="step"><span class="step-num">2</span><strong data-checkout-text="Seus dados">Seus dados</strong></div>
       <div class="grid2">
         <div class="full">
@@ -348,9 +366,11 @@
           <label for="marketing" data-checkout-text="Quero receber novidades, benefícios e comunicações de marketing relacionadas aos eventos. Posso cancelar essa autorização depois.">Quero receber novidades, benefícios e comunicações de marketing relacionadas aos eventos. Posso cancelar essa autorização depois.</label>
         </div>
       </div>
+          </fieldset>
     </section>
 
     <section id="payActionPanel" class="panel">
+      <fieldset id="ctCheckoutPayFields" aria-describedby="ctCheckoutProgress" aria-busy="true" class="ct-checkout-fields" disabled>
       <div class="step"><span class="step-num">3</span><strong data-checkout-text="Como deseja pagar?">Como deseja pagar?</strong></div>
       <div class="payment-methods">
         <label class="pay-option">
@@ -365,6 +385,7 @@
       <p id="quotePayStatus" class="help" role="status" aria-live="polite" aria-atomic="true"></p>
       <button id="payButton" class="primary" type="button" data-checkout-text="Gerar PIX e reservar ingresso">Gerar PIX e reservar ingresso</button>
       <p id="payHelp" class="help" style="text-align:center" data-checkout-text="A venda e o ingresso só são criados depois que o Asaas confirma o recebimento do PIX.">A venda e o ingresso só são criados depois que o Asaas confirma o recebimento do PIX.</p>
+          </fieldset>
     </section>
 
     <p id="ctGradePedido" class="help" role="status" hidden></p>
@@ -524,6 +545,7 @@
       el.modalBg.onclick=function(e){if(e.target===el.modalBg)closeModal();};
 
       function setLoading(show,title,text){
+        ctUxOverlay=show===true;ctUxSoon();
         el.loading.classList.toggle('hidden',!show);
         if(title)checkoutUiWrite(el.loadingTitle,title);
         if(text)checkoutUiWrite(el.loadingText,text);
@@ -760,6 +782,52 @@
       orphanRetry.id='orphanStatusRetry';orphanRetry.type='button';orphanRetry.hidden=true;
       checkoutUiWrite(orphanRetry,'Consultar tentativa novamente');
       el.salePanel.insertBefore(orphanRetry,el.salePanel.firstChild);
+
+      // Presentation lock only. Disabled state on each control remains owned
+      // by the original availability, quote, garment and payment guards.
+      var ctUxOverlay=false,ctUxResult='',ctUxTimer=null;
+      function ctUxSoon(){
+        if(ctUxTimer!==null)return;
+        ctUxTimer=setTimeout(function(){ctUxTimer=null;ctUxSync();},0);
+      }
+      function ctUxResultSet(value){ctUxResult=value;ctUxSoon();}
+      function ctUxSync(){
+        var notice=document.getElementById('ctCheckoutProgress');
+        var groupNotice=document.getElementById('ctCheckoutProgressBox');
+        var retry=document.getElementById('ctCheckoutProgressRetry');
+        if(!notice||!groupNotice||!retry)return;
+        var orphan=orphanAttempt&&orphanAttempt.phase==='checking';
+        var globalLock=!!(orphan||catalogLoading||catalogRecovering||ctUxOverlay||state.busy);
+        var paymentLock=globalLock||state.feeBusy||state.couponBusy;
+        [['ctCheckoutSaleFields',globalLock],['ctCheckoutBuyerFields',globalLock],['ctCheckoutPayFields',paymentLock]].forEach(function (item){
+          var group=document.getElementById(item[0]);if(!group)return;
+          group.disabled=item[1]===true;group.setAttribute('aria-busy',item[1]?'true':'false');
+        });
+        var text='',phase='';
+        if(orphan){phase='pending';text='Consultando a tentativa anterior. Aguarde. Nenhuma cobrança é criada nesta consulta.';}
+        else if(catalogRecovering){phase='pending';text='Consultando seu pedido anterior. Aguarde.';}
+        else if(state.busy){phase='pending';text='Preparando o pagamento. Aguarde e não clique novamente.';}
+        else if(catalogLoading||ctUxOverlay){phase='pending';text='Validando disponibilidade e lotes. Aguarde…';}
+        else if(state.temporalRecoveryPending){phase='error';text=catalogNotice.textContent;}
+        else if(state.couponBusy){phase='pending';text='Validando o cupom. Aguarde para continuar ao pagamento.';}
+        else if(ctUxResult==='quote-error'){phase='error';text='Não foi possível confirmar o total. Tente novamente para confirmar o valor.';}
+        else if(state.feeBusy){phase='pending';text='Confirmando o total com a taxa. Aguarde para continuar ao pagamento.';}
+        else if(ctUxResult==='catalog-error'){phase='error';text=catalogNotice.textContent||'Não foi possível confirmar a disponibilidade. Tente novamente.';}
+        else if(ctUxResult==='quote-ok'&&state.feeReady&&state.type&&state.lot){phase='ok';text='Total confirmado. Confira as opções de pagamento.';}
+        else if(ctUxResult==='catalog-ok'&&!state.order&&!state.successRendered){phase='ok';text=catalogNotice.textContent||'Disponibilidade consultada. Escolha o ingresso para continuar.';}
+        if(notice.textContent!==text)checkoutUiWrite(notice,text);
+        groupNotice.setAttribute('data-state',phase);
+        var retryFee=phase==='error'&&ctUxResult==='quote-error'&&!el.feeRetry.classList.contains('hidden')&&!state.temporalRecoveryPending;
+        var retryCatalog=phase==='error'&&ctUxResult==='catalog-error'&&!catalogRetry.hidden&&!state.temporalRecoveryPending;
+        retry.hidden=!retryFee&&!retryCatalog;
+        retry.disabled=retry.hidden||globalLock||state.feeBusy||state.couponBusy;
+        retry.onclick=function(){
+          if(retry.disabled)return;
+          retry.disabled=true;
+          if(retryFee)el.feeRetry.onclick();else if(retryCatalog)catalogRetry.onclick();
+        };
+      }
+
       // An orphan key can correspond to an already committed payment.
       var orphanAttempt=null;
       var orphanMethods=['PIX','CREDIT_CARD','GRATUITO'];
@@ -915,6 +983,7 @@
           !!state.order&&['EXPIRADO','CANCELADO','FALHA'].indexOf(status)<0;
       }
       function temporalStale(){
+        ctUxResultSet('');
         if(showRecoveryPending()||orderOwnsCheckout())return;
         if(state.promotion&&state.promotion.cupom)state.temporalCoupon=state.promotion.cupom.codigo;
         state.couponSeq=(state.couponSeq||0)+1;state.couponBusy=false;
@@ -931,7 +1000,7 @@
       }
       function temporalFailure(){
         if(orderOwnsCheckout())return;
-        temporalStale();
+        temporalStale();ctUxResultSet('catalog-error');
         checkoutUiWrite(catalogNotice,'Não foi possível carregar a venda online agora. Tente novamente mais tarde.');
         catalogRetry.hidden=false;
         showQuotePayStatus('Não foi possível carregar a venda online agora. Tente novamente mais tarde.');
@@ -951,7 +1020,7 @@
         },wait);
       }
       function finishCatalogRequest(){
-        catalogLoading=false;
+        catalogLoading=false;ctUxSoon();
         if(catalogRefreshWanted){catalogRefreshWanted=false;scheduleCatalogRefresh();}
       }
       function loadCatalog(refreshEraSelection,availabilityOnly){
@@ -965,7 +1034,7 @@
         var request=++catalogRequest;
         catalogRequestStarted=performance.now();
         var ticket=catalogLease&&catalogLease.begin();
-        catalogLoading=true;
+        catalogLoading=true;ctUxResultSet('');
         if(availabilityOnly)temporalStale();
         else setLoading(true,'Carregando evento...','Validando disponibilidade e lotes.');
         function recoveryOrFailure(){
@@ -1004,6 +1073,7 @@
               if(previous.coupon&&state.type&&state.lot&&!state.couponBusy){
                 el.couponCode.value=previous.coupon;applyCoupon();
               }
+              ctUxResultSet(state.feeBusy?'':'catalog-ok');
               state.temporalCoupon='';
               catalogNotice.textContent='';
               catalogRetry.hidden=true;
@@ -1049,6 +1119,7 @@
       document.addEventListener('visibilitychange',resumeCatalog);
 
       function showClosed(message){
+        ctUxResultSet('');
         setLoading(false);
         el.salePanel.classList.add('hidden');
         el.buyerPanel.classList.add('hidden');
@@ -1175,7 +1246,7 @@
       }
 
       function clearCoupon(silent){
-        state.couponSeq=(state.couponSeq||0)+1;state.couponBusy=false;el.couponApply.disabled=false;checkoutUiWrite(el.couponApply,'APLICAR');
+        state.couponSeq=(state.couponSeq||0)+1;state.couponBusy=false;ctUxSoon();el.couponApply.disabled=false;checkoutUiWrite(el.couponApply,'APLICAR');
         state.promotion=null;
         el.promoSummary.classList.add('hidden');
         el.couponReplace.classList.add('hidden');
@@ -1210,14 +1281,14 @@
         if(!codigo){el.couponMessage.className='coupon-msg err';checkoutUiWrite(el.couponMessage,'Digite seu cupom.');return;}
         if(!state.type||!state.lot){el.couponMessage.className='coupon-msg err';checkoutUiWrite(el.couponMessage,'Selecione o ingresso e o lote primeiro.');return;}
         var couponSeq=state.couponSeq=(state.couponSeq||0)+1;
-        state.couponBusy=true;el.couponApply.disabled=true;checkoutUiWrite(el.couponApply,'VALIDANDO...');
+        state.couponBusy=true;ctUxSoon();el.couponApply.disabled=true;checkoutUiWrite(el.couponApply,'VALIDANDO...');
         pausarTaxaDuranteCupom();
         google.script.run
           .withSuccessHandler(function(res){
             if(state.temporalRecoveryPending)return;
         if(!catalogLease||!catalogLease.isFresh()){temporalStale();scheduleCatalogRefresh();return;}
             if(couponSeq!==state.couponSeq)return;
-            state.couponBusy=false;el.couponApply.disabled=false;checkoutUiWrite(el.couponApply,'APLICAR');
+            state.couponBusy=false;ctUxSoon();el.couponApply.disabled=false;checkoutUiWrite(el.couponApply,'APLICAR');
             if(!res||res.sucesso!==true||res.valido!==true){
               state.promotion=null;el.promoSummary.classList.add('hidden');
               el.couponMessage.className='coupon-msg err';
@@ -1233,7 +1304,7 @@
           })
           .withFailureHandler(function(){
             if(couponSeq!==state.couponSeq)return;
-            state.couponBusy=false;el.couponApply.disabled=false;checkoutUiWrite(el.couponApply,'APLICAR');
+            state.couponBusy=false;ctUxSoon();el.couponApply.disabled=false;checkoutUiWrite(el.couponApply,'APLICAR');
             state.promotion=null;el.promoSummary.classList.add('hidden');
             el.couponMessage.className='coupon-msg err';checkoutUiWrite(el.couponMessage,'Não foi possível validar o cupom agora.');
             updateSummary();
@@ -1357,6 +1428,7 @@
       }
 
       function showFeeQuoteError(){
+        ctUxResultSet('quote-error');
         state.feeBusy=false;state.feeReady=false;state.feeRevision='';
         state.feeQuotedAt=0;state.feePreview=null;
         el.payButton.disabled=true;
@@ -1431,7 +1503,7 @@
           return;
         }
 
-        state.feeBusy=true;
+        state.feeBusy=true;ctUxResultSet('');
         state.feeReady=false;
         state.feeRevision='';state.feeQuotedAt=0;state.feePreview=null;
         // Não exibir R$ 20 como total se a cobrança final pode ser R$ 22.
@@ -1480,7 +1552,7 @@
               return;
             }
 
-            state.feeReady=true;
+            state.feeReady=true;ctUxResultSet('quote-ok');
             showQuotePayStatus('');
             el.feeRetry.classList.add('hidden');
             el.payButton.disabled=state.busy||state.temporalRecoveryPending||!catalogLease.isFresh()||
