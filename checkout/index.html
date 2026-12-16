@@ -863,9 +863,10 @@
               address.textContent=destination.destination;
               map.href=destination.mapUrl;
               waze.href=destination.wazeUrl;
-              uber.href='https://m.uber.com/';
+              var dropoff=window.CTRideLocation&&window.CTRideLocation.registeredUrl(latest,id,window.CTVenueDropoffs);
+              uber.href=dropoff||'https://m.uber.com/';
               section.hidden=false;
-              help.textContent='Para usar o Uber, copie o destino e cole no aplicativo.';
+              help.textContent=dropoff?'Confira o destino no Uber antes de pedir a viagem.':'Para usar o Uber, copie o destino e cole no aplicativo.';
               copy.onclick=async function(){
                 try{
                   await navigator.clipboard.writeText(destination.destination);
