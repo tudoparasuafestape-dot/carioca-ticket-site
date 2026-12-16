@@ -8,6 +8,11 @@
     'EVT-23112026-ERA-BEAUTY-EAC4B673'
   ]);
 
+  var app = 'https://script.google.com/macros/s/AKfycbz28keO65PIIElB8dWMBt8nnEBw9CzBxWnc6nOhAKKGNDkMZnYbWjrhTtr_v-lEI2IAJA/exec';
+  var coverOfficial = Object.freeze({
+    id:'EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC',
+    url:'/assets/event-covers/1002495545_15_40r2.jpg'
+  });
   var Clock = window.CTPublicCatalogClock;
   var expirationHandler = function () {}, resumeHandler = function () {};
   var lease = Clock && Clock.eligibilityContract === 'CT_PUBLIC_ELIGIBILITY_EXCLUSIVE_V1' && Clock.create({ maxAgeMs: 300000, onExpire: function (reason) { expirationHandler(reason); } });
@@ -77,7 +82,9 @@
       cover.setAttribute('aria-labelledby', coverLabel.id + ' ' + token + '-title');
       var fallback = node('span', 'catalog-image-fallback', tr('coverMissing', 'Capa indisponível'));
       cover.appendChild(fallback);
-      var src = imageUrl(visual.capaUrl || visual.posterUrl);
+      var sources = [...new Set([visual.capaUrl, visual.posterUrl, event.id === coverOfficial.id && !event.editorial ? coverOfficial.url : '']
+        .map(imageUrl).filter(Boolean))];
+      var src = sources.shift();
       if (src) {
         var image = node('img', '');
         // The enclosing link names the event using separately marked language nodes.
@@ -88,11 +95,15 @@
         image.style.opacity = '0';
         fallback.textContent = tr('coverLoading', 'Carregando capa…');
         image.onload = function () { image.style.opacity = '1'; fallback.hidden = true; };
-        image.onerror = function () { image.hidden = true; fallback.hidden = false; fallback.textContent = tr('coverMissing', 'Capa indisponível'); };
+        image.onerror = function () {
+          if (sources.length) { image.src = sources.shift(); return; }
+          image.hidden = true; fallback.hidden = false; fallback.textContent = tr('coverMissing', 'Capa indisponível');
+        };
         // Overlapped carousel cards are all geometrically near the viewport,
         // so native lazy loading alone can fetch the complete catalog. Only a
         // successfully initialized rail defers URLs beyond its first pair.
         // Without that optional enhancement, retain native lazy-list behavior.
+        if (event.id === coverOfficial.id && visibleIndex < 2) image.fetchPriority = 'high';
         if (visibleIndex > 1 && grid.dataset.catalogCoverWindow === 'ready') image.dataset.catalogSrc = src;
         else image.src = src;
         cover.appendChild(image);
@@ -351,7 +362,6 @@
   function loadPublicEvents() {
     var abort = function () {};
     var promise = new Promise(function (resolve, reject) {
-      var app = 'https://script.google.com/macros/s/AKfycbz28keO65PIIElB8dWMBt8nnEBw9CzBxWnc6nOhAKKGNDkMZnYbWjrhTtr_v-lEI2IAJA/exec';
       var id = 'CTCATALOG-' + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
       var frame = document.createElement('iframe');
       frame.name = id;
@@ -392,10 +402,53 @@
     return { promise: promise, cancel: function () { abort(); } };
   }
   function requestCatalog() {
-    var ticket = lease.begin();
-    var request = loadPublicEvents();
-    request.ticket = ticket;
-    return request;
+    var ticket = lease.begin(), script = null, fallback = null, timer = null, name = null, transport = '', closed = false;
+    var rejectCurrent;
+    function retireScript() {
+      clearTimeout(timer);
+      if (script) { script.onerror = null; script.onload = null; script.remove(); script = null; }
+      if (name) { delete window[name]; name = null; }
+    }
+    var promise = new Promise(function (resolve, reject) {
+      rejectCurrent = reject;
+      function recover() {
+        if (closed || fallback) return;
+        retireScript();
+        transport = 'iframe';
+        fallback = loadPublicEvents();
+        fallback.promise.then(resolve, reject);
+      }
+      // Only the official public storefront uses the new endpoint. Previews keep their existing bridge.
+      if (location.origin !== 'https://cariocaticket.com.br' || !window.crypto || typeof window.crypto.randomUUID !== 'function') { recover(); return; }
+      name = 'ctAgendaPub_' + window.crypto.randomUUID().replace(/-/g, '');
+      if (!/^ctAgendaPub_[a-f0-9]{32}$/.test(name)) { recover(); return; }
+      window[name] = function (result) {
+        if (closed || fallback) return;
+        if (!result || (result.sucesso !== true && result.sucesso !== false)) { recover(); return; }
+        transport = 'direto';
+        retireScript();
+        resolve(result);
+      };
+      script = document.createElement('script');
+      script.async = true;
+      script.referrerPolicy = 'no-referrer';
+      script.onerror = recover;
+      script.onload = function () { if (name) recover(); };
+      var url = new URL(app);
+      url.searchParams.set('ctAgendaPublicaRapida', '1');
+      url.searchParams.set('callback', name);
+      script.src = url.href;
+      // GET curto, sem o sandbox do HtmlService; o fallback original é acionado apenas uma vez.
+      // O nonce também impede resposta HTTP de uma navegação anterior; a validade continua do servidor.
+      timer = setTimeout(recover, 5000);
+      document.head.appendChild(script);
+    });
+    return {promise:promise,ticket:ticket,transport:function(){return transport;},cancel:function(){
+      if (closed) return; closed = true;
+      retireScript();
+      if (fallback) fallback.cancel();
+      rejectCurrent(new Error('CATALOG_CANCELLED'));
+    }};
   }
   // Begin after the shared clock, before optional presentation scripts. Capture
   // the ticket before POST so network time AND deferred mounting spend the lease.
