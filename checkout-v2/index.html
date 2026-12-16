@@ -730,6 +730,7 @@
             showClosed('O link de compra não informou qual evento deve ser aberto.');
             return;
           }
+          orphanReadOnlyOnReload();
           loadCatalog();
         });
       }
@@ -753,8 +754,100 @@
       recoveryAction.id='catalogRecoveryAction';recoveryAction.href='/minha-carioca/conta/';
       checkoutUiWrite(recoveryAction,'Minhas compras');recoveryAction.hidden=true;
       el.salePanel.insertBefore(recoveryAction,el.salePanel.firstChild);
+      // An orphan key is a potentially committed payment. Only one read-only probe per page.
+      var orphanAttempt=null;
+      var orphanMethods=['PIX','CREDIT_CARD','GRATUITO'];
+      function orphanSelectedMethod(){
+        return isOfficialFree()?'GRATUITO':(el.paymentCard.checked?'CREDIT_CARD':'PIX');
+      }
+      function orphanSnapshot(){
+        try{
+          var prefix='CT_CHECKOUT_IDEMPOTENCY_'+state.eventId+'_';
+          return [localStorage.getItem(storageKey())].concat(orphanMethods.map(function(m){return localStorage.getItem(prefix+m);}));
+        }catch(_){return null;}
+      }
+      function orphanMatches(attempt){
+        var current=orphanSnapshot();
+        return !!(attempt&&current&&attempt.eventoId===state.eventId&&orphanSelectedMethod()===attempt.method&&
+          current.every(function(item,i){return item===attempt.snapshot[i];}));
+      }
+      function orphanInvalidate(){
+        if(!orphanAttempt||orphanAttempt.phase==='spent')return;
+        if(orphanAttempt.timer){clearTimeout(orphanAttempt.timer);orphanAttempt.timer=null;}
+        orphanAttempt.phase='blocked';
+      }
+      function orphanGuard(){
+        if(!orphanAttempt||orphanAttempt.phase==='spent')return false;
+        if(orphanAttempt.phase==='safe'&&orphanMatches(orphanAttempt))return false;
+        if(!orphanMatches(orphanAttempt))orphanInvalidate();
+        return true;
+      }
+      function orphanReplaceFencedKey(attempt,newKey){
+        if(typeof newKey!=='string'||newKey===attempt.key||!/^CHK-[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12}$/.test(newKey)||
+          !orphanMatches(attempt))return false;
+        var slot=orphanMethods.indexOf(attempt.method)+1;
+        var keyName='CT_CHECKOUT_IDEMPOTENCY_'+attempt.eventoId+'_'+attempt.method;
+        var expected=attempt.snapshot.slice();expected[slot]=newKey;
+        try{
+          if(localStorage.getItem(keyName)!==attempt.key)return false;
+          localStorage.setItem(keyName,newKey);
+          var verified=orphanSnapshot();
+          if(!verified||!verified.every(function(x,i){return x===expected[i];}))return false;
+        }catch(_){return false;}
+        attempt.key=newKey;attempt.snapshot=expected;
+        return true;
+      }
+      function orphanReadOnlyOnReload(){
+        if(orphanAttempt||state.privateFlow||state.accessGrant||readRecovery())return;
+        var snapshot=orphanSnapshot();
+        if(!snapshot||snapshot[0]!==null)return;
+        var methods=orphanMethods.filter(function(m,i){return !!snapshot[i+1];});
+        if(methods.length!==1||methods[0]==='GRATUITO')return;
+        var method=methods[0],key=snapshot[orphanMethods.indexOf(method)+1];
+        if(key!==savedIdempotency(method)||!/^CHK-[A-Za-z0-9.-]{1,150}$/.test(key))return;
+        // Resume a card-only orphan on card; never request a new key or a payment here.
+        el.paymentCard.checked=method==='CREDIT_CARD';el.paymentPix.checked=method==='PIX';
+        var attempt=orphanAttempt={eventoId:state.eventId,method:method,key:key,snapshot:snapshot,phase:'checking'};
+        function complete(res){
+          if(orphanAttempt!==attempt||attempt.phase!=='checking')return;
+          var correlated=orphanMatches(attempt)&&res&&res.sucesso===true&&res.eventoId===attempt.eventoId&&res.forma===attempt.method;
+          var same=correlated&&res.estado==='SEGURO_MESMA_CHAVE';
+          var replace=correlated&&res.estado==='SEGURO_CHAVE_SUBSTITUTA'&&orphanReplaceFencedKey(attempt,res.chaveSubstituta);
+          if(!same&&!replace){
+            var recover=correlated&&res.estado==='RECUPERAR';
+            orphanInvalidate();
+            if(recover)attempt.phase='recover';
+            showRecoveryPending();
+            return;
+          }
+          clearTimeout(attempt.timer);attempt.timer=null;attempt.phase='safe';
+          knownPaymentResult();
+          checkoutUiWrite(catalogNotice,'Você pode tentar novamente com a mesma forma de pagamento.');
+          loadCatalog();
+        }
+        attempt.timer=setTimeout(function(){complete(null);},8000);
+        try{
+          google.script.run.withSuccessHandler(complete).withFailureHandler(function(){complete(null);})
+            .ctCheckoutTentativaStatusPublicoPROD(attempt.eventoId,attempt.method,attempt.key);
+        }catch(_){complete(null);}
+      }
+      function orphanObserveMethod(){
+        if(orphanAttempt&&orphanAttempt.phase!=='spent'&&!orphanMatches(orphanAttempt)){
+          orphanInvalidate();showRecoveryPending();
+        }
+      }
+      window.addEventListener('storage',function(e){
+        if(!orphanAttempt||orphanAttempt.phase==='spent'||e.storageArea!==localStorage)return;
+        var key=e.key,prefix='CT_CHECKOUT_IDEMPOTENCY_'+orphanAttempt.eventoId+'_';
+        if(key===null||key===storageKey()||orphanMethods.some(function(method){return key===prefix+method;})){
+          orphanInvalidate();showRecoveryPending();
+        }
+      });
+
       function unknownPaymentAttempt(){
         if(state.busy||catalogRecovering||readRecovery()||state.successRendered)return false;
+        if(orphanGuard())return true;
+        if(orphanAttempt&&orphanAttempt.phase==='safe')return false;
         var status=String(state.order&&state.order.status||'').toUpperCase();
         if(state.order&&['EXPIRADO','CANCELADO','FALHA'].indexOf(status)<0)return false;
         var selectedMethod=(isOfficialFree()?'GRATUITO':(el.paymentCard.checked?'CREDIT_CARD':'PIX'));
@@ -775,7 +868,11 @@
         el.typeSelect.disabled=true;el.lotSelect.disabled=true;el.quantity.disabled=true;
         el.paymentPix.disabled=true;el.paymentCard.disabled=true;el.couponApply.disabled=true;
         catalogRetry.hidden=true;recoveryAction.hidden=false;
-        checkoutUiWrite(catalogNotice,'Ainda não foi possível confirmar o resultado da tentativa anterior. Consulte Minhas compras antes de tentar uma nova compra.');
+        checkoutUiWrite(catalogNotice,orphanAttempt&&orphanAttempt.phase==='checking'
+          ?'Consultando o resultado da tentativa anterior. Nenhuma cobrança será criada nesta consulta.'
+          :orphanAttempt&&orphanAttempt.phase==='recover'
+            ?'Há um pedido associado à tentativa anterior. Abra Minhas compras para recuperá-lo.'
+            :'Ainda não foi possível confirmar o resultado da tentativa anterior. Consulte Minhas compras antes de tentar uma nova compra.');
         setLoading(false);
         return true;
       }
@@ -1571,6 +1668,14 @@
 
         var gratuito=isOfficialFree();
         state.paymentMethod=gratuito?'GRATUITO':(el.paymentCard.checked?'CREDIT_CARD':'PIX');
+        var pinnedKey=null;
+        if(orphanAttempt&&orphanAttempt.phase!=='spent'){
+          if(orphanAttempt.phase!=='safe'||!orphanMatches(orphanAttempt)||state.paymentMethod!==orphanAttempt.method){
+            orphanInvalidate();showRecoveryPending();return;
+          }
+          pinnedKey=orphanAttempt.key;
+          orphanAttempt.phase='spent';
+        }
         state.busy=true;
         el.payButton.disabled=true;
 
@@ -1603,7 +1708,7 @@
           vendedorToken:state.vendedorToken,
           accessGrant:state.accessGrant,
           politicaRevisaoVista:state.feeRevision,
-          idempotenciaChave:getOrCreateIdempotency()
+          idempotenciaChave:pinnedKey||getOrCreateIdempotency()
         };
         // Consent only: the server still recalculates authoritative amounts.
         if(feeConsent){
@@ -2108,8 +2213,8 @@
       el.typeSelect.onchange=function(){clearCoupon(true);onType();};
       el.lotSelect.onchange=function(){clearCoupon(true);onLot();};
       el.quantity.oninput=function(){clearCoupon(true);updateSummary();maybeApplyCampaignCoupon();};
-      el.paymentPix.onchange=function(){clearCoupon(true);updatePaymentMethodUI();updateSummary();maybeApplyCampaignCoupon();};
-      el.paymentCard.onchange=function(){clearCoupon(true);updatePaymentMethodUI();updateSummary();maybeApplyCampaignCoupon();};
+      el.paymentPix.onchange=function(){orphanObserveMethod();clearCoupon(true);updatePaymentMethodUI();updateSummary();maybeApplyCampaignCoupon();};
+      el.paymentCard.onchange=function(){orphanObserveMethod();clearCoupon(true);updatePaymentMethodUI();updateSummary();maybeApplyCampaignCoupon();};
       el.couponToggle.onclick=function(){el.couponArea.classList.toggle('hidden');if(!el.couponArea.classList.contains('hidden'))el.couponCode.focus();};
       el.couponApply.onclick=applyCoupon;
       el.couponReplaceNo.onclick=function(){el.couponReplace.classList.add('hidden');el.couponCode.value=state.promotion&&state.promotion.cupom?String(state.promotion.cupom.codigo||''):'';};
