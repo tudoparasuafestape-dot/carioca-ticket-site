@@ -26,12 +26,25 @@ async function diagnostico(p){
     transporte:el.dataset.ctAgendaTransport,backendMs:Number(el.dataset.ctAgendaBackendMs)}));
   assert.equal(d.fase,'ready');checkTempo(d.ms);return d;
 }
-async function capa(p,espera){
+async function capa(p,espera,layout=false){
   const card=p.locator(selector);await card.waitFor({timeout:espera});
+  if(layout){
+    for(const label of ['Fechar anúncio','Continuar sem estas opções']){
+      const b=p.getByRole('button',{name:label,exact:true});if(await b.count()===1&&await b.isVisible())await b.click({timeout:2500}).catch(()=>{});
+    }
+    await card.scrollIntoViewIfNeeded();
+  }
   const img=card.locator('.catalog-photo img');await img.waitFor({timeout:espera});
   await p.waitForFunction((card)=>{const i=document.querySelector(card+' .catalog-photo img');return i?.complete&&i.naturalWidth>0;}, selector,{timeout:espera});
   assert.equal(await card.locator('.catalog-image-fallback').isVisible(),false,'Placeholder não pode ficar visível com arte cadastrada');
   assert.equal(new URL(await img.getAttribute('src'), origin).pathname,foto);
+  if(layout){
+    const d=await img.evaluate(i=>{const a=i.getBoundingClientRect(), b=i.parentElement.getBoundingClientRect();
+    return {iW:a.width,iH:a.height,w:b.width,h:b.height,fit:getComputedStyle(i).objectFit};});
+    assert.equal(d.fit,'cover','A imagem não pode voltar a object-fit contain');
+    assert.ok(Math.abs(d.w/d.h-.8)<.012,'Card fora de 4:5: '+JSON.stringify(d));
+    assert.ok(Math.abs(d.iW-d.w)<3&&Math.abs(d.iH-d.h)<3,'Card com laterais vazias: '+JSON.stringify(d));
+  }
   assert.ok((await card.locator('a[href^="/checkout/"]').count())>=1,'Malokas sem link de compra');
 }
 async function fixture(browser,visual,tempoIframe,usarDireto){
@@ -86,8 +99,9 @@ async function live(browser){
   const d=await diagnostico(p);
   assert.ok(Date.now()-t<=12000,'Home não ficou pronta em até 12 s incluindo o documento');
   assert.ok(['direto','iframe'].includes(d.transporte),'Transporte público não identificado');
+  console.log('Agenda mobile antes da checagem de imagem: '+JSON.stringify(d));
   if(Date.now()<abertoAte){
-   await capa(p,5000);
+   await capa(p,8000,true);
    const res=await ctx.request.get(origin+foto);
    assert.equal(res.status(),200);assert.equal(crypto.createHash('sha256').update(await res.body()).digest('hex'),fotoHash);
   }

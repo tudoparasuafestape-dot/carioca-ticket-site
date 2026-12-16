@@ -1,0 +1,4003 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  >
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Cache-Control" content="no-store,no-cache,must-revalidate,max-age=0">
+
+  <title>Eventos | Carioca Ticket</title>
+
+  <link rel="stylesheet" href="/assets/event-cover-picker.css?v=20261028a">
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --preto: #111111;
+      --dourado: #d4af37;
+      --verde: #0b7a2a;
+      --verde-claro: #e1f5e7;
+      --azul: #1a73e8;
+      --azul-claro: #e8f0fe;
+      --amarelo: #8a6500;
+      --amarelo-claro: #fff4ce;
+      --vermelho: #b00020;
+      --vermelho-claro: #fde2e6;
+      --cinza: #666666;
+      --cinza-claro: #f4f4f4;
+      --borda: #e5e5e5;
+      --branco: #ffffff;
+      --texto: #222222;
+      --sombra:
+        0 3px 12px
+        rgba(
+          0,
+          0,
+          0,
+          0.08
+        );
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+
+      color: var(--texto);
+      background: var(--cinza-claro);
+
+      font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: wait;
+      opacity: 0.55;
+    }
+
+    .oculto {
+      display: none !important;
+    }
+
+    .app {
+      width: 100%;
+      min-height: 100vh;
+      padding: 10px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    .topo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+
+      gap: 16px;
+
+      padding: 22px;
+      margin-bottom: 12px;
+
+      border-radius: 18px;
+
+      color: var(--branco);
+
+      background:
+        radial-gradient(
+          circle at top right,
+          #3a3a3a 0%,
+          #111111 52%,
+          #050505 100%
+        );
+
+      box-shadow:
+        0 10px 28px
+        rgba(
+          0,
+          0,
+          0,
+          0.18
+        );
+    }
+
+    .marca {
+      margin: 0;
+
+      color: var(--dourado);
+
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.1px;
+    }
+
+    .topo h1 {
+      margin: 6px 0 0;
+
+      font-size:
+        clamp(
+          27px,
+          5vw,
+          40px
+        );
+
+      line-height: 1.05;
+    }
+
+    .subtitulo {
+      margin: 8px 0 0;
+
+      color: #cccccc;
+
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .topo-acoes {
+      display: flex;
+      gap: 8px;
+    }
+
+    .botao-icone {
+      width: 48px;
+      height: 48px;
+
+      border: none;
+      border-radius: 12px;
+
+      color: var(--branco);
+      background:
+        rgba(
+          255,
+          255,
+          255,
+          0.13
+        );
+
+      font-size: 20px;
+    }
+
+    .estado {
+      padding: 28px 16px;
+      margin-bottom: 12px;
+
+      border-radius: 15px;
+
+      background: var(--branco);
+
+      box-shadow: var(--sombra);
+
+      color: var(--cinza);
+
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    .estado-erro {
+      color: #8b0018;
+      background: var(--vermelho-claro);
+    }
+
+    .evento-ativo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+
+      gap: 16px;
+
+      padding: 18px;
+      margin-bottom: 12px;
+
+      border-radius: 15px;
+
+      color: #07571e;
+      background: var(--verde-claro);
+
+      box-shadow: var(--sombra);
+    }
+
+    .evento-ativo small {
+      display: block;
+
+      margin-bottom: 5px;
+
+      font-size: 10px;
+      font-weight: bold;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+    }
+
+    .evento-ativo h2 {
+      margin: 0;
+
+      font-size: 22px;
+      line-height: 1.2;
+    }
+
+    .evento-ativo p {
+      margin: 7px 0 0;
+
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .badge-ativo {
+      flex: 0 0 auto;
+
+      padding: 8px 12px;
+
+      border-radius: 999px;
+
+      color: var(--branco);
+      background: var(--verde);
+
+      font-size: 11px;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+
+    .barra-acoes {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+
+      gap: 12px;
+
+      padding: 15px;
+      margin-bottom: 12px;
+
+      border-radius: 15px;
+
+      background: var(--branco);
+
+      box-shadow: var(--sombra);
+    }
+
+    .resumo-lista {
+      color: var(--cinza);
+
+      font-size: 12px;
+    }
+
+    .botao {
+      min-height: 46px;
+
+      padding: 11px 16px;
+
+      border: none;
+      border-radius: 10px;
+
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    .botao-principal {
+      color: var(--branco);
+      background: var(--preto);
+    }
+
+    .botao-dourado {
+      color: var(--preto);
+      background: var(--dourado);
+    }
+
+    .botao-verde {
+      color: var(--branco);
+      background: var(--verde);
+    }
+
+    .botao-vermelho {
+      color: var(--branco);
+      background: var(--vermelho);
+    }
+
+    .botao-secundario {
+      color: var(--texto);
+      background: #eeeeee;
+    }
+
+    .grade-eventos {
+      display: grid;
+
+      grid-template-columns:
+        repeat(
+          2,
+          minmax(
+            0,
+            1fr
+          )
+        );
+
+      gap: 12px;
+    }
+
+    .evento-card {
+      position: relative;
+
+      padding: 18px;
+
+      border-radius: 15px;
+
+      background: var(--branco);
+
+      box-shadow: var(--sombra);
+
+      overflow: hidden;
+    }
+
+    .evento-card.ativo {
+      border:
+        2px solid
+        var(--verde);
+    }
+
+    .evento-card.ativo::before {
+      content: "ATIVO";
+
+      position: absolute;
+      top: 12px;
+      right: -30px;
+
+      width: 110px;
+
+      padding: 5px 0;
+
+      color: var(--branco);
+      background: var(--verde);
+
+      font-size: 9px;
+      font-weight: bold;
+      letter-spacing: 0.8px;
+      text-align: center;
+
+      transform:
+        rotate(
+          42deg
+        );
+    }
+
+    .evento-cabecalho {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+
+      gap: 12px;
+
+      margin-bottom: 13px;
+    }
+
+    .evento-cabecalho h3 {
+      margin: 0;
+
+      font-size: 19px;
+      line-height: 1.25;
+    }
+
+    .badge {
+      flex: 0 0 auto;
+
+      padding: 6px 9px;
+
+      border-radius: 999px;
+
+      font-size: 9px;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+
+    .badge-rascunho {
+      color: var(--amarelo);
+      background: var(--amarelo-claro);
+    }
+
+    .badge-status-ativo {
+      color: #07571e;
+      background: var(--verde-claro);
+    }
+
+    .badge-encerrado {
+      color: #174ea6;
+      background: var(--azul-claro);
+    }
+
+    .badge-cancelado {
+      color: #8b0018;
+      background: var(--vermelho-claro);
+    }
+
+    .evento-info {
+      display: grid;
+
+      gap: 8px;
+
+      margin-bottom: 15px;
+    }
+
+    .evento-info-item {
+      display: grid;
+
+      grid-template-columns:
+        95px
+        minmax(
+          0,
+          1fr
+        );
+
+      gap: 8px;
+
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .evento-info-item strong {
+      color: var(--cinza);
+    }
+
+    .evento-id {
+      padding: 9px;
+      margin-bottom: 14px;
+
+      border-radius: 8px;
+
+      color: var(--cinza);
+      background: #f7f7f7;
+
+      font-family:
+        Consolas,
+        monospace;
+
+      font-size: 10px;
+
+      overflow-wrap: anywhere;
+    }
+
+    .evento-acoes {
+      display: flex;
+      flex-wrap: wrap;
+
+      gap: 7px;
+    }
+
+    .evento-acoes .botao {
+      flex:
+        1 1
+        135px;
+
+      min-height: 42px;
+
+      padding: 9px 11px;
+
+      font-size: 11px;
+    }
+
+    .sem-eventos {
+      grid-column: 1 / -1;
+
+      padding: 35px 16px;
+
+      border-radius: 15px;
+
+      color: var(--cinza);
+      background: var(--branco);
+
+      box-shadow: var(--sombra);
+
+      text-align: center;
+    }
+
+    dialog {
+      width:
+        min(
+          94vw,
+          680px
+        );
+
+      max-height: 92vh;
+
+      padding: 0;
+
+      border: none;
+      border-radius: 17px;
+
+      background: transparent;
+
+      box-shadow:
+        0 15px 40px
+        rgba(
+          0,
+          0,
+          0,
+          0.25
+        );
+    }
+
+    dialog::backdrop {
+      background:
+        rgba(
+          0,
+          0,
+          0,
+          0.65
+        );
+
+      backdrop-filter:
+        blur(
+          3px
+        );
+    }
+
+    .modal {
+      max-height: 92vh;
+
+      overflow-y: auto;
+
+      border-radius: 17px;
+
+      background: var(--branco);
+    }
+
+    .modal-topo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+
+      gap: 12px;
+
+      padding: 19px;
+
+      color: var(--branco);
+      background: var(--preto);
+    }
+
+    .modal-topo h2 {
+      margin: 4px 0 0;
+
+      font-size: 23px;
+    }
+
+    .modal-marca {
+      margin: 0;
+
+      color: var(--dourado);
+
+      font-size: 10px;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+
+    .modal-fechar {
+      width: 42px;
+      height: 42px;
+
+      border: none;
+      border-radius: 10px;
+
+      color: var(--branco);
+      background:
+        rgba(
+          255,
+          255,
+          255,
+          0.13
+        );
+
+      font-size: 17px;
+    }
+
+    .modal-corpo {
+      padding: 20px;
+    }
+
+    .grade-formulario {
+      display: grid;
+
+      grid-template-columns:
+        repeat(
+          2,
+          minmax(
+            0,
+            1fr
+          )
+        );
+
+      gap: 13px;
+    }
+
+    .campo-grupo {
+      min-width: 0;
+    }
+
+    .campo-grupo.largo {
+      grid-column: 1 / -1;
+    }
+
+    .campo-label {
+      display: block;
+
+      margin-bottom: 6px;
+
+      font-size: 11px;
+      font-weight: bold;
+    }
+
+    .campo {
+      width: 100%;
+      min-height: 48px;
+
+      padding: 11px;
+
+      border:
+        1px solid
+        #cccccc;
+
+      border-radius: 9px;
+
+      color: var(--texto);
+      background: var(--branco);
+
+      font-size: 13px;
+
+      outline: none;
+    }
+
+    .campo:focus {
+      border-color: var(--dourado);
+
+      box-shadow:
+        0 0 0 3px
+        rgba(
+          212,
+          175,
+          55,
+          0.16
+        );
+    }
+
+    .modal-acoes {
+      display: flex;
+      justify-content: flex-end;
+
+      gap: 9px;
+
+      margin-top: 18px;
+    }
+
+    .mensagem {
+      min-height: 22px;
+
+      margin:
+        13px
+        0
+        0;
+
+      font-size: 12px;
+      font-weight: bold;
+      line-height: 1.45;
+    }
+
+    .mensagem-sucesso {
+      color: var(--verde);
+    }
+
+    .mensagem-erro {
+      color: var(--vermelho);
+    }
+
+    .ct-dialogo-corpo {
+      padding: 22px;
+    }
+
+    .ct-dialogo-texto {
+      margin: 0;
+      color: #4f4f4f;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-line;
+    }
+
+    .ct-dialogo-lista {
+      display: grid;
+      gap: 9px;
+      margin: 18px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ct-dialogo-lista li {
+      display: flex;
+      gap: 9px;
+      align-items: flex-start;
+      padding: 11px 12px;
+      border: 1px solid #eadcae;
+      border-radius: 11px;
+      background: #fffaf0;
+      color: #5b4815;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .ct-dialogo-lista li::before {
+      content: "⚠";
+      flex: 0 0 auto;
+    }
+
+    .ct-dialogo-acoes {
+      display: flex;
+      justify-content: flex-end;
+      gap: 9px;
+      margin-top: 20px;
+    }
+
+    @media (
+      max-width:
+      850px
+    ) {
+      .grade-eventos {
+        grid-template-columns:
+          1fr;
+      }
+    }
+
+    @media (
+      max-width:
+      620px
+    ) {
+      .topo {
+        align-items:
+          flex-start;
+      }
+
+      .topo-acoes {
+        flex-direction:
+          column;
+      }
+
+      .evento-ativo,
+      .barra-acoes {
+        align-items:
+          flex-start;
+
+        flex-direction:
+          column;
+      }
+
+      .grade-formulario {
+        grid-template-columns:
+          1fr;
+      }
+
+      .campo-grupo.largo {
+        grid-column:
+          auto;
+      }
+
+      .modal-acoes {
+        flex-direction:
+          column;
+      }
+
+      .modal-acoes .botao {
+        width: 100%;
+      }
+    }
+  </style>
+  <link rel="stylesheet" href="/assets/era-approved-visual.css">
+  <link rel="stylesheet" href="/assets/ct-event-cover-4x5-v1.css">
+  <script src="/assets/ct-event-cover-focus-v1.js" defer></script>
+</head>
+
+<body>
+<script>
+(function(){
+  'use strict';
+
+  var APP='https://script.google.com/macros/s/AKfycbz28keO65PIIElB8dWMBt8nnEBw9CzBxWnc6nOhAKKGNDkMZnYbWjrhTtr_v-lEI2IAJA/exec';
+  var STORAGE='CT_PORTAL_PRODUTOR_PROD_SESSION_V1';
+  var pending={};
+
+  function readSession(){
+    try{
+      var raw=sessionStorage.getItem(STORAGE)||localStorage.getItem(STORAGE);
+      if(!raw)return null;
+      var data=JSON.parse(raw);
+      if(!data||!data.token)return null;
+      if(data.expiraEm){
+        var exp=Date.parse(data.expiraEm);
+        if(!isNaN(exp)&&exp<=Date.now())return null;
+      }
+      return data;
+    }catch(_){return null}
+  }
+
+  var session=readSession();
+  var token=session&&session.token?String(session.token):'';
+  window.__CT_EVENTOS_SESSAO_OK__=!!token;
+
+  function cleanup(id){
+    var p=pending[id];
+    if(!p)return null;
+    delete pending[id];
+    clearTimeout(p.timer);
+    try{p.frame.remove();p.form.remove()}catch(_){}
+    return p;
+  }
+
+  function secureCall(method,args){
+    args=Array.isArray(args)?args:[];
+
+    if(!token){
+      throw new Error('Acesso restrito. Entre no Portal do Produtor para gerenciar eventos.');
+    }
+
+    switch(String(method||'')){
+      case 'ctEventosPublicacaoListagemRapidaPROD':
+        return {method:'ctEventosOperacionalListarSeguraPROD',args:[token]};
+
+      case 'ctEventosPublicacaoStatusPROD':
+        return {method:'ctEventosOperacionalStatusPublicacaoSeguraPROD',args:[token,String(args[0]||'')]};
+
+      case 'ctEventosPublicacaoPublicarPROD':
+        return {method:'ctEventosOperacionalPublicarSeguraPROD',args:[token,String(args[0]||'')]};
+
+      case 'ctEventosOperacionalVisualEraSeguraPROD':
+        if(args.length!==1)throw new Error('CT_ERA_VISUAL_ARGUMENTOS_INVALIDOS');
+        return {method:method,args:[token,args[0]]};
+
+      case 'ctCapaFocoPortalPROD':
+      case 'ctEventoCapaRevisaoProdutorStatusPROD':
+      case 'ctEventoCapaRascunhoObterSeguraPROD':
+      case 'ctEventoCapaRascunhoAnexarSeguraPROD':
+      case 'ctEventoCapaRascunhoConfirmarSeguraPROD':
+        if(args.length!==1)throw new Error('CT_CAPA_RASCUNHO_ARGUMENTOS_INVALIDOS');
+        return {method:method,args:[token,args[0]]};
+      case 'ctEventoCapaBibliotecaListarSeguraPROD':
+      case 'ctEventoCapaBibliotecaSalvarSeguraPROD':
+        if(args.length!==1)throw new Error('CT_CAPA_ARGUMENTOS_INVALIDOS');
+        return {method:method,args:[token,args[0]]};
+
+      case 'ctEventosPublicacaoFecharPROD':
+        return {method:'ctEventosOperacionalFecharSeguraPROD',args:[token,String(args[0]||'')]};
+
+      case 'atualizarStatusEvento':
+        return {method:'ctEventosOperacionalAtualizarStatusSeguraPROD',args:[token,String(args[0]||''),String(args[1]||'')]};
+
+      case 'ctEventosCadastroSeguroContextoPROD':
+        return {method:'ctEventosOperacionalContextoCadastroSeguraPROD',args:[token]};
+
+      case 'ctGeoPortalEnderecoPROD':
+        if(args.length!==1)throw new Error('GEO_ARGUMENTOS');
+        return {method:method,args:[token,args[0]]};
+
+      case 'ctEventosCadastroSeguroCriarPROD':
+        return {method:'ctEventosOperacionalCriarSeguraPROD',args:[token,args[0]||{}]};
+
+      default:
+        throw new Error('CT_EVENTOS_RPC_METODO_NAO_AUTORIZADO');
+    }
+  }
+
+  function rpc(method,args,success,failure){
+    var chamada;
+    try{
+      chamada=secureCall(method,args);
+    }catch(err){
+      setTimeout(function(){
+        (typeof failure==='function'?failure:function(){})(err);
+      },0);
+      return;
+    }
+
+    var id='CTEVENTOS-'+(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));
+    var frameName='cteventos_'+id.replace(/[^A-Za-z0-9_]/g,'');
+    var frame=document.createElement('iframe');
+    frame.name=frameName;
+    frame.style.display='none';
+    frame.setAttribute('aria-hidden','true');
+
+    var form=document.createElement('form');
+    form.method='POST';
+    form.action=APP;
+    form.target=frameName;
+    form.style.display='none';
+
+    function add(k,v){
+      var input=document.createElement('input');
+      input.type='hidden';
+      input.name=k;
+      input.value=String(v==null?'':v);
+      form.appendChild(input);
+    }
+
+    add('ctMinhaCariocaAction','portalRpc');
+    add('ctMinhaCariocaRequestId',id);
+    add('metodo',chamada.method);
+    add('argsJson',JSON.stringify(chamada.args));
+
+    document.body.append(frame,form);
+
+    pending[id]={
+      frame:frame,
+      form:form,
+      success:typeof success==='function'?success:function(){},
+      failure:typeof failure==='function'?failure:function(){},
+      timer:setTimeout(function(){
+        var p=cleanup(id);
+        if(p)p.failure(new Error('CT_EVENTOS_RPC_TIMEOUT'));
+      },45000)
+    };
+
+    form.submit();
+  }
+
+  window.addEventListener('message',function(ev){
+    if(ev.origin!=='https://script.google.com' && !/\.googleusercontent\.com$/.test(ev.origin||''))return;
+    var payload=ev.data;
+    if(!payload||payload.ctMinhaCariocaPost!==true||!payload.id||!pending[payload.id])return;
+    var p=cleanup(payload.id);
+    if(!p)return;
+    if(payload.ok===true)p.success(payload.resultado);
+    else p.failure(new Error(String(payload.erro||'Não foi possível concluir a operação.')));
+  });
+
+  function runner(success,failure){
+    return new Proxy({},{
+      get:function(_t,prop){
+        if(prop==='withSuccessHandler')return function(fn){return runner(fn,failure)};
+        if(prop==='withFailureHandler')return function(fn){return runner(success,fn)};
+        if(prop==='then')return undefined;
+        return function(){rpc(String(prop),Array.prototype.slice.call(arguments),success,failure)};
+      }
+    });
+  }
+
+  window.google=window.google||{};
+  window.google.script=window.google.script||{};
+  window.google.script.run=runner(null,null);
+  window.google.script.url={
+    getLocation:function(callback){
+      if(typeof callback==='function'){
+        callback({
+          hash:String(location.hash||'').replace(/^#/,''),
+          parameter:Object.fromEntries(new URLSearchParams(location.search)),
+          parameters:{}
+        });
+      }
+    }
+  };
+}());
+</script>
+
+  <main class="app">
+
+    <div class="container">
+
+      <header class="topo">
+
+        <div>
+
+          <p class="marca">
+            🎟 CARIOCA TICKET
+          </p>
+
+          <h1>
+            Eventos
+          </h1>
+
+          <p class="subtitulo">
+            Cadastre, configure e publique vários eventos ao mesmo tempo
+          </p>
+
+        </div>
+
+
+        <div class="topo-acoes">
+
+          <a
+            href="/central/"
+            style="display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 12px;border:1px solid #d8d8d8;border-radius:10px;background:#fff;color:#333;text-decoration:none;font-size:12px;font-weight:bold;"
+          >
+            ← Central Mobile
+          </a>
+
+          <button
+            id="botaoAtualizar"
+            class="botao-icone"
+            type="button"
+            title="Atualizar eventos"
+          >
+            🔄
+          </button>
+
+          <button
+            id="botaoNovoEventoTopo"
+            class="botao-icone"
+            type="button"
+            title="Criar novo evento"
+          >
+            ＋
+          </button>
+
+        </div>
+
+      </header>
+
+
+      <section
+        id="estadoCarregando"
+        class="estado"
+      >
+        Carregando eventos...
+      </section>
+
+
+      <section
+        id="estadoErro"
+        class="estado estado-erro oculto"
+      >
+      </section>
+
+
+      <div
+        id="conteudo"
+        class="oculto"
+      >
+
+        <section
+          id="areaEventoAtivo"
+          class="evento-ativo oculto"
+        >
+
+          <div>
+
+            <small>
+              Evento selecionado para gestão
+            </small>
+
+            <h2 id="eventoAtivoNome">
+              —
+            </h2>
+
+            <p id="eventoAtivoDetalhes">
+              —
+            </p>
+
+          </div>
+
+          <span class="badge-ativo">
+            Em gestão
+          </span>
+
+        </section>
+
+
+        <section class="barra-acoes">
+
+          <div
+            id="resumoLista"
+            class="resumo-lista"
+          >
+            Nenhum evento cadastrado
+          </div>
+
+          <button
+            id="botaoNovoEvento"
+            class="botao botao-dourado"
+            type="button"
+          >
+            ＋ Novo evento
+          </button>
+
+        </section>
+
+
+        <section
+          id="listaEventos"
+          class="grade-eventos"
+        >
+        </section>
+
+      </div>
+
+
+      <footer
+        style="
+          padding: 14px 5px 5px;
+          color: #777777;
+          font-size: 11px;
+          text-align: center;
+        "
+      >
+        Carioca Ticket — Sistema Multi-eventos
+      </footer>
+
+    </div>
+
+  </main>
+
+
+  <dialog id="modalNovoEvento">
+
+    <form
+      method="dialog"
+      class="modal"
+    >
+
+      <header class="modal-topo">
+
+        <div>
+
+          <p class="modal-marca">
+            CARIOCA TICKET
+          </p>
+
+          <h2>
+            Novo evento
+          </h2>
+
+        </div>
+
+        <button
+          class="modal-fechar"
+          value="cancel"
+          type="submit"
+          formnovalidate
+        >
+          ✕
+        </button>
+
+      </header>
+
+
+      <div class="modal-corpo">
+
+        <div
+          style="
+            margin-bottom:16px;
+            padding:14px 16px;
+            border-radius:14px;
+            background:#fff9e8;
+            border:1px solid #e7c35e;
+            color:#5d4810;
+            font-size:12px;
+            line-height:1.55;
+          "
+        >
+          <strong>Cadastro seguro.</strong>
+          Todo evento novo nasce como <strong>RASCUNHO</strong> e,
+          ao ser salvo, <strong>a solicitação de autorização é criada automaticamente</strong>.
+          Você não precisa pedir liberação em outra tela.
+          A publicação só será liberada depois da análise e dos demais requisitos de venda.
+        </div>
+
+        <div class="grade-formulario">
+<div id="ctCategoriaArea" class="campo-grupo largo" hidden><label for="ctCategoria" class="campo-label">Categoria do evento *</label><select id="ctCategoria" class="campo"><option value="">Selecione uma categoria</option><option>Carnaval</option><option>Cinema</option><option>Competição ou torneio</option><option>Corporativo</option><option>Corrida</option><option>Curso, aula, treinamento ou workshop</option><option>Drive-in</option><option>Espetáculos</option><option>Feira, festival ou exposição</option><option>Festas e shows</option><option>Meetup ou evento de networking</option><option>Missa ou culto</option><option>Outro</option><option>Palestra, congresso ou seminário</option><option>Parque temático</option><option>Passeios, excursões ou tour</option><option>Retiro ou acampamento</option></select></div>
+<fieldset id="ctGenerosArea" class="campo-grupo largo" aria-describedby="ctGenerosAjuda" hidden><legend class="campo-label">Gêneros *</legend><small id="ctGenerosAjuda">Marque um ou mais.</small><div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); gap:.5rem"><label><input type="checkbox" name="ctGenero" value="Ação"> Ação</label><label><input type="checkbox" name="ctGenero" value="Biográfico"> Biográfico</label><label><input type="checkbox" name="ctGenero" value="Comédia"> Comédia</label><label><input type="checkbox" name="ctGenero" value="Comédia dramática"> Comédia dramática</label><label><input type="checkbox" name="ctGenero" value="Contação"> Contação</label><label><input type="checkbox" name="ctGenero" value="Cult"> Cult</label><label><input type="checkbox" name="ctGenero" value="Dança"> Dança</label><label><input type="checkbox" name="ctGenero" value="Drama"> Drama</label><label><input type="checkbox" name="ctGenero" value="Educação"> Educação</label><label><input type="checkbox" name="ctGenero" value="Espírita"> Espírita</label><label><input type="checkbox" name="ctGenero" value="Experimental"> Experimental</label><label><input type="checkbox" name="ctGenero" value="Experiência"> Experiência</label><label><input type="checkbox" name="ctGenero" value="Ilusionismo"> Ilusionismo</label><label><input type="checkbox" name="ctGenero" value="Infantil"> Infantil</label><label><input type="checkbox" name="ctGenero" value="Instalação"> Instalação</label><label><input type="checkbox" name="ctGenero" value="Literatura"> Literatura</label><label><input type="checkbox" name="ctGenero" value="Musical"> Musical</label><label><input type="checkbox" name="ctGenero" value="Mágica"> Mágica</label><label><input type="checkbox" name="ctGenero" value="Música Instrumental"> Música Instrumental</label><label><input type="checkbox" name="ctGenero" value="Oficina"> Oficina</label><label><input type="checkbox" name="ctGenero" value="Performance"> Performance</label><label><input type="checkbox" name="ctGenero" value="Show de Música"> Show de Música</label><label><input type="checkbox" name="ctGenero" value="Stand up comedy"> Stand up comedy</label></div></fieldset>
+
+
+          <div class="campo-grupo largo">
+
+            <label
+              class="campo-label"
+              for="campoProdutorId"
+            >
+              Produtor responsável *
+            </label>
+
+            <select
+              id="campoProdutorId"
+              class="campo"
+            >
+              <option value="">
+                Carregando produtores...
+              </option>
+            </select>
+
+          </div>
+
+
+          <div class="campo-grupo largo">
+            <label class="campo-label">
+              Origem comercial
+            </label>
+
+            <div
+              class="campo"
+              style="
+                display:flex;
+                align-items:center;
+                min-height:46px;
+                background:#f6f6f6;
+                color:#555;
+              "
+            >
+              Produtor / relacionamento existente
+            </div>
+
+            <small
+              style="
+                display:block;
+                margin-top:6px;
+                color:#777;
+                line-height:1.45;
+              "
+            >
+              A origem comercial é definida pela governança da Carioca Ticket.
+              Indicações e comissões são vinculadas somente pelo Backoffice Master.
+            </small>
+          </div>
+
+
+          <div class="campo-grupo largo">
+
+            <label
+              class="campo-label"
+              for="campoNome"
+            >
+              Nome do evento *
+            </label>
+
+            <input
+              id="campoNome"
+              class="campo"
+              type="text"
+              placeholder="Ex.: Roda de Samba Estilo Carioca"
+              autocomplete="off"
+            >
+
+          </div>
+
+
+          <div class="campo-grupo">
+
+            <label
+              class="campo-label"
+              for="campoData"
+            >
+              Data de início *
+            </label>
+
+            <input
+              id="campoData"
+              class="campo"
+              type="date"
+              min="2000-01-01"
+              max="2100-12-31"
+              required
+            >
+
+          </div>
+
+
+          <div class="campo-grupo">
+
+            <label
+              class="campo-label"
+              for="campoHorarioInicio"
+            >
+              Horário de início *
+            </label>
+
+            <input
+              id="campoHorarioInicio"
+              class="campo"
+              type="time"
+              step="1"
+              required
+            >
+
+          </div>
+
+
+          <div class="campo-grupo">
+
+            <label class="campo-label" for="campoDataFim">
+              Data de término *
+            </label>
+
+            <input
+              id="campoDataFim"
+              class="campo"
+              type="date"
+              min="2000-01-01"
+              max="2100-12-31"
+              required
+            >
+
+          </div>
+
+
+          <div class="campo-grupo">
+
+            <label
+              class="campo-label"
+              for="campoHorarioFim"
+            >
+              Horário de término *
+            </label>
+
+            <input
+              id="campoHorarioFim"
+              class="campo"
+              type="time"
+              step="1"
+              required
+            >
+
+          </div>
+
+
+          <div class="campo-grupo largo">
+
+            <label class="campo-label" for="campoFusoHorario">
+              Fuso horário do evento *
+            </label>
+
+            <select id="campoFusoHorario" class="campo" required aria-describedby="ajudaPeriodoEvento">
+              <option value="America/Sao_Paulo" selected>America/Sao_Paulo (Brasília)</option>
+              <option value="UTC">UTC</option>
+            </select>
+
+            <small id="ajudaPeriodoEvento" style="display:block;margin-top:6px;color:#777;line-height:1.45">
+              Datas de 2000 a 2100. Informe também a data de término, inclusive para eventos
+              que passam da meia-noite. Os horários serão interpretados no fuso escolhido.
+            </small>
+
+          </div>
+
+
+          <div class="campo-grupo">
+
+            <label class="campo-label">
+              Status inicial
+            </label>
+
+            <input
+              class="campo"
+              type="text"
+              value="RASCUNHO"
+              disabled
+            >
+
+          </div>
+
+
+          <div class="campo-grupo largo">
+
+            <label
+              class="campo-label"
+              for="campoLocal"
+            >
+              Local *
+            </label>
+
+            <input
+              id="campoLocal"
+              class="campo"
+              type="text"
+              placeholder="Ex.: Vevets Recepções"
+              autocomplete="off"
+            >
+
+          </div>
+
+
+          <div class="campo-grupo largo">
+
+            <label
+              class="campo-label"
+              for="campoEndereco"
+            >
+              Endereço
+            </label>
+
+            <input
+              id="campoEndereco"
+              class="campo"
+              type="text"
+              placeholder="Rua, número e bairro"
+              autocomplete="off"
+            >
+
+          </div>
+
+
+          <div class="campo-grupo">
+
+            <label
+              class="campo-label"
+              for="campoCidade"
+            >
+              Cidade
+            </label>
+
+            <input
+              id="campoCidade"
+              class="campo"
+              type="text"
+              placeholder="Jaboatão dos Guararapes"
+              autocomplete="off"
+            >
+
+          </div>
+
+
+          <div class="campo-grupo">
+
+            <label
+              class="campo-label"
+              for="campoUf"
+            >
+              UF
+            </label>
+
+            <input
+              id="campoUf"
+              class="campo"
+              type="text"
+              maxlength="2"
+              placeholder="PE"
+              autocomplete="off"
+            >
+
+          </div>
+
+
+          <div class="campo-grupo">
+
+            <label
+              class="campo-label"
+              for="campoCapacidade"
+            >
+              Capacidade
+            </label>
+
+            <input
+              id="campoCapacidade"
+              class="campo"
+              type="number"
+              min="0"
+              step="1"
+              placeholder="300"
+            >
+            <small style="display:block;margin-top:6px;color:#777;line-height:1.4">
+              Quantidade máxima de pessoas/acessos planejada para este evento.
+            </small>
+
+          </div>
+
+          <div class="campo-grupo">
+
+            <label
+              class="campo-label"
+              for="campoModoAcesso"
+            >
+              Modalidade do evento *
+            </label>
+
+            <select
+              id="campoModoAcesso"
+              class="campo"
+            >
+              <option value="PUBLICO">Público — aparece no catálogo</option>
+              <option value="NAO_LISTADO">Não listado — somente pelo link</option>
+              <option value="PRIVADO_CONVITE">Privado — somente convidados autorizados</option>
+            </select>
+
+          </div>
+
+          <div
+            id="grupoEventoPrivado"
+            class="campo-grupo largo"
+            style="display:none;padding:14px;border:1px solid #ead28c;border-radius:12px;background:#fffaf0"
+          >
+            <strong style="display:block;margin-bottom:10px">Configuração do convite privado</strong>
+
+            <div class="grade-formulario">
+              <div class="campo-grupo">
+                <label class="campo-label" for="campoValidacaoConvite">Validação do convidado</label>
+                <select id="campoValidacaoConvite" class="campo">
+                  <option value="TOKEN_TELEFONE">Link individual + telefone</option>
+                  <option value="TOKEN">Somente link individual</option>
+                  <option value="TOKEN_CPF">Link individual + CPF</option>
+                  <option value="TOKEN_TELEFONE_CPF">Link + telefone + CPF</option>
+                </select>
+              </div>
+
+              <div class="campo-grupo">
+                <label class="campo-label" for="campoCtaConvite">Texto do botão</label>
+                <input id="campoCtaConvite" class="campo" type="text" maxlength="80" value="Continuar">
+              </div>
+
+              <div class="campo-grupo largo">
+                <label class="campo-label" for="campoTituloConvite">Título do convite</label>
+                <input id="campoTituloConvite" class="campo" type="text" maxlength="220" value="Você está convidado">
+              </div>
+
+              <div class="campo-grupo largo">
+                <label class="campo-label" for="campoMensagemConvite">Mensagem do anfitrião</label>
+                <textarea id="campoMensagemConvite" class="campo" maxlength="1500" placeholder="Mensagem especial para os convidados"></textarea>
+              </div>
+            </div>
+
+            <small style="display:block;margin-top:10px;color:#777;line-height:1.5">
+              A lista de convidados e os limites individuais poderão ser cadastrados ou importados depois que o evento for salvo.
+            </small>
+          </div>
+
+        </div>
+
+
+        <div class="modal-acoes">
+
+          <button
+            class="botao botao-secundario"
+            value="cancel"
+            type="submit"
+            formnovalidate
+          >
+            Cancelar
+          </button>
+
+          <button
+            id="botaoSalvarEvento"
+            class="botao botao-principal"
+            type="button"
+          >
+            Salvar rascunho seguro
+          </button>
+
+        </div>
+
+
+        <p
+          id="mensagemCadastro"
+          class="mensagem"
+        >
+        </p>
+
+      </div>
+
+    </form>
+
+  </dialog>
+
+  <dialog id="modalMensagemCT">
+    <div class="modal">
+      <header class="modal-topo">
+        <div>
+          <p class="modal-marca">CARIOCA TICKET</p>
+          <h2 id="modalMensagemTitulo">Informação</h2>
+        </div>
+        <button id="modalMensagemFechar" class="modal-fechar" type="button" aria-label="Fechar">✕</button>
+      </header>
+      <div class="ct-dialogo-corpo">
+        <p id="modalMensagemTexto" class="ct-dialogo-texto"></p>
+        <ul id="modalMensagemLista" class="ct-dialogo-lista oculto"></ul>
+        <div class="ct-dialogo-acoes">
+          <button id="modalMensagemCancelar" class="botao botao-secundario oculto" type="button">Cancelar</button>
+          <button id="modalMensagemConfirmar" class="botao botao-dourado" type="button">Entendi</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+
+  <script src="/assets/ct-taxonomia.js?v=ct-taxonomia-v1"></script>
+  <script>
+    const CHAVE_EVENTO_GESTAO = 'CT_CENTRAL_EVENTO_OFICIAL_V1';
+    let eventosCarregados = [];
+    let ultimaListagemEventos = null;
+    let contextoCadastroSeguro = null;
+    let resolverModalMensagemCT = null;
+
+    document.addEventListener(
+      'DOMContentLoaded',
+      function() {
+        registrarEventosDaTela();
+        carregarEventos();
+      }
+    );
+
+
+    function registrarEventosDaTela() {
+      document
+        .getElementById(
+          'botaoAtualizar'
+        )
+        .addEventListener(
+          'click',
+          carregarEventos
+        );
+
+      document
+        .getElementById(
+          'botaoNovoEvento'
+        )
+        .addEventListener(
+          'click',
+          abrirModalNovoEvento
+        );
+
+      document
+        .getElementById(
+          'botaoNovoEventoTopo'
+        )
+        .addEventListener(
+          'click',
+          abrirModalNovoEvento
+        );
+
+      document
+        .getElementById(
+          'botaoSalvarEvento'
+        )
+        .addEventListener(
+          'click',
+          salvarNovoEvento
+        );
+
+      document
+        .getElementById(
+          'campoUf'
+        )
+        .addEventListener(
+          'input',
+          function() {
+            this.value =
+              this.value
+                .toUpperCase()
+                .replace(
+                  /[^A-Z]/g,
+                  ''
+                )
+                .substring(
+                  0,
+                  2
+                );
+          }
+        );
+
+      
+      document
+        .getElementById(
+          'campoModoAcesso'
+        )
+        .addEventListener(
+          'change',
+          atualizarVisibilidadeEventoPrivado
+        );
+
+      document
+        .getElementById(
+          'modalMensagemConfirmar'
+        )
+        .addEventListener(
+          'click',
+          function() {
+            fecharModalMensagemCT(true);
+          }
+        );
+
+      document
+        .getElementById(
+          'modalMensagemCancelar'
+        )
+        .addEventListener(
+          'click',
+          function() {
+            fecharModalMensagemCT(false);
+          }
+        );
+
+      document
+        .getElementById(
+          'modalMensagemFechar'
+        )
+        .addEventListener(
+          'click',
+          function() {
+            fecharModalMensagemCT(false);
+          }
+        );
+
+      document
+        .getElementById(
+          'modalMensagemCT'
+        )
+        .addEventListener(
+          'cancel',
+          function(evento) {
+            evento.preventDefault();
+            fecharModalMensagemCT(false);
+          }
+        );
+    }
+
+
+    function carregarEventos() {
+      alterarCarregamento(
+        true
+      );
+
+      google.script.run
+        .withSuccessHandler(
+          function(resposta) {
+            preencherTelaEventos(
+              resposta
+            );
+
+            alterarCarregamento(
+              false
+            );
+          }
+        )
+        .withFailureHandler(
+          function(erro) {
+            mostrarErro(
+              erro.message ||
+              'Não foi possível carregar os eventos.'
+            );
+
+            alterarCarregamento(
+              false
+            );
+          }
+        )
+        .ctEventosPublicacaoListagemRapidaPROD();
+    }
+
+
+    function preencherTelaEventos(
+      resposta
+    ) {
+      ultimaListagemEventos = resposta;
+      const selecionadoId =
+        obterEventoGestaoLocal();
+
+      let selecionado =
+        null;
+
+      eventosCarregados =
+        (
+          resposta.eventos ||
+          []
+        ).map(
+          function(evento) {
+            const copia =
+              Object.assign(
+                {},
+                evento
+              );
+
+            copia.ativo =
+              !!selecionadoId &&
+              String(
+                copia.id ||
+                ''
+              ) === selecionadoId;
+
+            if (
+              copia.ativo
+            ) {
+              selecionado =
+                copia;
+            }
+
+            return copia;
+          }
+        );
+
+      if (
+        selecionadoId &&
+        !selecionado
+      ) {
+        limparEventoGestaoLocal();
+      }
+
+      preencherEventoAtivo(
+        selecionado
+      );
+
+      preencherListaEventos(
+        eventosCarregados
+      );
+
+      const totalEventos =
+        Number(
+          resposta.total || 0
+        );
+
+      const publicados =
+        Number(
+          resposta.publicados || 0
+        );
+
+      definirTexto(
+        'resumoLista',
+        (
+          totalEventos === 1
+            ? '1 evento cadastrado'
+            : totalEventos +
+              ' eventos cadastrados'
+        ) +
+        ' • ' +
+        publicados +
+        (
+          publicados === 1
+            ? ' com vendas publicadas'
+            : ' com vendas publicadas'
+        )
+      );
+
+      document
+        .getElementById(
+          'conteudo'
+        )
+        .classList
+        .remove(
+          'oculto'
+        );
+
+      document
+        .getElementById(
+          'estadoErro'
+        )
+        .classList
+        .add(
+          'oculto'
+        );
+    }
+
+
+    function preencherEventoAtivo(
+      evento
+    ) {
+      const area =
+        document.getElementById(
+          'areaEventoAtivo'
+        );
+
+      if (!evento) {
+        area.classList.add(
+          'oculto'
+        );
+
+        return;
+      }
+
+      area.classList.remove(
+        'oculto'
+      );
+
+      definirTexto(
+        'eventoAtivoNome',
+        evento.nome ||
+        'Evento selecionado'
+      );
+
+      const detalhes = [
+        evento.data || '',
+        evento.horario || '',
+        evento.local || '',
+        evento.cidade || '',
+        evento.uf || ''
+      ]
+        .filter(
+          Boolean
+        )
+        .join(
+          ' • '
+        );
+
+      definirTexto(
+        'eventoAtivoDetalhes',
+        detalhes ||
+        'Informações não disponíveis'
+      );
+    }
+
+
+    function preencherListaEventos(
+      eventos
+    ) {
+      const area =
+        document.getElementById(
+          'listaEventos'
+        );
+
+      if (!eventos.length) {
+        area.innerHTML =
+          '<div class="sem-eventos">' +
+            '<h3>Nenhum evento cadastrado</h3>' +
+            '<p>Use o botão “Novo evento” para começar.</p>' +
+          '</div>';
+
+        return;
+      }
+
+      area.innerHTML =
+        eventos
+          .map(
+            criarCardEvento
+          )
+          .join('');
+    }
+
+
+    function criarCardEvento(
+      evento
+    ) {
+      const classeAtivo =
+        evento.ativo
+          ? ' ativo'
+          : '';
+
+      const classeStatus =
+        obterClasseStatus(
+          evento.status
+        );
+
+      const botaoAtivar =
+        evento.ativo
+          ? (
+              '<button ' +
+                'class="botao botao-verde" ' +
+                'type="button" ' +
+                'disabled' +
+              '>' +
+                'Selecionado para gestão' +
+              '</button>'
+            )
+          : (
+              '<button ' +
+                'class="botao botao-verde" ' +
+                'type="button" ' +
+                'onclick="ativarEvento(\'' +
+                  escaparAtributo(
+                    evento.id
+                  ) +
+                '\')"' +
+              '>' +
+                'Selecionar para gestão' +
+              '</button>'
+            );
+
+      const publicacao =
+        evento.publicacao ||
+        {};
+
+      const publicado =
+        publicacao.publicado ===
+        true;
+
+      const prontoPublicar =
+        publicacao.prontoPublicar ===
+        true;
+
+      const links = linksPublicosEvento_(evento.id, evento.modoAcesso, publicado);
+
+      const botaoPublicacao =
+        publicado
+          ? (
+              '<button ' +
+                'class="botao botao-vermelho" ' +
+                'type="button" ' +
+                'onclick="fecharVendasEvento(\'' +
+                  escaparAtributo(
+                    evento.id
+                  ) +
+                '\')"' +
+              '>' +
+                'Fechar vendas' +
+              '</button>'
+            )
+          : (
+              '<button ' +
+                'class="botao botao-dourado" ' +
+                'type="button" ' +
+                'onclick="publicarEvento(\'' +
+                  escaparAtributo(
+                    evento.id
+                  ) +
+                '\')"' +
+                (
+                  prontoPublicar
+                    ? ''
+                    : ' title="Há pendências antes da publicação"'
+                ) +
+              '>' +
+                'Ver situação e publicar' +
+              '</button>'
+            );
+
+      const botoesCheckout =
+        links
+          ? (
+              '<button ' +
+                'class="botao botao-principal" ' +
+                'type="button" ' +
+                'onclick="abrirCheckoutEvento(\'' +
+                  escaparAtributo(
+                    links.checkout
+                  ) +
+                '\')"' +
+              '>' +
+                'Abrir checkout' +
+              '</button>' +
+
+              '<button ' +
+                'class="botao botao-secundario" ' +
+                'type="button" ' +
+                'onclick="copiarLinkPublicoEvento(\'' +
+                  escaparAtributo(
+                    links.evento
+                  ) +
+                '\')"' +
+              '>' +
+                'Copiar link do evento' +
+              '</button>'
+            )
+          : '';
+
+      const botoesStatus =
+        criarBotoesStatus(
+          evento
+        );
+
+      const cidadeExibicao =
+        normalizarCidadeExibicao(
+          evento.cidade,
+          evento.uf
+        );
+
+      const localCompleto = [
+        evento.local || '',
+        cidadeExibicao,
+        evento.uf || ''
+      ]
+        .filter(
+          Boolean
+        )
+        .join(
+          ' — '
+        );
+
+      return (
+        '<article class="evento-card' +
+          classeAtivo +
+        '">' +
+
+          '<div class="evento-cabecalho">' +
+
+            '<h3>' +
+              escaparHtml(
+                evento.nome ||
+                'Evento sem nome'
+              ) +
+            '</h3>' +
+
+            '<span class="badge ' +
+              classeStatus +
+            '">' +
+              escaparHtml(
+                evento.status ||
+                'RASCUNHO'
+              ) +
+            '</span>' +
+
+          '</div>' +
+
+          '<div class="evento-info">' +
+
+            '<div class="evento-info-item">' +
+              '<strong>Data</strong>' +
+              '<span>' +
+                escaparHtml(
+                  evento.data ||
+                  'Não informada'
+                ) +
+              '</span>' +
+            '</div>' +
+
+            '<div class="evento-info-item">' +
+              '<strong>Horário</strong>' +
+              '<span>' +
+                escaparHtml(
+                  evento.horario ||
+                  'Não informado'
+                ) +
+              '</span>' +
+            '</div>' +
+
+            '<div class="evento-info-item">' +
+              '<strong>Local</strong>' +
+              '<span>' +
+                escaparHtml(
+                  localCompleto ||
+                  'Não informado'
+                ) +
+              '</span>' +
+            '</div>' +
+
+            '<div class="evento-info-item">' +
+              '<strong>Capacidade</strong>' +
+              '<span>' +
+                Number(
+                  evento.capacidade || 0
+                ) +
+              '</span>' +
+            '</div>' +
+
+            '<div class="evento-info-item">' +
+              '<strong>Atualizado</strong>' +
+              '<span>' +
+                escaparHtml(
+                  evento.atualizadoEm ||
+                  '—'
+                ) +
+              '</span>' +
+            '</div>' +
+
+            '<div class="evento-info-item">' +
+              '<strong>Vendas online</strong>' +
+              '<span>' +
+                (
+                  publicado
+                    ? 'PUBLICADAS'
+                    : (
+                        prontoPublicar
+                          ? 'PRONTO PARA PUBLICAR'
+                          : 'AGUARDANDO PUBLICAÇÃO'
+                      )
+                ) +
+              '</span>' +
+            '</div>' +
+
+          '</div>' +
+
+          '<div class="evento-id">' +
+            escaparHtml(
+              evento.id ||
+              ''
+            ) +
+          '</div>' +
+
+          '<div class="evento-acoes">' +
+            '<button class="botao botao-secundario" type="button" data-ct-attach-cover="' + escaparAtributo(evento.id) + '">Anexar capa</button>' +
+            '<button class="botao botao-secundario" type="button" data-ct-focus-cover="' + escaparAtributo(evento.id) + '">Enquadrar capa</button>' +
+            '<button class="botao botao-secundario" type="button" data-approved-event-cover="' + escaparAtributo(evento.id) + '">Escolher capa</button>' +
+            (evento.id === 'EVT-23112026-ERA-BEAUTY-EAC4B673' ? '<button class="botao botao-secundario" type="button" data-era-approved-visual="EVT-23112026-ERA-BEAUTY-EAC4B673">Aplicar visual aprovado do ERA</button>' : '') +
+            '<button class="botao botao-secundario" type="button" data-ct-geo-endereco="' + escaparAtributo(evento.id) + '">Editar endereço</button>' +
+            botaoAtivar +
+            '<button class="botao botao-secundario" type="button" onclick="abrirModalidadeEvento(\'' +
+              escaparAtributo(evento.id) +
+            '\')">Modalidade e convidados</button>' +
+            botaoPublicacao +
+            botoesCheckout +
+            botoesStatus +
+          '</div>' +
+
+        '</article>'
+      );
+    }
+
+
+    function abrirModalidadeEvento(eventoId) {
+      window.location.href =
+        '/produtor/convidados/?evento=' +
+        encodeURIComponent(
+          String(
+            eventoId ||
+            ''
+          )
+        );
+    }
+
+
+    function criarBotoesStatus(
+      evento
+    ) {
+      const status =
+        String(
+          evento.status ||
+          ''
+        )
+          .trim()
+          .toUpperCase();
+
+      if (
+        status ===
+        'CANCELADO' ||
+        status ===
+        'ENCERRADO'
+      ) {
+        return (
+          '<button ' +
+            'class="botao botao-secundario" ' +
+            'type="button" ' +
+            'onclick="alterarStatus(\'' +
+              escaparAtributo(
+                evento.id
+              ) +
+            '\', \'RASCUNHO\')"' +
+          '>' +
+            'Reabrir como rascunho' +
+          '</button>'
+        );
+      }
+
+      if (
+        status ===
+        'RASCUNHO'
+      ) {
+        return (
+          '<button ' +
+            'class="botao botao-dourado" ' +
+            'type="button" ' +
+            'onclick="alterarStatus(\'' +
+              escaparAtributo(
+                evento.id
+              ) +
+            '\', \'ATIVO\')"' +
+          '>' +
+            'Ativar evento' +
+          '</button>' +
+
+          '<button ' +
+            'class="botao botao-vermelho" ' +
+            'type="button" ' +
+            'onclick="alterarStatus(\'' +
+              escaparAtributo(
+                evento.id
+              ) +
+            '\', \'CANCELADO\')"' +
+          '>' +
+            'Cancelar' +
+          '</button>'
+        );
+      }
+
+      return (
+        '<button ' +
+          'class="botao botao-secundario" ' +
+          'type="button" ' +
+          'onclick="alterarStatus(\'' +
+            escaparAtributo(
+              evento.id
+            ) +
+          '\', \'ENCERRADO\')"' +
+        '>' +
+          'Encerrar' +
+        '</button>' +
+
+        '<button ' +
+          'class="botao botao-vermelho" ' +
+          'type="button" ' +
+          'onclick="alterarStatus(\'' +
+            escaparAtributo(
+              evento.id
+            ) +
+          '\', \'CANCELADO\')"' +
+        '>' +
+          'Cancelar' +
+        '</button>'
+      );
+    }
+
+    async function ativarEvento(
+      eventoId
+    ) {
+      const evento =
+        eventosCarregados.find(
+          function(item) {
+            return String(
+              item &&
+              item.id ||
+              ''
+            ) ===
+              String(
+                eventoId ||
+                ''
+              );
+          }
+        );
+
+      if (!evento) {
+        mostrarErro(
+          'Não foi possível localizar este evento na sua sessão.'
+        );
+        return;
+      }
+
+      const confirmado =
+        await mostrarModalMensagemCT({
+          titulo:
+            'Selecionar evento para gestão',
+          mensagem:
+            'Você vai trabalhar com “' +
+            String(
+              evento.nome ||
+              'este evento'
+            ) +
+            '” nos módulos da Central Mobile. Isso não publica vendas e não altera outros eventos.',
+          confirmarTexto:
+            'Selecionar evento',
+          cancelarTexto:
+            'Cancelar',
+          mostrarCancelar:
+            true
+        });
+
+      if (!confirmado) {
+        return;
+      }
+
+      salvarEventoGestaoLocal(
+        eventoId
+      );
+
+      // A seleção é local; ela não altera o evento ou a autorização dos módulos.
+      // Use somente a lista já recebida, sem uma segunda consulta para redesenhar.
+      if (ultimaListagemEventos &&
+          Array.isArray(ultimaListagemEventos.eventos) &&
+          ultimaListagemEventos.eventos.some(item => item && String(item.id) === String(eventoId))) {
+        preencherTelaEventos(ultimaListagemEventos);
+      } else {
+        carregarEventos();
+      }
+    }
+
+    function publicarEvento(
+      eventoId
+    ) {
+      alterarCarregamento(
+        true
+      );
+
+      google.script.run
+        .withSuccessHandler(
+          async function(status) {
+            alterarCarregamento(
+              false
+            );
+
+            if (
+              !status ||
+              status.sucesso !== true
+            ) {
+              mostrarErro(
+                'Não foi possível consultar a situação do evento.'
+              );
+              return;
+            }
+
+            if (
+              status.publicado === true
+            ) {
+              await mostrarModalMensagemCT({
+                titulo:
+                  'Vendas já publicadas',
+                mensagem:
+                  'Este evento já está disponível para vendas online.',
+                confirmarTexto:
+                  'Entendi'
+              });
+
+              carregarEventos();
+              return;
+            }
+
+            if (
+              status.prontoPublicar !== true
+            ) {
+              const mensagem =
+                montarMensagemSituacaoPublicacao(
+                  status
+                );
+
+              await mostrarModalMensagemCT({
+                titulo:
+                  'Faltam etapas para publicar',
+                mensagem:
+                  mensagem.cabecalho,
+                itens:
+                  mensagem.pendencias,
+                confirmarTexto:
+                  'Entendi'
+              });
+              return;
+            }
+
+            const confirmar =
+              await mostrarModalMensagemCT({
+                titulo:
+                  'Publicar vendas online',
+                mensagem:
+                  'Todos os requisitos foram atendidos e a autorização está liberada. Deseja publicar as vendas online deste evento agora?',
+                confirmarTexto:
+                  'Publicar vendas',
+                cancelarTexto:
+                  'Cancelar',
+                mostrarCancelar:
+                  true
+              });
+
+            if (
+              confirmar
+            ) {
+              confirmarPublicacaoEvento(
+                eventoId
+              );
+            }
+          }
+        )
+        .withFailureHandler(
+          function(erro) {
+            alterarCarregamento(
+              false
+            );
+
+            mostrarErro(
+              traduzirErroEventos(
+                erro &&
+                erro.message
+                  ? erro.message
+                  : 'Não foi possível consultar a situação da publicação.'
+              )
+            );
+          }
+        )
+        .ctEventosPublicacaoStatusPROD(
+          eventoId
+        );
+    }
+
+    function montarMensagemSituacaoPublicacao(
+      status
+    ) {
+      const pendencias =
+        status &&
+        Array.isArray(
+          status.pendencias
+        )
+          ? status.pendencias
+          : [];
+
+      const governanca =
+        status &&
+        status.governancaRisco &&
+        status.governancaRisco.governanca
+          ? status.governancaRisco.governanca
+          : null;
+
+      const risco =
+        String(
+          governanca &&
+          governanca.riscoStatus ||
+          ''
+        )
+          .trim()
+          .toUpperCase();
+
+      const autorizada =
+        !!(
+          governanca &&
+          governanca.publicacaoAutorizada === true
+        );
+
+      let cabecalho =
+        'Seu evento ainda não está pronto para publicação.';
+
+      if (
+        risco === 'PENDENTE_ANALISE'
+      ) {
+        cabecalho =
+          'A autorização já foi solicitada automaticamente. Aguarde a análise do administrador da Carioca Ticket. Não é preciso enviar outra solicitação. Confira abaixo se há itens que você ainda precisa completar.';
+      } else if (
+        risco === 'EM_ANALISE'
+      ) {
+        cabecalho =
+          'Seu evento já está em análise pela Carioca Ticket. Aguarde a decisão do administrador; não envie outra solicitação. Confira abaixo se há itens que você ainda precisa completar.';
+      } else if (
+        risco === 'BLOQUEADO'
+      ) {
+        cabecalho =
+          'A publicação deste evento está bloqueada pela análise. Verifique as pendências antes de tentar publicar.';
+      } else if (
+        autorizada ||
+        risco === 'APROVADO'
+      ) {
+        cabecalho =
+          'A autorização da Carioca Ticket já foi aprovada. Ainda existem requisitos operacionais antes da publicação.';
+      }
+
+      return {
+        cabecalho:
+          cabecalho,
+        pendencias:
+          pendencias
+      };
+    }
+
+
+    function confirmarPublicacaoEvento(
+      eventoId
+    ) {
+      alterarCarregamento(
+        true
+      );
+
+      google.script.run
+        .withSuccessHandler(
+          function(resposta) {
+            alterarCarregamento(
+              false
+            );
+
+            if (
+              !resposta ||
+              resposta.sucesso !== true
+            ) {
+              const pendencias =
+                resposta &&
+                Array.isArray(
+                  resposta.pendencias
+                )
+                  ? resposta.pendencias
+                  : (
+                      resposta &&
+                      resposta.publicacao &&
+                      Array.isArray(
+                        resposta.publicacao.pendencias
+                      )
+                        ? resposta.publicacao.pendencias
+                        : []
+                    );
+
+              mostrarModalMensagemCT({
+                titulo:
+                  'Publicação ainda bloqueada',
+                mensagem:
+                  resposta &&
+                  resposta.mensagem
+                    ? resposta.mensagem
+                    : 'O evento ainda não está pronto para publicação.',
+                itens:
+                  pendencias,
+                confirmarTexto:
+                  'Entendi'
+              });
+
+              carregarEventos();
+              return;
+            }
+
+            mostrarModalMensagemCT({
+              titulo:
+                'Vendas publicadas',
+              mensagem:
+                resposta.mensagem ||
+                'Vendas publicadas com sucesso.',
+              confirmarTexto:
+                'Continuar'
+            });
+
+            carregarEventos();
+          }
+        )
+        .withFailureHandler(
+          function(erro) {
+            alterarCarregamento(
+              false
+            );
+
+            mostrarErro(
+              traduzirErroEventos(
+                erro &&
+                erro.message
+                  ? erro.message
+                  : 'Não foi possível publicar as vendas.'
+              )
+            );
+          }
+        )
+        .ctEventosPublicacaoPublicarPROD(
+          eventoId
+        );
+    }
+
+    async function fecharVendasEvento(
+      eventoId
+    ) {
+      const confirmado =
+        await mostrarModalMensagemCT({
+          titulo:
+            'Fechar vendas online',
+          mensagem:
+            'Deseja fechar as vendas online somente deste evento? Os demais eventos publicados continuarão ativos.',
+          confirmarTexto:
+            'Fechar vendas',
+          cancelarTexto:
+            'Cancelar',
+          mostrarCancelar:
+            true
+        });
+
+      if (!confirmado) {
+        return;
+      }
+
+      alterarCarregamento(
+        true
+      );
+
+      google.script.run
+        .withSuccessHandler(
+          async function(resposta) {
+            alterarCarregamento(
+              false
+            );
+
+            await mostrarModalMensagemCT({
+              titulo:
+                'Vendas fechadas',
+              mensagem:
+                resposta.mensagem ||
+                'Vendas online fechadas.',
+              confirmarTexto:
+                'Entendi'
+            });
+
+            carregarEventos();
+          }
+        )
+        .withFailureHandler(
+          function(erro) {
+            alterarCarregamento(
+              false
+            );
+
+            mostrarErro(
+              traduzirErroEventos(
+                erro.message ||
+                'Não foi possível fechar as vendas deste evento.'
+              )
+            );
+          }
+        )
+        .ctEventosPublicacaoFecharPROD(
+          eventoId
+        );
+    }
+
+    function linksPublicosEvento_(eventoId, modoAcesso, publicado) {
+      if (publicado !== true || !['PUBLICO', 'NAO_LISTADO'].includes(modoAcesso)) return null;
+      if (typeof eventoId !== 'string' || !/^EVT-[A-Za-z0-9_-]{2,215}$/.test(eventoId)) return null;
+      const parametros = '?evento=' + encodeURIComponent(eventoId);
+      const dominio = 'https://cariocaticket.com.br';
+      return { evento: dominio + '/evento/' + parametros, checkout: dominio + '/checkout/' + parametros };
+    }
+
+    function abrirCheckoutEvento(
+      url
+    ) {
+      const destino =
+        String(
+          url || ''
+        ).trim();
+
+      if (!destino) {
+        return;
+      }
+
+      window.open(
+        destino,
+        '_blank',
+        'noopener'
+      );
+    }
+
+
+    function copiarLinkPublicoEvento(
+      url
+    ) {
+      const destino =
+        String(
+          url || ''
+        ).trim();
+
+      if (!destino) {
+        return;
+      }
+
+      if (
+        navigator.clipboard &&
+        navigator.clipboard.writeText
+      ) {
+        navigator.clipboard
+          .writeText(
+            destino
+          )
+          .then(
+            function() {
+              mostrarModalMensagemCT({
+                titulo:
+                  'Link copiado',
+                mensagem:
+                  'O link do evento foi copiado para a área de transferência.',
+                confirmarTexto:
+                  'Entendi'
+              });
+            }
+          )
+          .catch(
+            function() {
+              prompt(
+                'Copie o link do evento:',
+                destino
+              );
+            }
+          );
+
+        return;
+      }
+
+      prompt(
+        'Copie o link do evento:',
+        destino
+      );
+    }
+
+
+    async function alterarStatus(
+      eventoId,
+      novoStatus
+    ) {
+      const titulo =
+        novoStatus === 'ATIVO'
+          ? 'Ativar evento'
+          : (
+              novoStatus === 'CANCELADO'
+                ? 'Cancelar evento'
+                : (
+                    novoStatus === 'ENCERRADO'
+                      ? 'Encerrar evento'
+                      : 'Alterar status do evento'
+                  )
+            );
+
+      const mensagem =
+        novoStatus === 'ATIVO'
+          ? 'O evento ficará ativo para configuração operacional. Isso ainda não publica vendas.'
+          : (
+              novoStatus === 'CANCELADO'
+                ? 'Deseja cancelar este evento?'
+                : (
+                    novoStatus === 'ENCERRADO'
+                      ? 'Deseja encerrar este evento?'
+                      : 'Deseja reabrir este evento como rascunho?'
+                  )
+            );
+
+      const confirmado =
+        await mostrarModalMensagemCT({
+          titulo:
+            titulo,
+          mensagem:
+            mensagem,
+          confirmarTexto:
+            novoStatus === 'ATIVO'
+              ? 'Ativar evento'
+              : 'Confirmar',
+          cancelarTexto:
+            'Voltar',
+          mostrarCancelar:
+            true
+        });
+
+      if (!confirmado) {
+        return;
+      }
+
+      alterarCarregamento(
+        true
+      );
+
+      google.script.run
+        .withSuccessHandler(
+          async function(resposta) {
+            alterarCarregamento(
+              false
+            );
+
+            await mostrarModalMensagemCT({
+              titulo:
+                'Status atualizado',
+              mensagem:
+                resposta.mensagem ||
+                'Status atualizado.',
+              confirmarTexto:
+                'Continuar'
+            });
+
+            carregarEventos();
+          }
+        )
+        .withFailureHandler(
+          function(erro) {
+            alterarCarregamento(
+              false
+            );
+
+            mostrarErro(
+              traduzirErroEventos(
+                erro.message ||
+                'Não foi possível atualizar o status.'
+              )
+            );
+          }
+        )
+        .atualizarStatusEvento(
+          eventoId,
+          novoStatus
+        );
+    }
+
+    function abrirModalNovoEvento() {
+      limparFormularioEvento();
+
+      const modal =
+        document.getElementById(
+          'modalNovoEvento'
+        );
+
+      modal.showModal();
+
+      carregarContextoCadastroSeguro();
+
+      setTimeout(
+        function() {
+          document
+            .getElementById(
+              'campoNome'
+            )
+            .focus();
+        },
+        100
+      );
+    }
+
+
+    function carregarContextoCadastroSeguro() {
+      contextoCadastroSeguro=null;
+      mostrarTaxonomiaCadastro_(false);
+
+      const seletor =
+        document.getElementById(
+          'campoProdutorId'
+        );
+
+      seletor.innerHTML =
+        '<option value="">Carregando produtores...</option>';
+
+      seletor.disabled =
+        true;
+
+      google.script.run
+        .withSuccessHandler(
+          function(resposta) {
+
+            contextoCadastroSeguro =
+              resposta ||
+              null;
+            mostrarTaxonomiaCadastro_(!!(resposta && resposta.taxonomiaVersao===1));
+
+            const produtores =
+              resposta &&
+              Array.isArray(
+                resposta.produtores
+              )
+                ? resposta.produtores
+                : [];
+
+            seletor.innerHTML =
+              '<option value="">Selecione o produtor responsável</option>' +
+              produtores
+                .map(
+                  function(produtor) {
+                    return (
+                      '<option value="' +
+                        escaparHtml(
+                          produtor.produtorId
+                        ) +
+                      '">' +
+                        escaparHtml(
+                          produtor.nomeFantasia ||
+                          produtor.produtorId
+                        ) +
+                      '</option>'
+                    );
+                  }
+                )
+                .join('');
+
+            seletor.disabled =
+              false;
+
+            if (
+              produtores.length ===
+              1
+            ) {
+              seletor.value =
+                produtores[0]
+                  .produtorId;
+            }
+          }
+        )
+        .withFailureHandler(
+          function(erro) {
+
+            seletor.innerHTML =
+              '<option value="">Não foi possível carregar produtores</option>';
+
+            mostrarMensagemCadastro(
+              erro &&
+              erro.message
+                ? erro.message
+                : 'Não foi possível carregar os produtores.',
+              false
+            );
+          }
+        )
+        .ctEventosCadastroSeguroContextoPROD();
+    }
+
+
+    function atualizarVisibilidadeEventoPrivado() {
+      const modo =
+        obterValor(
+          'campoModoAcesso'
+        );
+
+      document
+        .getElementById(
+          'grupoEventoPrivado'
+        )
+        .style.display =
+          modo ===
+            'PRIVADO_CONVITE'
+            ? ''
+            : 'none';
+    }
+
+
+    function validarPeriodoNovoEvento_(dados) {
+      if (!dados.data || !dados.horarioInicio || !dados.dataFim || !dados.horarioFim) {
+        return 'Informe as datas e os horários de início e término.';
+      }
+      function dataValida(texto) {
+        if (typeof texto !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false;
+        const partes = texto.split('-').map(Number);
+        const ano = partes[0], mes = partes[1], dia = partes[2];
+        const bissexto = ano % 4 === 0 && (ano % 100 !== 0 || ano % 400 === 0);
+        const dias = [31, bissexto ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        return ano >= 2000 && ano <= 2100 && mes >= 1 && mes <= 12 && dia >= 1 && dia <= dias[mes - 1];
+      }
+      if (!dataValida(dados.data) || !dataValida(dados.dataFim)) {
+        return 'Informe datas válidas entre 2000 e 2100.';
+      }
+      const horaValida = valor => typeof valor === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(valor);
+      if (!horaValida(dados.horarioInicio) || !horaValida(dados.horarioFim)) {
+        return 'Informe horários válidos de início e término.';
+      }
+      if (dados.fusoHorario !== 'America/Sao_Paulo' && dados.fusoHorario !== 'UTC') {
+        return 'Selecione o fuso horário do evento.';
+      }
+      const completa = hora => hora.length === 5 ? hora + ':00' : hora;
+      const inicio = dados.data + 'T' + completa(dados.horarioInicio);
+      const fim = dados.dataFim + 'T' + completa(dados.horarioFim);
+      if (fim <= inicio) {
+        return 'O término deve ser posterior ao início. Se passar da meia-noite, informe a data de término correspondente.';
+      }
+      // O servidor confirma o fuso e rejeita horários inexistentes ou ambíguos.
+      return '';
+    }
+
+
+    function mostrarTaxonomiaCadastro_(disponivel) {
+      document.getElementById("ctCategoriaArea").hidden=!disponivel;
+      document.getElementById("ctGenerosArea").hidden=!disponivel;
+    }
+
+    function salvarNovoEvento() {
+      const dados = {
+        nome:
+          obterValor(
+            'campoNome'
+          ),
+
+        data:
+          document.getElementById('campoData').value,
+
+        horarioInicio:
+          document.getElementById('campoHorarioInicio').value,
+
+        dataFim:
+          document.getElementById('campoDataFim').value,
+
+        horarioFim:
+          document.getElementById('campoHorarioFim').value,
+
+        fusoHorario:
+          document.getElementById('campoFusoHorario').value,
+
+        local:
+          obterValor(
+            'campoLocal'
+          ),
+
+        endereco:
+          obterValor(
+            'campoEndereco'
+          ),
+
+        cidade:
+          normalizarCidadeExibicao(
+            obterValor(
+              'campoCidade'
+            ),
+            obterValor(
+              'campoUf'
+            )
+          ),
+
+        uf:
+          obterValor(
+            'campoUf'
+          ),
+
+        capacidade:
+          Number(
+            obterValor(
+              'campoCapacidade'
+            ) || 0
+          ),
+
+        modoAcesso:
+          obterValor(
+            'campoModoAcesso'
+          ) ||
+          'PUBLICO',
+
+        validacaoConvite:
+          obterValor(
+            'campoValidacaoConvite'
+          ) ||
+          'TOKEN_TELEFONE',
+
+        mensagemConviteTitulo:
+          obterValor(
+            'campoTituloConvite'
+          ) ||
+          'Você está convidado',
+
+        mensagemConviteTexto:
+          obterValor(
+            'campoMensagemConvite'
+          ),
+
+        ctaConviteTexto:
+          obterValor(
+            'campoCtaConvite'
+          ) ||
+          'Continuar',
+
+        exibirNomeConvidado:
+          true,
+
+        exibirUnidade:
+          true,
+
+        produtorId:
+          obterValor(
+            'campoProdutorId'
+          ),
+
+        origemComercial:
+          'PRODUTOR',
+
+        comissionadoReferencia:
+          ''
+      };
+
+      if (contextoCadastroSeguro && contextoCadastroSeguro.taxonomiaVersao===1) {
+      dados.taxonomia={categoria:document.getElementById("ctCategoria").value,generos:Array.from(document.querySelectorAll("[name=ctGenero]:checked"), x=>x.value)};
+      if (!window.CTTaxonomia) { mostrarMensagemCadastro("A classificação não carregou. Atualize a tela e tente de novo.", false); return; }
+      if (!CTTaxonomia.validate(dados.taxonomia)) { mostrarMensagemCadastro("Selecione uma categoria e pelo menos um gênero.", false); return; }
+      }
+
+      if (!dados.produtorId) {
+        mostrarMensagemCadastro(
+          'Selecione o produtor responsável.',
+          false
+        );
+        return;
+      }
+
+      if (!dados.nome) {
+        mostrarMensagemCadastro(
+          'Informe o nome do evento.',
+          false
+        );
+        return;
+      }
+
+      const erroPeriodo = validarPeriodoNovoEvento_(dados);
+      if (erroPeriodo) {
+        mostrarMensagemCadastro(erroPeriodo, false);
+        return;
+      }
+
+      if (!dados.local) {
+        mostrarMensagemCadastro(
+          'Informe o local do evento.',
+          false
+        );
+        return;
+      }
+
+      if (
+        ['PUBLICO','NAO_LISTADO','PRIVADO_CONVITE'].indexOf(
+          dados.modoAcesso
+        ) <
+          0
+      ) {
+        mostrarMensagemCadastro(
+          'Selecione uma modalidade válida para o evento.',
+          false
+        );
+        return;
+      }
+
+      if (
+        dados.modoAcesso ===
+          'PRIVADO_CONVITE' &&
+        dados.capacidade <=
+          0
+      ) {
+        mostrarMensagemCadastro(
+          'Informe a capacidade máxima do evento privado.',
+          false
+        );
+        return;
+      }
+
+      const botao =
+        document.getElementById(
+          'botaoSalvarEvento'
+        );
+
+      botao.disabled =
+        true;
+
+      botao.innerText =
+        'Salvando rascunho...';
+
+      mostrarMensagemCadastro(
+        'Aguarde. Vinculando produtor e criando governança do evento...',
+        true
+      );
+
+      google.script.run
+        .withSuccessHandler(
+          function(resposta) {
+
+            botao.disabled =
+              false;
+
+            botao.innerText =
+              'Salvar rascunho seguro';
+
+            if (!resposta || resposta.sucesso !== true) {
+              mostrarMensagemCadastro('Não foi possível confirmar o cadastro do evento. Tente novamente.', false);
+              return;
+            }
+            if (dados.taxonomia && resposta.taxonomiaSalva !== true) {
+              mostrarMensagemCadastro("O rascunho foi salvo, mas não consegui confirmar a classificação. Não crie outro evento; tente salvar os mesmos dados novamente.", false);
+              carregarEventos();
+              return;
+            }
+            if (resposta.modalidade && resposta.modalidade.pendentePersistencia === true) {
+              mostrarMensagemCadastro(resposta.mensagem || 'Rascunho salvo. A modalidade está pendente. Abra Modalidade e convidados antes de publicar.', false);
+              carregarEventos();
+              return;
+            }
+
+            mostrarMensagemCadastro(
+              'Rascunho salvo. A solicitação de publicação foi enviada ao administrador da Carioca Ticket. Aguarde a análise; você não precisa pedir novamente e pode continuar preenchendo o evento.',
+              true
+            );
+
+            if(resposta.geo){
+              mostrarMensagemCadastro('Rascunho salvo. '+ctGeoMensagem(resposta.geo),true);
+              carregarEventos();
+              return;
+            }
+
+            setTimeout(
+              function() {
+                document
+                  .getElementById(
+                    'modalNovoEvento'
+                  )
+                  .close();
+
+                carregarEventos();
+              },
+              1800
+            );
+          }
+        )
+        .withFailureHandler(
+          function(erro) {
+
+            botao.disabled =
+              false;
+
+            botao.innerText =
+              'Salvar rascunho seguro';
+
+            mostrarMensagemCadastro(
+              erro &&
+              erro.message
+                ? erro.message
+                : 'Não foi possível cadastrar o evento.',
+              false
+            );
+          }
+        )
+        .ctEventosCadastroSeguroCriarPROD(
+          dados
+        );
+    }
+
+
+    function limparFormularioEvento() {
+      document.getElementById("ctCategoria").value="";
+      document.querySelectorAll("[name=ctGenero]").forEach(x=>x.checked=false);
+      [
+        'campoNome',
+        'campoData',
+        'campoDataFim',
+        'campoHorarioInicio',
+        'campoHorarioFim',
+        'campoLocal',
+        'campoEndereco',
+        'campoCidade',
+        'campoUf',
+        'campoCapacidade',
+        'campoMensagemConvite'
+      ].forEach(
+        function(id) {
+          document
+            .getElementById(
+              id
+            )
+            .value =
+              '';
+        }
+      );
+
+      document.getElementById('campoFusoHorario').value = 'America/Sao_Paulo';
+
+      document
+        .getElementById(
+          'campoProdutorId'
+        )
+        .innerHTML =
+          '<option value="">Carregando produtores...</option>';
+
+      document
+        .getElementById(
+          'campoModoAcesso'
+        )
+        .value =
+          'PUBLICO';
+
+      document
+        .getElementById(
+          'campoValidacaoConvite'
+        )
+        .value =
+          'TOKEN_TELEFONE';
+
+      document
+        .getElementById(
+          'campoTituloConvite'
+        )
+        .value =
+          'Você está convidado';
+
+      document
+        .getElementById(
+          'campoCtaConvite'
+        )
+        .value =
+          'Continuar';
+
+      atualizarVisibilidadeEventoPrivado();
+
+      const mensagem =
+        document.getElementById(
+          'mensagemCadastro'
+        );
+
+      mensagem.innerText =
+        '';
+
+      mensagem.className =
+        'mensagem';
+    }
+
+
+    function converterDataFormulario(
+      valor
+    ) {
+      const texto =
+        String(
+          valor || ''
+        ).trim();
+
+      const encontrado =
+        texto.match(
+          /^(\d{4})-(\d{2})-(\d{2})$/
+        );
+
+      if (
+        !encontrado
+      ) {
+        return texto;
+      }
+
+      return (
+        encontrado[3] +
+        '/' +
+        encontrado[2] +
+        '/' +
+        encontrado[1]
+      );
+    }
+
+
+    function obterClasseStatus(
+      status
+    ) {
+      const texto =
+        String(
+          status || ''
+        ).toUpperCase();
+
+      if (
+        texto === 'ATIVO'
+      ) {
+        return 'badge-status-ativo';
+      }
+
+      if (
+        texto === 'ENCERRADO'
+      ) {
+        return 'badge-encerrado';
+      }
+
+      if (
+        texto === 'CANCELADO'
+      ) {
+        return 'badge-cancelado';
+      }
+
+      return 'badge-rascunho';
+    }
+
+
+    function obterEventoGestaoLocal() {
+      try {
+        return String(
+          localStorage.getItem(
+            CHAVE_EVENTO_GESTAO
+          ) ||
+          ''
+        ).trim();
+      } catch (_) {
+        return '';
+      }
+    }
+
+
+    function salvarEventoGestaoLocal(
+      eventoId
+    ) {
+      try {
+        localStorage.setItem(
+          CHAVE_EVENTO_GESTAO,
+          String(
+            eventoId ||
+            ''
+          ).trim()
+        );
+      } catch (_) {}
+    }
+
+
+    function limparEventoGestaoLocal() {
+      try {
+        localStorage.removeItem(
+          CHAVE_EVENTO_GESTAO
+        );
+      } catch (_) {}
+    }
+
+
+    function normalizarCidadeExibicao(
+      cidadeRecebida,
+      ufRecebida
+    ) {
+      let cidade =
+        String(
+          cidadeRecebida ||
+          ''
+        ).trim();
+
+      const uf =
+        String(
+          ufRecebida ||
+          ''
+        )
+          .trim()
+          .toUpperCase();
+
+      if (
+        cidade &&
+        uf
+      ) {
+        const sufixos = [
+          ' / ' + uf,
+          ' — ' + uf,
+          ' - ' + uf
+        ];
+
+        let removeuSufixo =
+          true;
+
+        while (
+          cidade &&
+          removeuSufixo
+        ) {
+          removeuSufixo =
+            false;
+
+          const cidadeMaiuscula =
+            cidade.toUpperCase();
+
+          for (
+            let indice = 0;
+            indice < sufixos.length;
+            indice += 1
+          ) {
+            const sufixo =
+              sufixos[indice];
+
+            if (
+              cidadeMaiuscula.endsWith(
+                sufixo
+              )
+            ) {
+              cidade =
+                cidade
+                  .slice(
+                    0,
+                    cidade.length -
+                    sufixo.length
+                  )
+                  .trim();
+
+              removeuSufixo =
+                true;
+
+              break;
+            }
+          }
+        }
+
+        if (
+          cidade.toUpperCase() ===
+          uf
+        ) {
+          cidade = '';
+        }
+      }
+
+      return cidade;
+    }
+
+
+    function traduzirErroEventos(
+      mensagemRecebida
+    ) {
+      const mensagem =
+        String(
+          mensagemRecebida ||
+          ''
+        );
+
+      if (
+        mensagem.indexOf(
+          'CT_EVENTOS_RPC_METODO_NAO_AUTORIZADO'
+        ) >= 0
+      ) {
+        return 'Esta ação ainda não está disponível nesta sessão. Atualize a página e tente novamente.';
+      }
+
+      if (
+        mensagem.indexOf(
+          'CT_EVENTOS_EVENTO_NAO_AUTORIZADO'
+        ) >= 0
+      ) {
+        return 'Sua conta não possui autorização para alterar este evento.';
+      }
+
+      if (
+        mensagem.indexOf(
+          'CT_EVENTOS_RPC_TIMEOUT'
+        ) >= 0
+      ) {
+        return 'A resposta demorou mais do que o esperado. Atualize a tela antes de tentar novamente.';
+      }
+
+      return mensagem ||
+        'Não foi possível concluir esta ação.';
+    }
+
+
+    function mostrarModalMensagemCT(
+      opcoesRecebidas
+    ) {
+      const opcoes =
+        opcoesRecebidas ||
+        {};
+
+      const modal =
+        document.getElementById(
+          'modalMensagemCT'
+        );
+
+      definirTexto(
+        'modalMensagemTitulo',
+        opcoes.titulo ||
+        'Carioca Ticket'
+      );
+
+      definirTexto(
+        'modalMensagemTexto',
+        opcoes.mensagem ||
+        ''
+      );
+
+      const lista =
+        document.getElementById(
+          'modalMensagemLista'
+        );
+
+      const itens =
+        Array.isArray(
+          opcoes.itens
+        )
+          ? opcoes.itens.filter(
+              Boolean
+            )
+          : [];
+
+      if (
+        itens.length
+      ) {
+        lista.innerHTML =
+          itens.map(
+            function(item) {
+              return '<li>' +
+                escaparHtml(
+                  item
+                ) +
+                '</li>';
+            }
+          ).join('');
+
+        lista.classList.remove(
+          'oculto'
+        );
+      } else {
+        lista.innerHTML =
+          '';
+
+        lista.classList.add(
+          'oculto'
+        );
+      }
+
+      const cancelar =
+        document.getElementById(
+          'modalMensagemCancelar'
+        );
+
+      cancelar.textContent =
+        opcoes.cancelarTexto ||
+        'Cancelar';
+
+      cancelar.classList.toggle(
+        'oculto',
+        opcoes.mostrarCancelar !== true
+      );
+
+      document
+        .getElementById(
+          'modalMensagemConfirmar'
+        )
+        .textContent =
+          opcoes.confirmarTexto ||
+          'Entendi';
+
+      return new Promise(
+        function(resolve) {
+          if (
+            typeof resolverModalMensagemCT ===
+            'function'
+          ) {
+            resolverModalMensagemCT(
+              false
+            );
+          }
+
+          resolverModalMensagemCT =
+            resolve;
+
+          if (
+            !modal.open
+          ) {
+            modal.showModal();
+          }
+        }
+      );
+    }
+
+
+    function fecharModalMensagemCT(
+      confirmado
+    ) {
+      const modal =
+        document.getElementById(
+          'modalMensagemCT'
+        );
+
+      if (
+        modal.open
+      ) {
+        modal.close();
+      }
+
+      const resolver =
+        resolverModalMensagemCT;
+
+      resolverModalMensagemCT =
+        null;
+
+      if (
+        typeof resolver ===
+        'function'
+      ) {
+        resolver(
+          confirmado === true
+        );
+      }
+    }
+
+
+    function mostrarMensagemCadastro(
+      mensagem,
+      sucesso
+    ) {
+      const area =
+        document.getElementById(
+          'mensagemCadastro'
+        );
+
+      area.innerText =
+        (
+          sucesso
+            ? '✅ '
+            : '❌ '
+        ) +
+        mensagem;
+
+      area.className =
+        'mensagem ' +
+        (
+          sucesso
+            ? 'mensagem-sucesso'
+            : 'mensagem-erro'
+        );
+    }
+
+
+    function mostrarErro(
+      mensagem
+    ) {
+      const area =
+        document.getElementById(
+          'estadoErro'
+        );
+
+      area.innerText =
+        '❌ ' +
+        mensagem;
+
+      area.classList.remove(
+        'oculto'
+      );
+    }
+
+
+    function alterarCarregamento(
+      ativo
+    ) {
+      const area =
+        document.getElementById(
+          'estadoCarregando'
+        );
+
+      document
+        .getElementById(
+          'botaoAtualizar'
+        )
+        .disabled =
+          ativo;
+
+      if (
+        ativo
+      ) {
+        area.classList.remove(
+          'oculto'
+        );
+      } else {
+        area.classList.add(
+          'oculto'
+        );
+      }
+    }
+
+
+    function obterValor(
+      id
+    ) {
+      return String(
+        document
+          .getElementById(
+            id
+          )
+          .value || ''
+      ).trim();
+    }
+
+
+    function definirTexto(
+      id,
+      valor
+    ) {
+      document
+        .getElementById(
+          id
+        )
+        .innerText =
+          valor === null ||
+          typeof valor ===
+            'undefined'
+            ? ''
+            : valor;
+    }
+
+
+    function escaparAtributo(
+      texto
+    ) {
+      return String(
+        texto || ''
+      )
+        .replace(
+          /\\/g,
+          '\\\\'
+        )
+        .replace(
+          /'/g,
+          "\\'"
+        );
+    }
+
+
+    function escaparHtml(
+      texto
+    ) {
+      return String(
+        texto || ''
+      )
+        .replace(
+          /&/g,
+          '&amp;'
+        )
+        .replace(
+          /</g,
+          '&lt;'
+        )
+        .replace(
+          />/g,
+          '&gt;'
+        )
+        .replace(
+          /"/g,
+          '&quot;'
+        )
+        .replace(
+          /'/g,
+          '&#039;'
+        );
+    }
+  </script>
+
+  <script src="/assets/ct-analytics.js?v=20260923a" defer></script>
+  <script>
+  (function(){
+    var loading=new WeakSet();
+    document.addEventListener('click',function(e){
+      var b=e.target.closest&&e.target.closest('[data-ct-attach-cover],[data-ct-focus-cover]');
+      if(b?.dataset.ctFocusCover){
+        if(loading.has(b))return;
+        loading.add(b);b.setAttribute('aria-busy','true');
+        import('/assets/ct-producer-cover-focus-v1.js').then(function(m){
+          return m.abrirEnquadramento(b.dataset.ctFocusCover,b);
+        }).catch(function(){b.textContent='Tentar abrir enquadramento';}).finally(function(){
+          loading.delete(b);b.removeAttribute('aria-busy');
+        });
+        return;
+      }
+      if(!b||loading.has(b))return;
+      loading.add(b);b.setAttribute('aria-busy','true');
+      import('/assets/ct-producer-cover-attach-v1.js?v=ct-capa45').then(function(m){
+        b.textContent='Anexar capa';return m.openProducerCover(b.dataset.ctAttachCover,b);
+      }).catch(function(){b.textContent='Tentar abrir anexo';}).finally(function(){
+        loading.delete(b);b.removeAttribute('aria-busy');
+      });
+    });
+  })();
+  </script>
+  <script src="/assets/event-cover-picker.js?v=20261028a"></script>
+  <script src="/assets/era-approved-visual.js?v=20261008-category"></script>
+  <script src="/assets/event-directions.js"></script>
+  <dialog id="ctGeoDialog" aria-labelledby="ctGeoTitle">
+    <form id="ctGeoForm" class="form-grid">
+      <h2 id="ctGeoTitle">Local e endereço do evento</h2>
+      <p id="ctGeoFeedback" role="status" aria-live="polite"></p>
+      <label>Nome do local <input name="local" maxlength="160" required></label>
+      <label>Endereço <input name="endereco" maxlength="240" placeholder="Rua, número – bairro" required></label>
+      <label>Cidade <input name="cidade" maxlength="90" required></label>
+      <label>UF <input name="uf" maxlength="2" minlength="2" required></label>
+      <div><button class="botao botao-verde" type="submit">Salvar endereço</button>
+      <button class="botao botao-secundario" id="ctGeoClose" type="button">Fechar</button></div>
+      <fieldset id="ctGeoManual" hidden>
+        <legend>Ajustar o pino manualmente</legend>
+        <p>Confira o local no mapa e informe o ponto de entrada ou desembarque.</p>
+        <label>Latitude <input name="latitude" inputmode="decimal" maxlength="20"></label>
+        <label>Longitude <input name="longitude" inputmode="decimal" maxlength="20"></label>
+        <button class="botao botao-secundario" id="ctGeoConfirm" type="button">Confirmar pino</button>
+      </fieldset>
+      <nav id="ctGeoPreview" aria-label="Prévia dos destinos"></nav>
+    </form>
+  </dialog>
+  <script>
+  function ctGeoMensagem(g) {
+    if(!g)return '';
+    const mensagens={AMBIGUO:'O endereço aponta para mais de um local.', SEM_COBERTURA:'O endereço está fora da cobertura atual.',
+      AJUSTAR_PINO:'Confira rua, número e bairro.', NAO_ENCONTRADO:'O endereço exato não foi encontrado.',
+      BUSCA_INDISPONIVEL:'A consulta de coordenadas está indisponível.', BUSCA_PENDENTE:'A consulta de coordenadas está pendente.',
+      ENDERECO_MUDOU:'O endereço mudou. Abra a edição novamente.', PENDENTE:'Salve o endereço para consultar as coordenadas.'};
+    if(g.estado==='AUTOMATICO'||g.estado==='MANUAL')return (g.estado==='AUTOMATICO'?'Pino salvo automaticamente (IBGE). ':'Pino manual preservado. ')+g.latitude+', '+g.longitude;
+    return (mensagens[g.estado]||'Confira o endereço.')+' Você pode ajustar o pino manualmente.';
+  }
+  document.addEventListener('DOMContentLoaded',function(){
+    const dialog=document.getElementById('ctGeoDialog'), form=document.getElementById('ctGeoForm');
+    const feedback=document.getElementById('ctGeoFeedback'), manual=document.getElementById('ctGeoManual');
+    const links=document.getElementById('ctGeoPreview'), save=form.querySelector('[type="submit"]');
+    const close=document.getElementById('ctGeoClose'), pin=document.getElementById('ctGeoConfirm');
+    const fields=['local','endereco','cidade','uf'];
+    let id='',rev='',seq=0;
+    function rpc(payload){
+      let gen=++seq;
+      feedback.textContent=payload.acao==='ler'?'Lendo endereço…':'Salvando…';save.disabled=true;pin.disabled=true;
+      window.google.script.run.withSuccessHandler(function(r){
+        if(gen!==seq||!dialog.open)return;
+        pin.disabled=false;
+        if(!r||!r.sucesso||!r.evento||r.evento.id!==id){feedback.textContent='Não foi possível ler ou salvar este endereço.';save.disabled=!rev;return;}
+        rev=r.revisao;save.disabled=false;
+        fields.forEach(k=>form.elements[k].value=r.evento[k]||'');
+        let g=r.geo||{}, valid=['AUTOMATICO','MANUAL'].includes(g.estado)&&Number.isFinite(g.latitude)&&Number.isFinite(g.longitude);
+        feedback.textContent=ctGeoMensagem(g);
+        links.replaceChildren();
+        manual.hidden=valid;
+        if(valid&&window.CTRideLocation){
+          const evento=r.evento, ll=encodeURIComponent(g.latitude+','+g.longitude);
+          const registered=window.CTRideLocation;
+          const record={eventId:id,addressKey:registered.signature(evento),latitude:g.latitude,longitude:g.longitude,
+            method:g.estado==='MANUAL'?'confirmed':'geocoded',label:g.label};
+          const uber=registered.uberUrl(evento,id,record);
+          for(const [name,url] of [['Google Maps','https://www.google.com/maps/dir/?api=1&destination='+ll],
+            ['Uber',uber],['Waze','https://waze.com/ul?ll='+ll+'&navigate=yes']]){
+            if(!url)continue;
+            const a=document.createElement('a');a.textContent=name;a.href=url;a.target='_blank';a.rel='noopener noreferrer';
+            links.append(a,document.createTextNode(' '));
+          }
+        }
+        if(payload.acao!=='ler'&&typeof carregarEventos==='function')carregarEventos();
+      }).withFailureHandler(function(err){
+        if(gen!==seq||!dialog.open)return;
+        pin.disabled=false;save.disabled=!rev;
+        feedback.textContent=/GEO_ENDERECO_MUDOU/.test(String(err&&err.message))?
+          'Alguém salvou outra versão. Feche e reabra a edição.':'Não foi possível salvar ou ler este endereço com a sessão atual.';
+      }).ctGeoPortalEnderecoPROD(payload);
+    }
+    document.addEventListener('click',function(e){
+      const b=e.target.closest('button[data-ct-geo-endereco]'); if(!b)return;
+      id=b.dataset.ctGeoEndereco;rev='';form.reset();manual.hidden=true;links.replaceChildren();dialog.showModal();
+      rpc({acao:'ler',eventoId:id});
+    });
+    form.addEventListener('submit',function(e){
+      e.preventDefault();if(!rev)return;
+      const values=Object.fromEntries(fields.map(k=>[k,form.elements[k].value]));
+      rpc(Object.assign({acao:'salvar',eventoId:id,revisao:rev},values));
+    });
+    function number(s){return /^-?\d{1,3}(?:[.,]\d{1,12})?$/.test(s.trim())?Number(s.trim().replace(',','.')):NaN;}
+    pin.addEventListener('click',function(){
+      const latitude=number(form.elements.latitude.value),longitude=number(form.elements.longitude.value);
+      if(!rev||!Number.isFinite(latitude)||!Number.isFinite(longitude)){feedback.textContent='Informe latitude e longitude válidas.';return;}
+      rpc({acao:'confirmarPino',eventoId:id,revisao:rev,latitude,longitude});
+    });
+    close.addEventListener('click',()=>dialog.close());
+    dialog.addEventListener('close',()=>{seq++; rev='';});
+  });
+  </script>
+
+</body>
+</html>

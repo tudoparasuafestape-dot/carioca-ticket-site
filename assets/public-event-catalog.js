@@ -87,6 +87,7 @@
       var src = sources.shift();
       if (src) {
         var image = node('img', '');
+        if (window.CTEventCoverFocus) window.CTEventCoverFocus.aplicar(image, visual.focoCapa);
         // The enclosing link names the event using separately marked language nodes.
         image.alt = '';
         image.loading = visibleIndex < 2 ? 'eager' : 'lazy';
