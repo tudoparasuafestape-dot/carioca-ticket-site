@@ -23,6 +23,18 @@
 <header class="top"><div class="topin"><a class="brand" href="/backoffice/"><img src="/assets/carioca-ticket-icon-192.png" alt="Carioca Ticket"><div><b>Governança de Eventos</b><small>Backoffice Master</small></div></a><a class="btn" href="/backoffice/">Voltar ao Backoffice</a></div></header>
 <main class="wrap">
 <section class="hero"><div class="ey">Risco e publicação</div><h1>Eventos novos antes das vendas</h1><p>Analise eventos governados. Aprovar esta etapa não publica vendas; apenas libera o gate administrativo para que o produtor publique depois que todos os demais requisitos estiverem prontos.</p><div class="safe">Sem cobrança · sem publicação automática · eventos legados preservados</div></section>
+<details id="ctMasterTotais" class="panel" style="padding:1rem;margin-block:1rem">
+ <summary>Totais oficiais por produtor</summary>
+ <p>Escopo: eventos da fila Master, no período do evento. Valores ausentes não entram na soma; bruto não é repasse. Cada consulta tem registro de auditoria.</p>
+ <form id="ctMasterTotaisForm" class="actions">
+   <label>Produtor <select id="ctMasterTotaisProdutor"><option value="">Todos os produtores</option></select></label>
+   <label>Fechamento <select id="ctMasterTotaisSituacao"><option value="">Todos</option><option value="COM_FECHAMENTO">Com fechamento oficial</option><option value="SEM_FECHAMENTO">Sem fechamento oficial</option></select></label>
+   <label>De <input type="date" id="ctMasterTotaisDe"></label>
+   <label>Até <input type="date" id="ctMasterTotaisAte"></label>
+   <button type="submit" id="ctMasterTotaisConsultar" class="btn">Consultar totais</button>
+ </form>
+ <p id="ctMasterTotaisStatus" role="status" aria-live="polite"></p><ul id="ctMasterTotaisResultados"></ul>
+</details>
 <details id="ctRepAvisos" class="panel" style="padding:1rem;margin-block:1rem">
  <summary>Notificações da fila de repasse</summary>
  <p>Avisos internos do Master. Marcar como lida não altera nem libera repasse.</p>
@@ -52,7 +64,7 @@ function $(id){return document.getElementById(id)}
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function readSession(){try{var raw=sessionStorage.getItem(STORAGE)||localStorage.getItem(STORAGE),d=raw?JSON.parse(raw):null;if(!d||!d.token)return null;if(d.expiraEm&&Date.parse(d.expiraEm)<=Date.now())return null;return d}catch(_){return null}}
 function cleanup(id){var p=pending[id];if(!p)return null;delete pending[id];clearTimeout(p.timer);try{p.frame.remove();p.form.remove()}catch(_){}return p}
-function rpc(method,args){return new Promise(function(resolve,reject){var id='GOVEVT-'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random()),name='govevt_'+id.replace(/[^A-Za-z0-9_]/g,''),frame=document.createElement('iframe'),form=document.createElement('form');frame.name=name;frame.style.display='none';form.method='POST';form.action=APP;form.target=name;form.style.display='none';function add(k,v){var x=document.createElement('input');x.type='hidden';x.name=k;x.value=String(v==null?'':v);form.appendChild(x)}add('ctMinhaCariocaAction','portalRpc');add('ctMinhaCariocaRequestId',id);add('metodo',method);add('argsJson',JSON.stringify(args||[]));document.body.append(frame,form);pending[id]={frame:frame,form:form,financeiro:(method==='ctFinPortalV2MasterLerConferenciaPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'),resolve:resolve,reject:reject,timer:setTimeout(function(){var p=cleanup(id);if(p)p.reject(new Error('A operação demorou mais do que o esperado.'))},(method==='ctEventoGovernancaMasterListarPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD')?120000:45000)};form.submit()})}
+function rpc(method,args){return new Promise(function(resolve,reject){var id='GOVEVT-'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random()),name='govevt_'+id.replace(/[^A-Za-z0-9_]/g,''),frame=document.createElement('iframe'),form=document.createElement('form');frame.name=name;frame.style.display='none';form.method='POST';form.action=APP;form.target=name;form.style.display='none';function add(k,v){var x=document.createElement('input');x.type='hidden';x.name=k;x.value=String(v==null?'':v);form.appendChild(x)}add('ctMinhaCariocaAction','portalRpc');add('ctMinhaCariocaRequestId',id);add('metodo',method);add('argsJson',JSON.stringify(args||[]));document.body.append(frame,form);pending[id]={frame:frame,form:form,financeiro:(method==='ctFinPortalV2MasterLerConferenciaPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'||method==='ctMasterTotaisProdutorPROD'),resolve:resolve,reject:reject,timer:setTimeout(function(){var p=cleanup(id);if(p)p.reject(new Error('A operação demorou mais do que o esperado.'))},(method==='ctEventoGovernancaMasterListarPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'||method==='ctMasterTotaisProdutorPROD')?120000:45000)};form.submit()})}
 window.addEventListener('message',function(ev){if(ev.origin!=='https://script.google.com'&&!/\.googleusercontent\.com$/.test(ev.origin||''))return;var x=ev.data;if(!x||x.ctMinhaCariocaPost!==true||!x.id||!pending[x.id])return;
  var current=pending[x.id];
  if(current.financeiro){
@@ -223,6 +235,86 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
 window.addEventListener('pagehide',avisoLimpar);
 window.addEventListener('storage',e=>{if(!e.key||e.key===STORAGE)avisoLimpar();});
 
+const tmBox=$('ctMasterTotais'), tmForm=$('ctMasterTotaisForm'), tmOut=$('ctMasterTotaisResultados'), tmMsg=$('ctMasterTotaisStatus'), tmSubmit=$('ctMasterTotaisConsultar'), tmProd=$('ctMasterTotaisProdutor');
+let tmSeq=0;
+const tmCampos=Object.freeze({confirmados:'Ingressos confirmados',cancelados:'Ingressos cancelados',
+  brutoCentavos:'Vendas brutas comerciais',liquidoCentavos:'Líquido de repasse'});
+function tmLimpar(){
+  ++tmSeq;tmOut.replaceChildren();tmMsg.textContent='';tmSubmit.disabled=false;
+}
+function tmAtivo(t,s){
+  return tmBox.open&&s===tmSeq&&document.visibilityState==='visible'&&!!t&&t===state.session?.token&&t===readSession()?.token;
+}
+function tmElem(tag,text){
+  const e=document.createElement(tag);e.textContent=text;return e;
+}
+function tmValidar(g){
+  const n=v=>Number.isSafeInteger(v)&&v>=0;
+  return g&&typeof g.nome==='string'&&typeof g.produtorId==='string'&&/^PROD-[A-Z0-9_-]{3,150}$/.test(g.produtorId)&&
+    n(g.eventosNoRecorte)&&n(g.eventosEmFechamento)&&g.eventosEmFechamento<=g.eventosNoRecorte&&
+    g.metricas&&Array.isArray(g.fontes)&&g.fontes.length===g.eventosEmFechamento&&
+    g.fontes.every(f=>f&&typeof f.nome==='string'&&typeof f.eventoId==='string'&&/^EVT-[A-Z0-9_-]{3,150}$/.test(f.eventoId)&&
+      f.origem==='INDICE_OFICIAL_DE_FECHAMENTOS'&&/^FECHAMENTO-[A-Z0-9_-]{3,150}$/.test(f.ato)&&
+      /^CONFERENCIA-[a-f0-9]{64}$/.test(f.revisao)&&f.valores&&Object.keys(tmCampos).every(k=>f.valores[k]===null||n(f.valores[k])))&&
+    Object.keys(tmCampos).every(k=>{
+      const m=g.metricas[k], l=g.fontes.filter(s=>n(s.valores[k]));
+      return m&&n(m.cobertura)&&m.cobertura===l.length&&
+        (l.length?n(m.total)&&l.reduce((sum,s)=>sum+s.valores[k],0)===m.total:m.total===null);
+    });
+}
+async function tmConsultar(){
+  tmLimpar();
+  const t=state.session?.token,s=tmSeq;if(!tmAtivo(t,s))return;
+  const f={produtor:tmProd.value,situacao:$('ctMasterTotaisSituacao').value,de:$('ctMasterTotaisDe').value,ate:$('ctMasterTotaisAte').value};
+  if(f.de&&f.ate&&f.de>f.ate){tmMsg.textContent='A data inicial deve ser anterior ou igual à final.';return;}
+  tmSubmit.disabled=true;tmMsg.textContent='Consultando a fila e registrando a consulta…';
+  try{
+    const r=await rpc('ctMasterTotaisProdutorPROD',[t,f]);
+    if(!tmAtivo(t,s))return;
+    if(r?.ok===false&&r.codigo==='RECORTE_MUITO_AMPLO'){tmMsg.textContent='Recorte amplo demais para registrar. Filtre por produtor ou data.';return;}
+    if(r?.ok!==true||typeof r.recibo!=='string'||!/^AUD-[A-Z0-9_-]{3,150}$/.test(r.recibo)||!Array.isArray(r.produtores)||
+       r.produtores.length>5200||!r.produtores.every(tmValidar)||!Array.isArray(r.opcoes)||r.opcoes.length>5200||
+       !r.opcoes.every(o=>o&&typeof o.nome==='string'&&typeof o.id==='string'&&/^PROD-[A-Z0-9_-]{3,150}$/.test(o.id))||
+       !Number.isSafeInteger(r.semData)||r.semData<0)throw Error();
+    tmProd.replaceChildren(new Option('Todos os produtores',''));
+    for(const o of r.opcoes.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')))tmProd.append(new Option(o.nome,o.id));
+    tmProd.value=r.opcoes.some(o=>o.id===f.produtor)?f.produtor:'';
+    const brl=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}), format=(k,v)=>v===null?'indisponível':k.endsWith('Centavos')?brl.format(v/100):String(v);
+    const fragment=document.createDocumentFragment();
+    for(const g of r.produtores){
+      const li=tmElem('li','');li.className='note';li.style.overflowWrap='anywhere';li.append(tmElem('h3',g.nome));
+      li.append(tmElem('p','Eventos com fechamento oficial: '+(g.eventosEmFechamento?g.eventosEmFechamento:'indisponível')+
+        ' · Eventos no recorte: '+g.eventosNoRecorte+(g.eventosEmFechamento<g.eventosNoRecorte?' · '+(g.eventosNoRecorte-g.eventosEmFechamento)+' sem fechamento verificável.':'.')));
+      for(const [k,rotulo] of Object.entries(tmCampos)){
+        const m=g.metricas[k];li.append(tmElem('p',rotulo+': '+format(k,m.total)+
+          (m.cobertura?' · '+m.cobertura+' de '+g.eventosNoRecorte+' eventos com dado oficial'+(m.cobertura<g.eventosNoRecorte?' (subtotal).':'.'):'.')));
+      }
+      if(g.fontes.length){
+        const d=tmElem('details','');d.append(tmElem('summary','Origem e revisão por evento'));
+        for(const f of g.fontes){
+          const p=tmElem('p',f.nome+(f.dia?' · '+f.dia.split('-').reverse().join('/'):'')+
+            ' · Índice oficial de fechamentos · '+f.ato+' · '+f.revisao+'. '+
+            Object.entries(tmCampos).map(([k,label])=>label+': '+format(k,f.valores[k])).join(' · '));
+          d.append(p);
+        }
+        li.append(d);
+      }
+      fragment.append(li);
+    }
+    tmOut.append(fragment);
+    tmMsg.textContent=(r.produtores.length?r.produtores.length+' produtores no recorte.':'Nenhum produtor no recorte.')+
+       (r.semData?' '+r.semData+' eventos sem data válida ficaram fora do filtro.':'')+
+       (r.recorteLimitado?' A origem informa cobertura parcial da fila.':'')+' Registro da consulta: '+r.recibo+'.';
+  }catch(_){if(tmAtivo(t,s))tmMsg.textContent='Consulta oficial indisponível ou registro de auditoria não confirmado.';}
+  finally{if(tmAtivo(t,s))tmSubmit.disabled=false;}
+}
+tmForm.addEventListener('submit',e=>{e.preventDefault();tmConsultar();});
+tmForm.addEventListener('change',tmLimpar);
+tmBox.addEventListener('toggle',()=>{if(tmBox.open)tmConsultar();else tmLimpar();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')tmLimpar();});
+window.addEventListener('pagehide',tmLimpar);
+window.addEventListener('storage',e=>{if(!e.key||e.key===STORAGE){tmLimpar();tmProd.replaceChildren(new Option('Todos os produtores',''));}});
+
 function toast(t){$('toast').textContent=String(t||'');$('toast').classList.remove('hidden');setTimeout(function(){$('toast').classList.add('hidden')},4200)}
 function label(s){s=String(s||'').toUpperCase();return s.replace('PENDENTE_ANALISE','PENDENTE').replace('EM_ANALISE','EM ANÁLISE')}
 function badge(s){s=String(s||'').toUpperCase();return s==='APROVADO'?'ok':s==='BLOQUEADO'?'bad':'warn'}
@@ -238,6 +330,7 @@ async function load(){
     const pedido=new URLSearchParams(location.search).get('filaEvento');
     if(pedido&&/^EVT-[A-Z0-9_-]{3,150}$/.test(pedido))avisoIrFila(pedido);
     else if(location.hash==='#ctRepAvisos')avisoBox.open=true;
+    else if(location.hash==='#ctMasterTotais')tmBox.open=true;
   }
  }catch(e){if($('app').classList.contains('hidden'))$('gateText').textContent=e&&e.message?e.message:String(e);else toast(e&&e.message?e.message:String(e))}
  finally{state.busy=false;$('refresh').disabled=false}
