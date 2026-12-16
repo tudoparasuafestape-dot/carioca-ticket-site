@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+  <meta name="ct-checkout-build" content="ct473r2-20261216">
   <base target="_top">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -113,7 +114,7 @@
     @media(max-width:640px){.payment-methods{grid-template-columns:1fr}}
 
   </style>
-  <script src="/pwa-register.js" defer></script>
+  <script src="/pwa-register.js?v=ct473r2-20261216" defer></script>
   <script src="/assets/checkout-commercial-policy.js?v=taxa-autonoma-v1"></script>
   <link rel="stylesheet" href="/assets/checkout-home-navigation.css?v=20261009a">
   <script src="/assets/checkout-home-navigation.js?v=20261009a"></script>
@@ -644,7 +645,11 @@
       recoveryAction.id='catalogRecoveryAction';recoveryAction.href='/minha-carioca/conta/';
       checkoutUiWrite(recoveryAction,'Minhas compras');recoveryAction.hidden=true;
       el.salePanel.insertBefore(recoveryAction,el.salePanel.firstChild);
-      // An orphan key is a potentially committed payment. Only one read-only probe per page.
+      var orphanRetry=document.createElement('button');
+      orphanRetry.id='orphanStatusRetry';orphanRetry.type='button';orphanRetry.hidden=true;
+      checkoutUiWrite(orphanRetry,'Consultar tentativa novamente');
+      el.salePanel.insertBefore(orphanRetry,el.salePanel.firstChild);
+      // An orphan key can correspond to an already committed payment.
       var orphanAttempt=null;
       var orphanMethods=['PIX','CREDIT_CARD','GRATUITO'];
       function orphanSelectedMethod(){
@@ -687,7 +692,7 @@
         attempt.key=newKey;attempt.snapshot=expected;
         return true;
       }
-      function orphanReadOnlyOnReload(){
+      function orphanReadOnlyOnReload(round){
         if(orphanAttempt||state.privateFlow||state.accessGrant||readRecovery())return;
         var snapshot=orphanSnapshot();
         if(!snapshot||snapshot[0]!==null)return;
@@ -697,7 +702,7 @@
         if(key!==savedIdempotency(method)||!/^CHK-[A-Za-z0-9.-]{1,150}$/.test(key))return;
         // Resume a card-only orphan on card; never request a new key or a payment here.
         el.paymentCard.checked=method==='CREDIT_CARD';el.paymentPix.checked=method==='PIX';
-        var attempt=orphanAttempt={eventoId:state.eventId,method:method,key:key,snapshot:snapshot,phase:'checking'};
+        var attempt=orphanAttempt={eventoId:state.eventId,method:method,key:key,snapshot:snapshot,phase:'checking',round:round===2?2:1};
         function complete(res){
           if(orphanAttempt!==attempt||attempt.phase!=='checking')return;
           var correlated=orphanMatches(attempt)&&res&&res.sucesso===true&&res.eventoId===attempt.eventoId&&res.forma===attempt.method;
@@ -705,8 +710,10 @@
           var replace=correlated&&res.estado==='SEGURO_CHAVE_SUBSTITUTA'&&orphanReplaceFencedKey(attempt,res.chaveSubstituta);
           if(!same&&!replace){
             var recover=correlated&&res.estado==='RECUPERAR';
+            var retryRead=!res&&orphanMatches(attempt)&&attempt.round<2;
             orphanInvalidate();
             if(recover)attempt.phase='recover';
+            if(retryRead)attempt.phase='transport';
             showRecoveryPending();
             return;
           }
@@ -715,12 +722,21 @@
           checkoutUiWrite(catalogNotice,'Você pode tentar novamente com a mesma forma de pagamento.');
           loadCatalog();
         }
-        attempt.timer=setTimeout(function(){complete(null);},8000);
+        // The HtmlService bridge can take longer than an 8 s mobile budget.
+        // This is a verification only. Never send an order or payment on timeout.
+        attempt.timer=setTimeout(function(){complete(null);},40000);
         try{
           google.script.run.withSuccessHandler(complete).withFailureHandler(function(){complete(null);})
             .ctCheckoutTentativaStatusPublicoPROD(attempt.eventoId,attempt.method,attempt.key);
         }catch(_){complete(null);}
       }
+      orphanRetry.onclick=function(){
+        var attempt=orphanAttempt;
+        if(!attempt||attempt.phase!=='transport'||!orphanMatches(attempt))return;
+        orphanAttempt=null;
+        orphanReadOnlyOnReload(2);
+        showRecoveryPending();
+      };
       function orphanObserveMethod(){
         if(orphanAttempt&&orphanAttempt.phase!=='spent'&&!orphanMatches(orphanAttempt)){
           orphanInvalidate();showRecoveryPending();
@@ -758,15 +774,19 @@
         el.typeSelect.disabled=true;el.lotSelect.disabled=true;el.quantity.disabled=true;
         el.paymentPix.disabled=true;el.paymentCard.disabled=true;el.couponApply.disabled=true;
         catalogRetry.hidden=true;recoveryAction.hidden=false;
+        orphanRetry.hidden=!(orphanAttempt&&orphanAttempt.phase==='transport'&&orphanMatches(orphanAttempt));
         checkoutUiWrite(catalogNotice,orphanAttempt&&orphanAttempt.phase==='checking'
           ?'Consultando o resultado da tentativa anterior. Nenhuma cobrança será criada nesta consulta.'
           :orphanAttempt&&orphanAttempt.phase==='recover'
             ?'Há um pedido associado à tentativa anterior. Abra Minhas compras para recuperá-lo.'
+            :orphanAttempt&&orphanAttempt.phase==='transport'
+              ?'A consulta da tentativa não respondeu. Consulte novamente. Nenhuma cobrança foi criada nesta consulta.'
             :'Ainda não foi possível confirmar o resultado da tentativa anterior. Consulte Minhas compras antes de tentar uma nova compra.');
         setLoading(false);
         return true;
       }
       function knownPaymentResult(){
+        orphanRetry.hidden=true;
         state.temporalRecoveryPending=false;state.temporalRejectedAttempt=null;
         recoveryAction.hidden=true;
         catalogNotice.textContent='';
