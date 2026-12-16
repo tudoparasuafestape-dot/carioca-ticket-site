@@ -1,4 +1,4 @@
-"""Deploy only the approved public checkout HTML over the current Pages archive."""
+"""Deploy only the two approved public HTML files over the current Pages archive."""
 import copy, hashlib, io, json, os, re, subprocess, sys, tarfile, tempfile, urllib.error, urllib.parse, urllib.request, zipfile
 from pathlib import Path, PurePosixPath
 
@@ -7,10 +7,11 @@ BASE='7ddbb54fa22b86be314f6fa12abaab4450b00f48'
 RUN=49715396951
 ART=16959924772
 ZIP='78578be1181b4e9584f2d0351a265e59b14587ce22b93ba2dcd4eb4e6ccf914a'
-TAR='fa06b5884a5b98e6af0e5b8d191d1abb3d3960b4d773708101eb0fecb1324a35'
+TAR='25a28a37d5449228ad28881fc5d671c14ef1ebf8614423d1cd4f8a8e62a573b2'
 CHECKOUT='checkout/index.html'
-AFTER={CHECKOUT:'3fa6fb5c837ff7180d38d6bc3f4582f35aff88dfe7b6d6d090389b8fe9f8d1ae'}
-BEFORE={CHECKOUT:'9fa6ab81c6e9a2ab65a305d0f4170ab36614d1afb014c746316069fc7c78c2f7'}
+EVENT='evento/index.html'
+AFTER={CHECKOUT:'da5cafab7a00010e5ce36cd89a36ce90bf1590695989fd23cde948c1cb535a48',EVENT:'90b70f9b91670b54b811ce2d22a63cb8ce6f5fa842b863dac916a14012a49cff'}
+BEFORE={CHECKOUT:'9fa6ab81c6e9a2ab65a305d0f4170ab36614d1afb014c746316069fc7c78c2f7',EVENT:'9811621dab4a5dfab00443b209f6642a0539c8598333ba070c59bedebdc0bc81'}
 CHANGES=set(AFTER)|{'release/malokas-combos/guard.py','.github/workflows/ct-malokas-combos-exato.yml'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
@@ -75,20 +76,25 @@ def assemble(blob,root):
         source=z.read('artifact.tar')
     with tarfile.open(fileobj=io.BytesIO(source)) as t:
         before=members(t)
-    require(before.get(CHECKOUT)==BEFORE[CHECKOUT],'artifact preimage')
-    replacement=(root/CHECKOUT).read_bytes()
-    require(sha(replacement)==AFTER[CHECKOUT],'candidate bytes')
+    require(all(before.get(p)==digest for p,digest in BEFORE.items()),'artifact preimage')
+    with tarfile.open(fileobj=io.BytesIO(source)) as src:
+        public_event=src.extractfile('./'+EVENT).read()
+    marker=b'id="directions-uber" hidden target="_self"'
+    require(public_event.count(marker)==1,'event link preimage')
+    new={CHECKOUT:(root/CHECKOUT).read_bytes(),EVENT:public_event.replace(marker,b'id="directions-uber" hidden target="_blank"')}
+    require(all(sha(new[p])==digest for p,digest in AFTER.items()),'candidate bytes')
     out=io.BytesIO()
     with tarfile.open(fileobj=io.BytesIO(source)) as src, tarfile.open(fileobj=out,mode='w') as dst:
         for m in src:
-            if m.name.removeprefix('./')==CHECKOUT:
+            if m.name.removeprefix('./') in new:
+                replacement=new[m.name.removeprefix('./')]
                 require(m.isfile(),'replacement is not regular')
                 entry=copy.copy(m); entry.size=len(replacement)
                 dst.addfile(entry,io.BytesIO(replacement))
             else:dst.addfile(m,src.extractfile(m) if m.isfile() else None)
     data=out.getvalue()
     with tarfile.open(fileobj=io.BytesIO(data)) as t: after=members(t)
-    require(before.keys()==after.keys() and {p for p in before if before[p]!=after[p]}=={CHECKOUT},'unexpected output scope')
+    require(before.keys()==after.keys() and {p for p in before if before[p]!=after[p]}==set(AFTER),'unexpected output scope')
     require(sha(data)==TAR,'sealed TAR digest')
     return data
 def main():
@@ -109,5 +115,5 @@ def main():
                 if attempt==7:raise
                 time.sleep(6)
     else:raise SystemExit('invalid phase')
-    print('OK: somente o checkout Malokas no artefato exato.')
+    print('OK: somente checkout e evento no artefato exato.')
 if __name__=='__main__':main()
