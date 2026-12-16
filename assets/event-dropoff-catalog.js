@@ -1,0 +1,2 @@
+/* Rivisao publicada do cadastro CT_EVENTO_DESEMBARQUE; nao editar a mao. */
+window.CTVenueDropoffs=Object.freeze({"EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC":{"eventId":"EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC","addressKey":"[\"dom helder\",\"rua joao fragoso medeiros s n candeias\",\"jaboatao dos guararapes\",\"pe\"]","latitude":-8.1957915,"longitude":-34.9347228,"method":"confirmed","label":"Escola Zequinha Barreto","addressLine2":"Rua João Fragoso de Medeiros, s/n – Candeias, Jaboatão dos Guararapes – PE, Brasil"}});

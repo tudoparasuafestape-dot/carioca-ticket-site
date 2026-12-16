@@ -53,6 +53,8 @@
   function buildUrl(event, requestedId) {
     var point = resolve(event, requestedId);
     if (!address(event, requestedId)) return '';
+    var registered = window.CTRideLocation && window.CTRideLocation.registeredUrl(event, requestedId, window.CTVenueDropoffs);
+    if (registered) return registered;
     if (!point) return 'https://m.uber.com/';
     var drop = { latitude: point.latitude, longitude: point.longitude,
       addressLine1: text(point.addressLine1), addressLine2: text(point.addressLine2) };
@@ -109,7 +111,7 @@
     var wazeNote = document.getElementById('directions-waze-note');
     if (waze && wazeLabel && wazeNote) {
       waze.setAttribute('lang', lang); wazeNote.setAttribute('lang', lang);
-      var wazeWords = active.prefilled ? wazeLabels[lang] : searchLabels[lang];
+      var wazeWords = active.pinnedWaze ? wazeLabels[lang] : searchLabels[lang];
       wazeLabel.textContent = wazeWords[0]; wazeNote.textContent = wazeWords[1];
       waze.removeAttribute('aria-label');
     }
@@ -123,7 +125,7 @@
     var url = buildUrl(event, requestedId);
     if (!url) return;
     var point = resolve(event, requestedId), destination = address(event, requestedId);
-    active = { prefilled: !!point, address: destination.destination, mapUrl: buildMapUrl(event, requestedId),
+    active = { prefilled: url !== 'https://m.uber.com/', pinnedWaze: !!point, address: destination.destination, mapUrl: buildMapUrl(event, requestedId),
       preview: point ? point.latitude + ',' + point.longitude : destination.destination };
     var map = document.getElementById('directions-map');
     if (map) map.setAttribute('href', buildMapUrl(event, requestedId));
