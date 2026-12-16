@@ -23,6 +23,12 @@
 <header class="top"><div class="topin"><a class="brand" href="/backoffice/"><img src="/assets/carioca-ticket-icon-192.png" alt="Carioca Ticket"><div><b>Governança de Eventos</b><small>Backoffice Master</small></div></a><a class="btn" href="/backoffice/">Voltar ao Backoffice</a></div></header>
 <main class="wrap">
 <section class="hero"><div class="ey">Risco e publicação</div><h1>Eventos novos antes das vendas</h1><p>Analise eventos governados. Aprovar esta etapa não publica vendas; apenas libera o gate administrativo para que o produtor publique depois que todos os demais requisitos estiverem prontos.</p><div class="safe">Sem cobrança · sem publicação automática · eventos legados preservados</div></section>
+<details id="ctRepAvisos" class="panel" style="padding:1rem;margin-block:1rem">
+ <summary>Notificações da fila de repasse</summary>
+ <p>Avisos internos do Master. Marcar como lida não altera nem libera repasse.</p>
+ <button id="ctRepAvisosAtualizar" class="btn" type="button">Atualizar notificações</button>
+ <p id="ctRepAvisosStatus" aria-live="polite" role="status"></p><ul id="ctRepAvisosLista"></ul>
+</details>
 <details id="ctRepFila" class="panel" style="padding:1rem;margin-block:1rem">
  <summary>Fila de repasse · conferência Master</summary>
  <p>Somente conferência e auditoria. Nenhuma ação desta fila libera ou movimenta valores.</p>
@@ -46,7 +52,7 @@ function $(id){return document.getElementById(id)}
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function readSession(){try{var raw=sessionStorage.getItem(STORAGE)||localStorage.getItem(STORAGE),d=raw?JSON.parse(raw):null;if(!d||!d.token)return null;if(d.expiraEm&&Date.parse(d.expiraEm)<=Date.now())return null;return d}catch(_){return null}}
 function cleanup(id){var p=pending[id];if(!p)return null;delete pending[id];clearTimeout(p.timer);try{p.frame.remove();p.form.remove()}catch(_){}return p}
-function rpc(method,args){return new Promise(function(resolve,reject){var id='GOVEVT-'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random()),name='govevt_'+id.replace(/[^A-Za-z0-9_]/g,''),frame=document.createElement('iframe'),form=document.createElement('form');frame.name=name;frame.style.display='none';form.method='POST';form.action=APP;form.target=name;form.style.display='none';function add(k,v){var x=document.createElement('input');x.type='hidden';x.name=k;x.value=String(v==null?'':v);form.appendChild(x)}add('ctMinhaCariocaAction','portalRpc');add('ctMinhaCariocaRequestId',id);add('metodo',method);add('argsJson',JSON.stringify(args||[]));document.body.append(frame,form);pending[id]={frame:frame,form:form,financeiro:(method==='ctFinPortalV2MasterLerConferenciaPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'),resolve:resolve,reject:reject,timer:setTimeout(function(){var p=cleanup(id);if(p)p.reject(new Error('A operação demorou mais do que o esperado.'))},(method==='ctEventoGovernancaMasterListarPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD')?120000:45000)};form.submit()})}
+function rpc(method,args){return new Promise(function(resolve,reject){var id='GOVEVT-'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random()),name='govevt_'+id.replace(/[^A-Za-z0-9_]/g,''),frame=document.createElement('iframe'),form=document.createElement('form');frame.name=name;frame.style.display='none';form.method='POST';form.action=APP;form.target=name;form.style.display='none';function add(k,v){var x=document.createElement('input');x.type='hidden';x.name=k;x.value=String(v==null?'':v);form.appendChild(x)}add('ctMinhaCariocaAction','portalRpc');add('ctMinhaCariocaRequestId',id);add('metodo',method);add('argsJson',JSON.stringify(args||[]));document.body.append(frame,form);pending[id]={frame:frame,form:form,financeiro:(method==='ctFinPortalV2MasterLerConferenciaPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'),resolve:resolve,reject:reject,timer:setTimeout(function(){var p=cleanup(id);if(p)p.reject(new Error('A operação demorou mais do que o esperado.'))},(method==='ctEventoGovernancaMasterListarPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD')?120000:45000)};form.submit()})}
 window.addEventListener('message',function(ev){if(ev.origin!=='https://script.google.com'&&!/\.googleusercontent\.com$/.test(ev.origin||''))return;var x=ev.data;if(!x||x.ctMinhaCariocaPost!==true||!x.id||!pending[x.id])return;
  var current=pending[x.id];
  if(current.financeiro){
@@ -91,7 +97,7 @@ async function ctRepConsultar(){
          typeof i.revisao!=='string'||!/^CONFERENCIA-[a-f0-9]{64}$/.test(i.revisao)):
          (i.brutoComercialCentavos!==null||i.ato!==null||i.revisao!==null||i.origem!==null))throw Error();
       const row=txt('li',''), receipt=txt('p',''), audit=txt('button','Registrar conferência na auditoria');
-      row.className='note';row.style.overflowWrap='anywhere';audit.className='btn';audit.type='button';
+      row.className='note';row.style.overflowWrap='anywhere';row.id='ctRepFila-'+i.eventoId;row.tabIndex=-1;audit.className='btn';audit.type='button';
       receipt.setAttribute('role','status');
       row.append(txt('strong',i.nome),
         txt('p',pronto?'Repasse em revisão':'Sem fechamento oficial verificável. Pendente.'),
@@ -112,7 +118,7 @@ async function ctRepConsultar(){
       };
       row.append(audit,receipt);frag.append(row);
     }
-    repOut.append(frag);
+    repOut.append(frag);focarFilaAvisoNot();
     repMsg.textContent=r.itens.length?r.itens.length+' eventos em conferência. Nenhum valor está liberado para repasse.'+
       (r.recorteLimitado?' A lista de governança está limitada aos 200 registros mais recentes.':''):
       'Nenhum evento retornado pelas fontes oficiais nesta consulta.';
@@ -125,6 +131,98 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
 window.addEventListener('pagehide',ctRepLimpar);
 window.addEventListener('storage',e=>{if(!e.key||e.key===STORAGE)ctRepLimpar();});
 
+/* Camada interna: nenhum canal externo e nenhum comando financeiro. */
+const avisoBox=$('ctRepAvisos'), avisoList=$('ctRepAvisosLista'), avisoStatus=$('ctRepAvisosStatus'), avisoBtn=$('ctRepAvisosAtualizar');
+let avisoSeq=0, avisoPendente=null, focoFilaNot=null;
+function avisoLimpar(){
+  ++avisoSeq;avisoList.replaceChildren();avisoStatus.textContent='';avisoBtn.disabled=false;avisoPendente=null;
+}
+function avisoAtual(token,seq){
+  return avisoBox.open&&seq===avisoSeq&&document.visibilityState==='visible'&&!!token&&
+    token===state.session?.token&&token===readSession()?.token;
+}
+function avisoIrFila(id){
+  if(!/^EVT-[A-Z0-9_-]{3,150}$/.test(id))return;
+  focoFilaNot=id;
+  if(focarFilaAvisoNot())return;
+  if(!boxRep.open)boxRep.open=true;
+  else if(!repRefresh.disabled)ctRepConsultar();
+}
+function focarFilaAvisoNot(){
+  if(!focoFilaNot)return false;
+  const row=document.getElementById('ctRepFila-'+focoFilaNot);
+  if(!row)return false;
+  focoFilaNot=null;
+  row.focus();row.scrollIntoView({block:'center'});
+  return true;
+}
+function avisoTexto(tag,txt){
+  const e=document.createElement(tag);e.textContent=txt;return e;
+}
+async function avisoCarregar(){
+  avisoLimpar();
+  const token=state.session?.token, seq=avisoSeq;
+  if(!avisoAtual(token,seq))return;
+  avisoBtn.disabled=true;avisoStatus.textContent='Consultando os avisos da fila…';
+  try{
+    const r=await rpc('ctRepasseAvisosMasterPROD',[token,{acao:'LISTAR'}]);
+    if(!avisoAtual(token,seq))return;
+    if(r?.ok!==true||!Array.isArray(r.avisos)||r.avisos.length>5200)throw Error();
+    const ids=new Set();
+    if(r.avisos.some(n=>!n||typeof n.nome!=='string'||n.nome.length>160||
+      typeof n.lida!=='boolean'||typeof n.id!=='string'||!(/^[a-f0-9]{64}$/.test(n.id))||ids.has(n.id)||!ids.add(n.id)||
+      typeof n.eventoId!=='string'||!/^EVT-[A-Z0-9_-]{3,150}$/.test(n.eventoId)||
+      (n.tipo==='SEM_FECHAMENTO_OFICIAL'?(n.ato!==null||n.revisao!==null):
+        (n.tipo!=='PENDENCIA_MASTER_REPASSE'||!/^FECHAMENTO-[A-Z0-9_-]{3,150}$/.test(n.ato)||
+         !/^CONFERENCIA-[a-f0-9]{64}$/.test(n.revisao)))))throw Error();
+    let faltam=r.avisos.filter(n=>!n.lida).length;
+    const resumo=()=>{avisoStatus.textContent=r.avisos.length?faltam+' não lidos · '+r.avisos.length+' avisos da fila'+
+      (r.recorteLimitado?' · recorte parcial da governança.':'.'):'Nenhum aviso nesta consulta.';};
+    const frag=document.createDocumentFragment();
+    for(const n of r.avisos.slice().sort((a,b)=>Number(a.lida)-Number(b.lida))){
+      const row=avisoTexto('li',''), estado=avisoTexto('p',n.lida?'Lida':'Não lida');
+      row.className='note';row.style.overflowWrap='anywhere';
+      const label=n.tipo==='SEM_FECHAMENTO_OFICIAL'?'Sem fechamento oficial verificável. Valor indisponível.':
+        'Repasse em revisão: o Master ainda precisa do valor líquido conciliado.';
+      const link=avisoTexto('a','Abrir item da fila');link.className='btn';
+      link.href='?filaEvento='+encodeURIComponent(n.eventoId)+'#ctRepFila';
+      link.addEventListener('click',e=>{
+        if(e.button!==0||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
+        e.preventDefault();avisoIrFila(n.eventoId);
+      });
+      row.append(avisoTexto('strong',n.nome),avisoTexto('p',label),estado);
+      if(n.ato)row.append(avisoTexto('p','Fechamento '+n.ato+' · revisão '+n.revisao));
+      row.append(link);
+      if(!n.lida){
+        const b=avisoTexto('button','Marcar como lida'), retorno=avisoTexto('p','');
+        b.type='button';b.className='btn';retorno.setAttribute('role','status');
+        b.onclick=async()=>{
+          if(!avisoAtual(token,seq)||avisoPendente||b.disabled)return;
+          avisoPendente=n.id;b.disabled=true;avisoBtn.disabled=true;retorno.textContent='Registrando leitura…';
+          try{
+            const a=await rpc('ctRepasseAvisosMasterPROD',[token,{acao:'MARCAR_LIDA',id:n.id}]);
+            if(!avisoAtual(token,seq))return;
+            if(a?.ok!==true||a.id!==n.id||typeof a.auditoriaId!=='string'||!/^AUD-[A-Z0-9_-]{3,150}$/.test(a.auditoriaId))throw Error();
+            estado.textContent='Lida';faltam--;resumo();
+            retorno.textContent='Leitura registrada na auditoria: '+a.auditoriaId+'.';
+          }catch(_){
+            if(avisoAtual(token,seq)){b.disabled=false;retorno.textContent='Leitura não confirmada. Nenhum estado da fila foi alterado.';}
+          }finally{if(avisoAtual(token,seq)){avisoPendente=null;avisoBtn.disabled=false;}}
+        };
+        row.append(b,retorno);
+      }
+      frag.append(row);
+    }
+    avisoList.append(frag);resumo();
+  }catch(_){if(avisoAtual(token,seq))avisoStatus.textContent='Não foi possível consultar os avisos da fila.';}
+  finally{if(avisoAtual(token,seq))avisoBtn.disabled=false;}
+}
+avisoBtn.addEventListener('click',avisoCarregar);
+avisoBox.addEventListener('toggle',()=>{if(avisoBox.open)avisoCarregar();else avisoLimpar();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')avisoLimpar();});
+window.addEventListener('pagehide',avisoLimpar);
+window.addEventListener('storage',e=>{if(!e.key||e.key===STORAGE)avisoLimpar();});
+
 function toast(t){$('toast').textContent=String(t||'');$('toast').classList.remove('hidden');setTimeout(function(){$('toast').classList.add('hidden')},4200)}
 function label(s){s=String(s||'').toUpperCase();return s.replace('PENDENTE_ANALISE','PENDENTE').replace('EM_ANALISE','EM ANÁLISE')}
 function badge(s){s=String(s||'').toUpperCase();return s==='APROVADO'?'ok':s==='BLOQUEADO'?'bad':'warn'}
@@ -135,6 +233,12 @@ async function load(){
   if(!r||r.sucesso!==true||r.autorizado!==true)throw new Error('Acesso Master não autorizado.');
   state.list=Array.isArray(r.itens)?r.itens:[];$('pendingCount').textContent=String(r.contagem&&r.contagem.pendentes||0);$('approvedCount').textContent=String(r.contagem&&r.contagem.autorizados||0);$('blockedCount').textContent=String(r.contagem&&r.contagem.bloqueados||0);$('listCount').textContent=String(state.list.length);
   renderList();$('gate').classList.add('hidden');$('app').classList.remove('hidden');
+  if(!state.linksRepResolvidos){
+    state.linksRepResolvidos=true;
+    const pedido=new URLSearchParams(location.search).get('filaEvento');
+    if(pedido&&/^EVT-[A-Z0-9_-]{3,150}$/.test(pedido))avisoIrFila(pedido);
+    else if(location.hash==='#ctRepAvisos')avisoBox.open=true;
+  }
  }catch(e){if($('app').classList.contains('hidden'))$('gateText').textContent=e&&e.message?e.message:String(e);else toast(e&&e.message?e.message:String(e))}
  finally{state.busy=false;$('refresh').disabled=false}
 }
