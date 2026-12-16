@@ -21,7 +21,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Seal against exact already-deployed Pages baseline
+      - name: Seal and revalidate the exact published baseline
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 release/malokas-editorial-v1/guard.py prepare "$RUNNER_TEMP/artifact.tar"
