@@ -16,7 +16,7 @@ const ENDPOINTS = new Set(['https://script.google.com/macros/s/AKfycbz28keO65PII
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(check, name) { const end = Date.now() + 6000; while (Date.now() < end) { if (await check()) return; await wait(25); } assert.fail(name); }
 function catalog(nowMs) { return { sucesso: true, ...temporalEnvelope('checkout', nowMs), evento: { id: EVENT, nome: 'Evento sintético de navegação' }, visual: {}, identidadeCliente: { emailObrigatorio: false },
-  tipos: NAMES.map((nome,i)=>({ id: 'LOCAL-TYPE'+i, nome, capacidadePorVenda: 1, tipoVestuario:'camisa', tamanhosVestuario:['P','M','G','GG'].map(tamanho=>({tamanho,limite:null})), lotes: [{ id: 'LOCAL-LOT'+i, nome: nome+' — 1º lote', preco: 'R$ 25,00', precoNumero: 25, quantidadeLimitada: false }] })) }; }
+  tipos: NAMES.map((nome,i)=>({ id: 'LOCAL-TYPE'+i, nome, capacidadePorVenda: 1, tipoVestuario:'camisa', tamanhosVestuario:['P','M','G','GG'].map(tamanho=>({tamanho,limite:null})), lotes: [{ id: 'LOCAL-LOT'+i, nome: nome+' — 1º lote', preco: 'R$ 25,00', precoNumero: 25, quantidadeLimitada: false }, { id: 'LOCAL-LOT-NEXT'+i, nome: nome+' — 2º lote', preco: 'R$ 35,00', precoNumero: 35, quantidadeLimitada: false }] })) }; }
 function order(method = 'PIX', complete = false) { return { sucesso: true, autorizado: true, encontrado: true, consultaToken: TOKEN,
   pedido: { pedidoId: ORDER, eventoId: EVENT, vestuario:[{unidade:1,tipo:'camisa',tamanho:'GG'}], status: complete ? 'CONCLUIDO' : 'AGUARDANDO_PAGAMENTO', expiraEm: new Date(Date.now() + 600000).toISOString() },
   pagamento: { forma: method, pix: null, invoiceUrl: '' }, ingressoEmitido: complete,
@@ -102,6 +102,9 @@ async function fixture(browser, routePath, mobile, options = {}) {
     await p.locator('#modalOk').click();
     await p.locator('#ctGradeUnidade-1').selectOption('GG');
     assert.equal(await p.locator('#ctGradeResumo').textContent(),'Tamanho da camisa: GG');
+    await p.locator('#lotSelect').selectOption('LOCAL-LOT-NEXT'+i);
+    assert.match(await p.locator('#lotSelect option:checked').textContent(), /2º lote/);
+    assert.equal(await p.locator('#ctGradeUnidade-1').inputValue(),'GG','escolha mantida entre lotes do mesmo tipo');
    }
    await p.locator('#buyerName').fill('Comprador Sintético'); await p.locator('#buyerCpf').fill('00000000000'); await p.locator('#buyerWhatsapp').fill('81999999999');
    await p.locator('#payButton').click();
