@@ -1226,6 +1226,7 @@
         window.CTEventCoverFocus?.aplicar(coverImage,visual?.focoCapa);
         var coverPinned=state.eventId==='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC'&&e.id===state.eventId
           ? '/assets/event-covers/1002495545_15_40r2.jpg' : '';
+        el.checkoutCover.style.aspectRatio=coverPinned?'4 / 5':'';
         var coverUrls=[visual.capaUrl,visual.posterUrl,coverPinned].filter(function(url){
           return typeof url==='string'&&url.trim();
         }).map(function(url){return url.trim();}).filter(function(url,index,urls){
