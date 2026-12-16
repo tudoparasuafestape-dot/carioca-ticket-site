@@ -2,7 +2,7 @@ name: CT - Conferencia de repasse Master
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/ct-master-repasse-audit-exato.yml']
+    paths: ['.github/workflows/ct-master-repasse-audit-exato.yml', 'release/master-repasse-audit/guard.py']
 permissions:
   contents: read
   actions: read
