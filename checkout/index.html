@@ -125,6 +125,8 @@
   <script src="/assets/public-privacy.js?v=20261010-1" defer></script>
   <script src="/assets/public-catalog-clock.js?v=20261021-eligibility-exclusive1"></script>
   <script src="/assets/advance-sales.js?v=20261016-encerrado1"></script>
+  <script src="/assets/ct-cover-inline.js?v=20261202"></script>
+  <script src="/assets/event-cover-public.js?v=20261216-1"></script>
 </head>
 <body>
 <div id="checkoutLanguageControl" class="checkout-language" hidden><label for="checkoutLanguage" data-checkout-text="Idioma">Idioma</label><select id="checkoutLanguage"><option value="pt-BR" lang="pt-BR">Português</option><option value="en-US" lang="en-US">English</option><option value="es" lang="es">Español</option><option value="zh-Hans" lang="zh-Hans">简体中文</option></select><p id="checkoutOriginalNotice" hidden data-checkout-text="Os nomes e textos cadastrados pelo produtor permanecem no idioma original.">Os nomes e textos cadastrados pelo produtor permanecem no idioma original.</p></div>
@@ -810,6 +812,44 @@
         checkoutUiWrite(el.closedMessage,message);
       }
 
+      var checkoutCoverInline;
+      var checkoutCoverSeq=0;
+      function renderCover(visual, inlinePreferred){
+        if(checkoutCoverInline)checkoutCoverInline.limpar();
+        var id=state.eventId, seq=++checkoutCoverSeq, img=el.checkoutCoverImage;
+        var helper=window.CTEventCoverPublic;
+        var candidates=(inlinePreferred?[]:[visual.capaUrl,visual.posterUrl]).concat(helper&&helper.pinned(id))
+          .filter(function(url,index,all){return typeof url==='string'&&url.trim()&&all.indexOf(url)===index;});
+        function fallback(){
+          img.onload=function(){if(seq===checkoutCoverSeq)el.checkoutCover.classList.remove('hidden');};
+          var next=candidates.shift();
+          if(!next){
+            img.onload=null;img.onerror=null;img.removeAttribute('src');el.checkoutCover.classList.add('hidden');return;
+          }
+          img.onerror=fallback;img.src=next;
+        }
+        el.checkoutCover.classList.add('hidden');
+        fallback();
+        if(!helper||!window.CTCoverInline||(!inlinePreferred&&(visual.capaUrl||visual.posterUrl)&&!helper.pinned(id)))return;
+        checkoutCoverInline=window.CTCoverInline.criarCapaInline({
+          ler:helper.read,
+          visivel:function(){return id===state.eventId&&seq===checkoutCoverSeq&&catalogLease.isFresh();},
+          mostrar:function(base64){
+            var bytes=Uint8Array.from(atob(base64),function(c){return c.charCodeAt(0);});
+            var url=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));
+            img.onload=function(){if(seq===checkoutCoverSeq)el.checkoutCover.classList.remove('hidden');};
+            img.onerror=function(){var pinned=helper.pinned(id);if(pinned)candidates.unshift(pinned);fallback();};
+            img.src=url;return url;
+          },
+          ocultar:function(){
+            if(!String(img.getAttribute('src')||'').startsWith('blob:'))return;
+            img.onload=null;img.onerror=null;img.removeAttribute('src');el.checkoutCover.classList.add('hidden');
+          },
+          liberar:function(url){URL.revokeObjectURL(url);}
+        });
+        checkoutCoverInline.atualizar(id).catch(function(){});
+      }
+
       function renderCatalog(){
         var e=state.catalog.evento||{};
         var visual=state.catalog.visual||{};
@@ -826,29 +866,7 @@
         if(visual.descricaoCurta){if(window.CTCheckoutLanguage)window.CTCheckoutLanguage.original(el.eventDescription,visual.descricaoCurta);else el.eventDescription.textContent=visual.descricaoCurta;}else checkoutUiWrite(el.eventDescription,'Escolha seu ingresso e finalize sua compra com segurança.');
         el.eventBack.href='/evento/?evento='+encodeURIComponent(state.eventId);
 
-        // Keep the public event cover order and try the poster if an image fails.
-        var coverImage=el.checkoutCoverImage;
-        var coverUrls=[visual.capaUrl,visual.posterUrl].filter(function(url){
-          return typeof url==='string'&&url.trim();
-        }).map(function(url){return url.trim();}).filter(function(url,index,urls){
-          return urls.indexOf(url)===index;
-        });
-        coverImage.onerror=null;
-        coverImage.removeAttribute('src');
-        el.checkoutCover.classList.add('hidden');
-        function loadNextCover(){
-          if(coverImage.onerror!==loadNextCover)return;
-          if(coverUrls.length){
-            coverImage.src=coverUrls.shift();
-            el.checkoutCover.classList.remove('hidden');
-          }else{
-            coverImage.onerror=null;
-            coverImage.removeAttribute('src');
-            el.checkoutCover.classList.add('hidden');
-          }
-        }
-        coverImage.onerror=loadNextCover;
-        loadNextCover();
+        renderCover(visual,state.catalog.capaInlineV2===true);
 
         el.typeSelect.innerHTML='<option value="" data-checkout-text="Selecione">Selecione</option>';
         (state.catalog.tipos||[]).forEach(function(t){

@@ -289,6 +289,7 @@
   <link rel="stylesheet" href="/assets/public-share.css?v=20261030-dialog1">
   <script src="/assets/public-share-index.js?v=20261029-index1"></script>
   <script src="/assets/ct-cover-inline.js?v=20261202"></script>
+  <script src="/assets/event-cover-public.js?v=20261216-1"></script>
   <script src="/assets/public-share.js?v=20261202-inline-cover"></script>
   <script src="/pwa-register.js" defer></script>
   <link rel="stylesheet" href="/assets/public-privacy.css?v=20261010-1">
@@ -995,6 +996,7 @@
         mostrar:function(base64){
           var bytes=Uint8Array.from(atob(base64),function(c){return c.charCodeAt(0);});
           var url=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));
+          $('coverImage').onerror=function(){configurarMidiaPrincipal((state.data||{}).visual||{});};
           $('coverImage').src=url;
           $('coverImage').classList.remove('hidden');
           $('coverFallback').classList.add('hidden');
@@ -1002,9 +1004,7 @@
         },
         ocultar:function(){
           if(!String($('coverImage').getAttribute('src')||'').startsWith('blob:'))return;
-          $('coverImage').removeAttribute('src');
-          $('coverImage').classList.add('hidden');
-          $('coverFallback').classList.remove('hidden');
+          configurarMidiaPrincipal((state.data||{}).visual||{});
         },
         liberar:function(url){URL.revokeObjectURL(url);}
       });
@@ -1020,11 +1020,13 @@
       function configurarMidiaPrincipal(v){
         var imagem=$('coverImage');
         var fallback=$('coverFallback');
-        var imagemUrl=usaCapaInline(state.data)?'':String(
-          v.capaUrl||
-          v.posterUrl||
-          ''
-        ).trim();
+        var fixa=window.CTEventCoverPublic&&window.CTEventCoverPublic.pinned(state.eventoId);
+        var imagemUrl=(!usaCapaInline(state.data)&&String(v.capaUrl||v.posterUrl||'').trim())||fixa||'';
+        imagem.onerror=function(){
+          if(fixa&&imagem.getAttribute('src')!==fixa){imagem.src=fixa;return;}
+          imagem.onerror=null; imagem.removeAttribute('src'); imagem.classList.add('hidden');
+          fallback.classList.remove('hidden');
+        };
 
         /*
          * REGRA OFICIAL DE PRODUTO:
