@@ -1996,11 +1996,7 @@
         publicacao.prontoPublicar ===
         true;
 
-      const checkoutUrl =
-        String(
-          publicacao.checkoutUrl ||
-          ''
-        );
+      const links = linksPublicosEvento_(evento.id, evento.modoAcesso, publicado);
 
       const botaoPublicacao =
         publicado
@@ -2037,18 +2033,14 @@
             );
 
       const botoesCheckout =
-        evento.modoAcesso === 'PRIVADO_CONVITE'
-          ? ''
-          :
-        publicado &&
-        checkoutUrl
+        links
           ? (
               '<button ' +
                 'class="botao botao-principal" ' +
                 'type="button" ' +
                 'onclick="abrirCheckoutEvento(\'' +
                   escaparAtributo(
-                    checkoutUrl
+                    links.checkout
                   ) +
                 '\')"' +
               '>' +
@@ -2058,13 +2050,13 @@
               '<button ' +
                 'class="botao botao-secundario" ' +
                 'type="button" ' +
-                'onclick="copiarLinkCheckout(\'' +
+                'onclick="copiarLinkPublicoEvento(\'' +
                   escaparAtributo(
-                    checkoutUrl
+                    links.evento
                   ) +
                 '\')"' +
               '>' +
-                'Copiar link' +
+                'Copiar link do evento' +
               '</button>'
             )
           : '';
@@ -2698,6 +2690,14 @@
         );
     }
 
+    function linksPublicosEvento_(eventoId, modoAcesso, publicado) {
+      if (publicado !== true || !['PUBLICO', 'NAO_LISTADO'].includes(modoAcesso)) return null;
+      if (typeof eventoId !== 'string' || !/^EVT-[A-Za-z0-9_-]{2,215}$/.test(eventoId)) return null;
+      const parametros = '?evento=' + encodeURIComponent(eventoId);
+      const dominio = 'https://cariocaticket.com.br';
+      return { evento: dominio + '/evento/' + parametros, checkout: dominio + '/checkout/' + parametros };
+    }
+
     function abrirCheckoutEvento(
       url
     ) {
@@ -2718,7 +2718,7 @@
     }
 
 
-    function copiarLinkCheckout(
+    function copiarLinkPublicoEvento(
       url
     ) {
       const destino =
@@ -2744,7 +2744,7 @@
                 titulo:
                   'Link copiado',
                 mensagem:
-                  'O link do checkout foi copiado para a área de transferência.',
+                  'O link do evento foi copiado para a área de transferência.',
                 confirmarTexto:
                   'Entendi'
               });
@@ -2753,7 +2753,7 @@
           .catch(
             function() {
               prompt(
-                'Copie o link do checkout:',
+                'Copie o link do evento:',
                 destino
               );
             }
@@ -2763,7 +2763,7 @@
       }
 
       prompt(
-        'Copie o link do checkout:',
+        'Copie o link do evento:',
         destino
       );
     }

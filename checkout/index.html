@@ -828,7 +828,11 @@
 
         // Keep the public event cover order and try the poster if an image fails.
         var coverImage=el.checkoutCoverImage;
-        var coverUrls=[visual.capaUrl,visual.posterUrl].filter(function(url){
+        if(coverImage.ctCapaInline){coverImage.ctCapaInline.limpar();coverImage.ctCapaInline=null;}
+        var coverId=state.eventId;
+        var inlinePreferred=state.catalog.capaInlineV2===true;
+        var coverPinned=coverId==='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC' ? '/assets/event-covers/1002495545_15_40r2.jpg' : '';
+        var coverUrls=(inlinePreferred?[]:[visual.capaUrl,visual.posterUrl]).concat(coverPinned).filter(function(url){
           return typeof url==='string'&&url.trim();
         }).map(function(url){return url.trim();}).filter(function(url,index,urls){
           return urls.indexOf(url)===index;
@@ -849,6 +853,46 @@
         }
         coverImage.onerror=loadNextCover;
         loadNextCover();
+
+        if(inlinePreferred||coverPinned){
+          var catalogForCover=state.catalog;
+          function abrirCapaAprovada(){
+          if(state.catalog!==catalogForCover||coverId!==state.eventId||!window.CTCoverInline||!catalogLease.isFresh())return;
+          var inline=window.CTCoverInline.criarCapaInline({
+            ler:function(id){return new Promise(function(resolve,reject){
+              google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).ctEventoCapaInlineV2(id,false);
+            });},
+            visivel:function(){return coverImage.ctCapaInline===inline&&state.eventId===coverId&&catalogLease.isFresh();},
+            mostrar:function(base64){
+              var bytes=Uint8Array.from(atob(base64),function(c){return c.charCodeAt(0);});
+              var url=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));
+              coverImage.onerror=function(){
+                if(coverImage.ctCapaInline!==inline)return;
+                if(coverPinned)coverUrls.unshift(coverPinned);
+                coverImage.onerror=loadNextCover;
+                loadNextCover();
+              };
+              coverImage.src=url;
+              el.checkoutCover.classList.remove('hidden');
+              return url;
+            },
+            ocultar:function(){
+              if(!String(coverImage.getAttribute('src')||'').startsWith('blob:'))return;
+              coverImage.removeAttribute('src');el.checkoutCover.classList.add('hidden');
+            },
+            liberar:function(url){URL.revokeObjectURL(url);}
+          });
+          coverImage.ctCapaInline=inline;
+          inline.atualizar(coverId).catch(function(){});
+          }
+          if(window.CTCoverInline)abrirCapaAprovada();
+          else{
+            var script=document.createElement('script');
+            script.src='/assets/ct-cover-inline.js?v=20261202';
+            script.onload=abrirCapaAprovada;
+            document.head.appendChild(script);
+          }
+        }
 
         el.typeSelect.innerHTML='<option value="" data-checkout-text="Selecione">Selecione</option>';
         (state.catalog.tipos||[]).forEach(function(t){
