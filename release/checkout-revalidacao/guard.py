@@ -10,7 +10,7 @@ ZIP='96576743af95b864107b80cced13736a553bc6956a2d4bdf9f9cdbb6b343987c'
 AFTER={'checkout/index.html': 'a6612d6f15ae8c2abc57a01aed669996372665373c9acc8b85a69a54e4574759', 'checkout-v2/index.html': 'e99d779fba73777379c6426a11d2726dfe9c035ad6e8c32646e1b1fb78fb5c6a'}
 BEFORE={'checkout/index.html': '081193647d0da77b1127f5f49bffc30a4d5612c311cd981edeca4deafab3bee2', 'checkout-v2/index.html': '1cafa4c249b0c8aa07b4219d3d57088ca8af586fe4d1571069b3f912e1c154ca'}
 UNCHANGED={'sw.js':'c391e6be72803e635a2c8fb5f7ba354e35199cf5a6bcbf84a2235c95bd8341e8'}
-CHANGES=set(AFTER)|{'.github/workflows/ct-checkout-revalidacao-exata.yml','release/checkout-revalidacao/guard.py'}
+CHANGES=set(AFTER)|{'.github/workflows/ct-checkout-revalidacao-exata.yml','release/checkout-revalidacao/guard.py','tests/checkout-era-beauty.dom.js','tests/checkout-language.dom.cjs'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
     if not ok: raise SystemExit(msg)
