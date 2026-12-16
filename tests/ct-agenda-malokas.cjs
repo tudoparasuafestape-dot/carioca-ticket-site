@@ -1,0 +1,101 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const ROOT=path.join(__dirname,'..');
+const origin='https://cariocaticket.com.br', eid='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC';
+const foto='/assets/event-covers/1002495545_15_40r2.jpg';
+const fotoHash='a24e5eda4ad12fb7dca8a0ef70757b3923afaa04fbc452b64389647e1a44a685';
+const abertoAte=Date.parse('2027-02-15T01:00:00Z');
+const orcamento=8000;
+const selector='article[data-event-id="'+eid+'"]';
+const mini='<div id="events-grid"></div><div id="catalog-status"><span id="catalog-status-message"></span><button id="catalog-retry"></button></div><form id="event-search-form"></form><input id="event-search-input"><input id="event-location-input"><button id="clear-event-search"></button><div id="event-search-feedback"></div><div id="event-count"></div><div id="no-events"></div>';
+const svg='<svg xmlns="http://www.w3.org/2000/svg" width="10" height="12"><rect width="10" height="12" fill="blue"/></svg>';
+function envelope(visual){
+ const now=Date.now();
+ return {sucesso:true,versaoModulo:'fixture',eligibilityContract:'CT_PUBLIC_ELIGIBILITY_EXCLUSIVE_V1',temporalVersion:1,
+  temporalEvaluatedAt:new Date(now).toISOString(),serverNow:new Date(now).toISOString(),
+  validUntil:new Date(now+150000).toISOString(),nextTransitionAt:null,total:1,eventos:[{
+   id:eid,nome:'Bloco Malokas Ano 5',visual,temporal:{state:'LEGADO_SEM_FIM',inicioEm:null,fimEm:null,fusoHorario:null,temporalVersion:null}}]};
+}
+function checkTempo(ms){
+  assert.ok(Number.isFinite(ms)&&ms>0&&ms<=orcamento,'Agenda fora do limite: '+ms+' ms (máximo '+orcamento+' ms)');
+}
+async function diagnostico(p){
+  const e=p.locator('#catalog-status');
+  await e.evaluate(el=>el.getAttribute('data-ct-agenda-diagnostic'));
+  const d=await e.evaluate(el=>({fase:el.dataset.ctAgendaDiagnostic,ms:Number(el.dataset.ctAgendaMs),origem:el.dataset.ctAgendaSource,
+    transporte:el.dataset.ctAgendaTransport,backendMs:Number(el.dataset.ctAgendaBackendMs)}));
+  assert.equal(d.fase,'ready');checkTempo(d.ms);return d;
+}
+async function capa(p,espera){
+  const card=p.locator(selector);await card.waitFor({timeout:espera});
+  const img=card.locator('.catalog-photo img');await img.waitFor({timeout:espera});
+  await p.waitForFunction((card)=>{const i=document.querySelector(card+' .catalog-photo img');return i?.complete&&i.naturalWidth>0;}, selector,{timeout:espera});
+  assert.equal(await card.locator('.catalog-image-fallback').isVisible(),false,'Placeholder não pode ficar visível com arte cadastrada');
+  assert.equal(new URL(await img.getAttribute('src'), origin).pathname,foto);
+  assert.ok((await card.locator('a[href^="/checkout/"]').count())>=1,'Malokas sem link de compra');
+}
+async function fixture(browser,visual,gap){
+  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  let gets=0,posts=0;
+  try{
+   await ctx.route('**/*',r=>{
+    const u=new URL(r.request().url());
+    if(u.hostname==='localhost'&&u.pathname==='/')return r.fulfill({contentType:'text/html',body:mini+'<script defer src="/clock.js"></script><script defer src="/catalogo.js"></script>'});
+    if(u.pathname==='/clock.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(process.env.CT_CLOCK||path.join(ROOT,'assets/public-catalog-clock.js'),'utf8')});
+    if(u.pathname==='/catalogo.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(ROOT,'assets/public-event-catalog.js'),'utf8')});
+    if(u.pathname===foto)return r.fulfill({contentType:'image/svg+xml',body:svg});
+    if(u.pathname==='/inexistente.jpg')return r.fulfill({status:404,body:'missing'});
+    if(u.hostname==='script.google.com'&&u.searchParams.get('ctAgendaPublicaRapida')==='1'&&r.request().method()==='GET'){
+      gets++;
+      assert.match(u.searchParams.get('callback'),/^ctAgendaPub_[a-f0-9]{32}$/);
+      return new Promise(resolve=>setTimeout(resolve,gap)).then(()=>r.fulfill({contentType:'text/javascript',
+       body:u.searchParams.get('callback')+'('+JSON.stringify(envelope(visual))+');'}));
+    }
+    if(r.request().method()==='POST')posts++;
+    return r.abort();
+   });
+   const p=await ctx.newPage();p.on('pageerror', e=>console.error('page',e.message));await p.goto('http://localhost:4040/?ct-agenda-diagnostico=1',{waitUntil:'domcontentloaded'});
+   for(const x of [300,1600])assert.doesNotThrow(()=>checkTempo(x));
+   assert.throws(()=>checkTempo(orcamento+1),/fora do limite/);
+   await capa(p,4000).catch(async e=>{console.error({gets,posts},await p.locator('#catalog-status').evaluate(x=>x.outerHTML));throw e;});const d=await diagnostico(p);assert.equal(d.transporte,'direto');
+   assert.equal(gets,1);assert.equal(posts,0);
+  }finally{await ctx.close();}
+}
+async function live(browser){
+ const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,
+  userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+  serviceWorkers:'block',extraHTTPHeaders:{'Cache-Control':'no-cache'}});
+ try{
+  await ctx.route('**/*',r=>{
+   const req=r.request();if(req.method()==='POST'){
+    const u=new URL(req.url()),m=new URLSearchParams(req.postData()||'').get('metodo');
+    if(u.hostname!=='script.google.com'||m!=='ctEventosPublicosListarPROD')return r.abort();
+   }
+   return r.continue();
+  });
+  const p=await ctx.newPage(),t=Date.now();
+  await p.goto(origin+'/?ct-agenda-diagnostico=1&qa='+crypto.randomUUID(),{waitUntil:'domcontentloaded',timeout:15000});
+  await p.waitForFunction(()=>document.querySelector('#catalog-status')?.dataset.ctAgendaDiagnostic==='ready',null,{timeout:orcamento+1000});
+  const d=await diagnostico(p);
+  assert.ok(Date.now()-t<=12000,'Home não ficou pronta em até 12 s incluindo o documento');
+  assert.equal(d.transporte,'direto','Transporte principal caiu para iframe');
+  if(Date.now()<abertoAte){
+   await capa(p,5000);
+   const res=await ctx.request.get(origin+foto);
+   assert.equal(res.status(),200);assert.equal(crypto.createHash('sha256').update(await res.body()).digest('hex'),fotoHash);
+  }
+  if(process.env.CT_EVIDENCIA)await p.screenshot({path:process.env.CT_EVIDENCIA});
+  console.log(JSON.stringify({viewport:'390 × 844, sem sessão e sem Service Worker',total:Date.now()-t,...d,check:'capa cadastral e compra sem efetuar pedido'}));
+ }finally{await ctx.close();}
+}
+(async()=>{
+ const b=await chromium.launch({headless:true,executablePath:process.env.CT_CHROMIUM||undefined,args:['--no-sandbox']});
+ try{
+  if(process.argv.includes('--live'))await live(b);
+  else{
+   await fixture(b,{capaUrl:foto},70);
+   await fixture(b,{capaUrl:'',posterUrl:''},170);
+   await fixture(b,{capaUrl:'https://cdn.example/inexistente.jpg',posterUrl:foto},250);
+   console.log('OK: capa no payload, recuperação de ausência/erro e orçamento mobile.');
+  }
+ }finally{await b.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
