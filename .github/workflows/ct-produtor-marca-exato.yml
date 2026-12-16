@@ -1,7 +1,7 @@
 name: CT - Perfil e marca do produtor
 on:
   push:
-    branches: [main]
+    branches: [main] # reenvio do pacote com diretório explícito
     paths: ['.github/workflows/ct-produtor-marca-exato.yml']
 permissions:
   contents: read
