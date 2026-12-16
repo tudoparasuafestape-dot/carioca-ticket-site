@@ -23,6 +23,36 @@
 <header class="top"><div class="topin"><a class="brand" href="/backoffice/"><img src="/assets/carioca-ticket-icon-192.png" alt="Carioca Ticket"><div><b>Governança de Eventos</b><small>Backoffice Master</small></div></a><a class="btn" href="/backoffice/">Voltar ao Backoffice</a></div></header>
 <main class="wrap">
 <section class="hero"><div class="ey">Risco e publicação</div><h1>Eventos novos antes das vendas</h1><p>Analise eventos governados. Aprovar esta etapa não publica vendas; apenas libera o gate administrativo para que o produtor publique depois que todos os demais requisitos estiverem prontos.</p><div class="safe">Sem cobrança · sem publicação automática · eventos legados preservados</div></section>
+<details id="ctMasterFechamentos" class="panel" style="padding:1rem;margin-block:1rem">
+ <summary>Fechamentos oficiais por evento</summary>
+ <p>Registre da fonte oficial e revise antes de liberar a consulta. Isso não libera repasse ou saldo. Campos vazios ficam indisponíveis; use 0 somente se constar na fonte.</p>
+ <label>Ambiente do registro <select id="ctFmModo"><option value="REAL">Fechamento oficial</option><option value="TESTE">TESTE · evento fictício sem vendas</option></select></label>
+ <label id="ctFmEventoLabel">Evento na fila <select id="ctFmEvento"><option value="">Selecione</option></select></label>
+ <p id="ctFmEscopo" role="status"></p>
+ <form id="ctFmForm" hidden>
+  <fieldset id="ctFmCampos" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.65rem">
+   <legend>Dados do documento</legend>
+   <label>Ato <input name="ato" maxlength="130" required placeholder="FECHAMENTO-…"></label>
+   <label>Referência do documento <input name="documento" maxlength="250" required></label>
+   <label>Revisão na fonte <input name="revisaoFonte" maxlength="80" required></label>
+   <label>Ingressos confirmados <input name="confirmados" inputmode="numeric"></label>
+   <label>Ingressos cancelados <input name="cancelados" inputmode="numeric"></label>
+   <label>Vendas brutas (R$) <input name="brutoCentavos" inputmode="decimal" placeholder="0,00"></label>
+   <label>Taxas (R$) <input name="taxasCentavos" inputmode="decimal" placeholder="0,00"></label>
+   <label>Descontos (R$) <input name="descontosCentavos" inputmode="decimal" placeholder="0,00"></label>
+   <label>Líquido conciliado (R$) <input name="liquidoCentavos" inputmode="decimal" placeholder="0,00"></label>
+  </fieldset>
+  <label id="ctFmSubLabel" hidden><input id="ctFmSub" type="checkbox"> Substituir o registro ainda não liberado</label>
+  <button id="ctFmRegistrar" type="submit" class="btn">Registrar para conferência</button>
+ </form>
+ <div id="ctFmRevisao"></div>
+ <div id="ctFmConfirmacao" hidden>
+  <label><input type="checkbox" id="ctFmConfirmo"> Conferi o documento e esta revisão. Liberar só a consulta, sem repasse.</label>
+  <button id="ctFmLiberar" type="button" class="btn">Liberar fechamento para consulta</button>
+ </div>
+ <div id="ctFmProva"></div>
+ <p id="ctFmStatus" role="status" aria-live="polite"></p>
+</details>
 <details id="ctMasterTotais" class="panel" style="padding:1rem;margin-block:1rem">
  <summary>Totais oficiais por produtor</summary>
  <p>Escopo: eventos da fila Master, no período do evento. Valores ausentes não entram na soma; bruto não é repasse. Cada consulta tem registro de auditoria.</p>
@@ -64,7 +94,7 @@ function $(id){return document.getElementById(id)}
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function readSession(){try{var raw=sessionStorage.getItem(STORAGE)||localStorage.getItem(STORAGE),d=raw?JSON.parse(raw):null;if(!d||!d.token)return null;if(d.expiraEm&&Date.parse(d.expiraEm)<=Date.now())return null;return d}catch(_){return null}}
 function cleanup(id){var p=pending[id];if(!p)return null;delete pending[id];clearTimeout(p.timer);try{p.frame.remove();p.form.remove()}catch(_){}return p}
-function rpc(method,args){return new Promise(function(resolve,reject){var id='GOVEVT-'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random()),name='govevt_'+id.replace(/[^A-Za-z0-9_]/g,''),frame=document.createElement('iframe'),form=document.createElement('form');frame.name=name;frame.style.display='none';form.method='POST';form.action=APP;form.target=name;form.style.display='none';function add(k,v){var x=document.createElement('input');x.type='hidden';x.name=k;x.value=String(v==null?'':v);form.appendChild(x)}add('ctMinhaCariocaAction','portalRpc');add('ctMinhaCariocaRequestId',id);add('metodo',method);add('argsJson',JSON.stringify(args||[]));document.body.append(frame,form);pending[id]={frame:frame,form:form,financeiro:(method==='ctFinPortalV2MasterLerConferenciaPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'||method==='ctMasterTotaisProdutorPROD'),resolve:resolve,reject:reject,timer:setTimeout(function(){var p=cleanup(id);if(p)p.reject(new Error('A operação demorou mais do que o esperado.'))},(method==='ctEventoGovernancaMasterListarPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'||method==='ctMasterTotaisProdutorPROD')?120000:45000)};form.submit()})}
+function rpc(method,args){return new Promise(function(resolve,reject){var id='GOVEVT-'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random()),name='govevt_'+id.replace(/[^A-Za-z0-9_]/g,''),frame=document.createElement('iframe'),form=document.createElement('form');frame.name=name;frame.style.display='none';form.method='POST';form.action=APP;form.target=name;form.style.display='none';function add(k,v){var x=document.createElement('input');x.type='hidden';x.name=k;x.value=String(v==null?'':v);form.appendChild(x)}add('ctMinhaCariocaAction','portalRpc');add('ctMinhaCariocaRequestId',id);add('metodo',method);add('argsJson',JSON.stringify(args||[]));document.body.append(frame,form);pending[id]={frame:frame,form:form,financeiro:(method==='ctFinPortalV2MasterLerConferenciaPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'||method==='ctMasterTotaisProdutorPROD'||method==='ctFechamentosMasterPROD'),resolve:resolve,reject:reject,timer:setTimeout(function(){var p=cleanup(id);if(p)p.reject(new Error('A operação demorou mais do que o esperado.'))},(method==='ctEventoGovernancaMasterListarPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'||method==='ctMasterTotaisProdutorPROD'||method==='ctFechamentosMasterPROD')?120000:45000)};form.submit()})}
 window.addEventListener('message',function(ev){if(ev.origin!=='https://script.google.com'&&!/\.googleusercontent\.com$/.test(ev.origin||''))return;var x=ev.data;if(!x||x.ctMinhaCariocaPost!==true||!x.id||!pending[x.id])return;
  var current=pending[x.id];
  if(current.financeiro){
@@ -104,7 +134,7 @@ async function ctRepConsultar(){
          typeof i.impressao!=='string'||!/^[a-f0-9]{64}$/.test(i.impressao))throw Error();
       diff.add(i.eventoId);
       const pronto=i.status==='REPASSE_EM_REVISAO';
-      if(pronto?(!n(i.brutoComercialCentavos)||i.origem!=='INDICE_OFICIAL_DE_FECHAMENTOS'||
+      if(pronto?(!(i.brutoComercialCentavos===null||n(i.brutoComercialCentavos))||i.origem!=='INDICE_OFICIAL_DE_FECHAMENTOS'||
          typeof i.ato!=='string'||!/^FECHAMENTO-[A-Z0-9_-]{3,150}$/.test(i.ato)||
          typeof i.revisao!=='string'||!/^CONFERENCIA-[a-f0-9]{64}$/.test(i.revisao)):
          (i.brutoComercialCentavos!==null||i.ato!==null||i.revisao!==null||i.origem!==null))throw Error();
@@ -113,9 +143,10 @@ async function ctRepConsultar(){
       receipt.setAttribute('role','status');
       row.append(txt('strong',i.nome),
         txt('p',pronto?'Repasse em revisão':'Sem fechamento oficial verificável. Pendente.'),
-        txt('p','Bruto comercial no fechamento: '+(pronto?brl.format(i.brutoComercialCentavos/100):'indisponível')+
+        txt('p','Bruto comercial no fechamento: '+(n(i.brutoComercialCentavos)?brl.format(i.brutoComercialCentavos/100):'indisponível')+
           ' · Valor do repasse: indisponível.'));
       if(pronto)row.append(txt('p','Índice oficial: '+i.ato+' · revisão '+i.revisao));
+      if(i.fechamentoOficial)row.append(txt('p',fmValores(i.fechamentoOficial)),txt('p','Documento '+i.fechamentoOficial.documento+' · revisão da fonte '+i.fechamentoOficial.revisaoFonte));
       audit.onclick=async()=>{
         if(audit.disabled||!ctRepAtivo(token,seq))return;
         audit.disabled=true;receipt.textContent='Registrando somente a conferência…';
@@ -185,7 +216,7 @@ async function avisoCarregar(){
       typeof n.lida!=='boolean'||typeof n.id!=='string'||!(/^[a-f0-9]{64}$/.test(n.id))||ids.has(n.id)||!ids.add(n.id)||
       typeof n.eventoId!=='string'||!/^EVT-[A-Z0-9_-]{3,150}$/.test(n.eventoId)||
       (n.tipo==='SEM_FECHAMENTO_OFICIAL'?(n.ato!==null||n.revisao!==null):
-        (n.tipo!=='PENDENCIA_MASTER_REPASSE'||!/^FECHAMENTO-[A-Z0-9_-]{3,150}$/.test(n.ato)||
+        (!['PENDENCIA_MASTER_REPASSE','LIQUIDO_CONCILIADO_REGISTRADO'].includes(n.tipo)||!/^FECHAMENTO-[A-Z0-9_-]{3,150}$/.test(n.ato)||
          !/^CONFERENCIA-[a-f0-9]{64}$/.test(n.revisao)))))throw Error();
     let faltam=r.avisos.filter(n=>!n.lida).length;
     const resumo=()=>{avisoStatus.textContent=r.avisos.length?faltam+' não lidos · '+r.avisos.length+' avisos da fila'+
@@ -195,6 +226,7 @@ async function avisoCarregar(){
       const row=avisoTexto('li',''), estado=avisoTexto('p',n.lida?'Lida':'Não lida');
       row.className='note';row.style.overflowWrap='anywhere';
       const label=n.tipo==='SEM_FECHAMENTO_OFICIAL'?'Sem fechamento oficial verificável. Valor indisponível.':
+        n.tipo==='LIQUIDO_CONCILIADO_REGISTRADO'?'Valor líquido conciliado registrado na fonte oficial. Isso não libera repasse.':
         'Repasse em revisão: o Master ainda precisa do valor líquido conciliado.';
       const link=avisoTexto('a','Abrir item da fila');link.className='btn';
       link.href='?filaEvento='+encodeURIComponent(n.eventoId)+'#ctRepFila';
@@ -238,7 +270,7 @@ window.addEventListener('storage',e=>{if(!e.key||e.key===STORAGE)avisoLimpar();}
 const tmBox=$('ctMasterTotais'), tmForm=$('ctMasterTotaisForm'), tmOut=$('ctMasterTotaisResultados'), tmMsg=$('ctMasterTotaisStatus'), tmSubmit=$('ctMasterTotaisConsultar'), tmProd=$('ctMasterTotaisProdutor');
 let tmSeq=0;
 const tmCampos=Object.freeze({confirmados:'Ingressos confirmados',cancelados:'Ingressos cancelados',
-  brutoCentavos:'Vendas brutas comerciais',liquidoCentavos:'Líquido de repasse'});
+  brutoCentavos:'Vendas brutas comerciais',liquidoCentavos:'Líquido conciliado (sem repasse)'});
 function tmLimpar(){
   ++tmSeq;tmOut.replaceChildren();tmMsg.textContent='';tmSubmit.disabled=false;
 }
@@ -293,7 +325,7 @@ async function tmConsultar(){
         const d=tmElem('details','');d.append(tmElem('summary','Origem e revisão por evento'));
         for(const f of g.fontes){
           const p=tmElem('p',f.nome+(f.dia?' · '+f.dia.split('-').reverse().join('/'):'')+
-            ' · Índice oficial de fechamentos · '+f.ato+' · '+f.revisao+'. '+
+            ' · Índice oficial de fechamentos · '+f.ato+' · '+f.revisao+(f.documento?' · Documento '+f.documento+' · Revisão da fonte '+f.revisaoFonte:'')+'. '+
             Object.entries(tmCampos).map(([k,label])=>label+': '+format(k,f.valores[k])).join(' · '));
           d.append(p);
         }
@@ -315,6 +347,132 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
 window.addEventListener('pagehide',tmLimpar);
 window.addEventListener('storage',e=>{if(!e.key||e.key===STORAGE){tmLimpar();tmProd.replaceChildren(new Option('Todos os produtores',''));}});
 
+const fmBox=$('ctMasterFechamentos'),fmModo=$('ctFmModo'),fmEvt=$('ctFmEvento'),fmForm=$('ctFmForm'),fmMsg=$('ctFmStatus');
+const fmCampos={confirmados:'Confirmados',cancelados:'Cancelados',brutoCentavos:'Vendas brutas',taxasCentavos:'Taxas',
+  descontosCentavos:'Descontos',liquidoCentavos:'Líquido conciliado'};
+const fmBRL=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const fmVal=(k,v)=>Number.isSafeInteger(v)&&v>=0?(k.endsWith('Centavos')?fmBRL.format(v/100):String(v)):'indisponível';
+const fmId=(v,p)=>typeof v==='string'&&new RegExp('^'+p+'-[A-Z0-9_-]{3,119}$').test(v);
+let fmSeq=0,fmItens=[],fmBase=null,fmPronto=false,fmPedido=null,fmContexto=null;
+function fmNode(tag,txt){const e=document.createElement(tag);e.textContent=txt;return e;}
+function fmLimpar(){
+  ++fmSeq;fmBase=null;fmPronto=false;fmPedido=null;fmContexto=null;
+  fmForm.reset();fmForm.hidden=true;$('ctFmCampos').disabled=false;$('ctFmRegistrar').disabled=false;
+  $('ctFmConfirmacao').hidden=true;$('ctFmConfirmo').checked=false;$('ctFmLiberar').disabled=false;
+  $('ctFmSubLabel').hidden=true;$('ctFmRevisao').replaceChildren();$('ctFmProva').replaceChildren();fmMsg.textContent='';
+}
+function fmAtivo(t,n){return fmBox.open&&fmSeq===n&&document.visibilityState==='visible'&&!!t&&t===state.session?.token&&t===readSession()?.token;}
+function fmAlvo(){
+  if(fmModo.value==='TESTE')return {modo:'TESTE',evento:'EVT-QA-FECHAMENTO-MASTER',produtor:'PROD-QA-FECHAMENTO-MASTER'};
+  const i=fmItens.find(x=>x.evento===fmEvt.value);
+  return i?{modo:'REAL',evento:i.evento,produtor:i.produtor}:null;
+}
+function fmValores(v){return Object.entries(fmCampos).map(([k,label])=>label+': '+fmVal(k,v?.[k])).join(' · ');}
+function fmRender(r){
+  if(r?.ok!==true||r.modo!==fmModo.value)throw Error();
+  const ult=r.registro, liberado=r.liberado;
+  for(const x of [ult,liberado].filter(Boolean))
+    if(!/^CONFERENCIA-[a-f0-9]{64}$/.test(x.revisao)||!fmId(x.operador,'USR')||!Number.isSafeInteger(x.em)||!x.valores||
+      x.evento!==fmContexto.evento||x.produtor!==fmContexto.produtor||x.modo!==fmContexto.modo)throw Error();
+  fmBase=ult?.revisao??null;
+  const out=$('ctFmRevisao'), data=v=>new Date(v).toLocaleString('pt-BR',{timeZone:'America/Recife'});
+  const bloco=(txt,x)=>{
+    out.append(fmNode('h3',txt),fmNode('p',fmValores(x.valores)),fmNode('p','Ato '+x.valores.ato+' · Documento '+x.valores.documento+
+      ' · Revisão da fonte '+x.valores.revisaoFonte+' · '+x.revisao),
+      fmNode('p',(x.estado==='LIBERADO'?'Liberado':'Registrado')+' por '+x.operador+' em '+data(x.em)+' (Recife).'));
+    if(x.estado==='LIBERADO')out.append(fmNode('p','Registro original por '+x.registradoPor+' em '+data(x.registradoEm)+' (Recife).'));
+  };
+  out.replaceChildren();
+  if(liberado)bloco('Fechamento liberado para consulta',liberado);
+  if(ult?.estado==='REGISTRADO')bloco('Registro aguardando liberação',ult);
+  if(!ult)out.append(fmNode('p','Sem registro neste fluxo. Fechamentos legados continuam na fila.'));
+  $('ctFmConfirmacao').hidden=ult?.estado!=='REGISTRADO';
+  $('ctFmConfirmo').checked=false;
+  $('ctFmSubLabel').hidden=ult?.estado!=='REGISTRADO';
+  fmForm.reset();fmForm.hidden=false;fmPronto=true;
+  if(r.modo==='TESTE'){
+    fmForm.elements.ato.placeholder='FECHAMENTO-TESTE-…';
+    const p=r.prova,v=$('ctFmProva');
+    const m=p?.total?.produtores?.[0]?.metricas;
+    v.replaceChildren(fmNode('h3','Prévia isolada · TESTE · fora das consultas reais'),
+      fmNode('p','Fila: '+(p?.fila?.fechamentoOficial?'documento liberado para consulta':'sem fechamento liberado')+
+        ' · líquido '+fmVal('liquidoCentavos',p?.fila?.fechamentoOficial?.liquidoCentavos)+' · valor de repasse indisponível.'),
+      fmNode('p','Central: '+(p?.avisos?.[0]?.tipo==='LIQUIDO_CONCILIADO_REGISTRADO'?'líquido conciliado registrado':
+        p?.fila?.fechamentoOficial?'líquido pendente':'fechamento indisponível')),
+      fmNode('p','Carteira: '+fmVal('confirmados',p?.carteira?.confirmados)+' confirmados · '+fmVal('cancelados',p?.carteira?.cancelados)+' cancelados.'),
+      fmNode('p','Total por produtor: '+fmValores(Object.fromEntries(Object.keys(fmCampos).map(k=>[k,m?.[k]?.total])))));
+  }else fmForm.elements.ato.placeholder='FECHAMENTO-…';
+}
+async function fmEscolher(){
+  fmLimpar();const c=fmAlvo(),t=state.session?.token,s=fmSeq;
+  $('ctFmEventoLabel').hidden=fmModo.value==='TESTE';
+  $('ctFmEscopo').textContent=fmModo.value==='TESTE'?'TESTE · Não alimenta valores, notificações ou consultas reais.':'';
+  if(!c||!fmAtivo(t,s))return;
+  fmContexto=c;fmMsg.textContent='Carregando histórico…';
+  try{const r=await rpc('ctFechamentosMasterPROD',[t,{acao:'LER',...c}]);
+    if(!fmAtivo(t,s))return;fmRender(r);fmMsg.textContent='';
+  }catch(_){if(fmAtivo(t,s))fmMsg.textContent='Histórico indisponível ou evento sem vínculo autorizado.';}
+}
+async function fmAbrir(){
+  fmLimpar();fmItens=[];fmEvt.replaceChildren(new Option('Selecione',''));
+  const t=state.session?.token,s=fmSeq;
+  if(!fmAtivo(t,s))return;
+  if(fmModo.value==='TESTE'){fmEscolher();return;}
+  fmMsg.textContent='Carregando eventos da fila…';
+  try{
+    const r=await rpc('ctFechamentosMasterPROD',[t,{acao:'OPCOES'}]);
+    if(!fmAtivo(t,s))return;
+    if(r?.ok!==true||!Array.isArray(r.itens)||r.itens.length>5200||!r.itens.every(i=>fmId(i.evento,'EVT')&&fmId(i.produtor,'PROD')&&typeof i.nome==='string'))throw Error();
+    fmItens=r.itens.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+    for(const i of fmItens)fmEvt.append(new Option(i.nome+' · '+i.evento,i.evento));
+    fmMsg.textContent=r.recorteLimitado?'A origem informa cobertura parcial da fila.':'';
+  }catch(_){if(fmAtivo(t,s))fmMsg.textContent='Não foi possível consultar a fila do Master.';}
+}
+function fmNumero(s,cent){
+  s=s.trim();if(!s)return null;
+  if(!(cent?/^\d{1,11}([,.]\d{1,2})?$/:/^\d{1,12}$/).test(s))throw Error('Use números não negativos, sem separador de milhar.');
+  const [a,b='']=s.split(/[,.]/), v=cent?Number(a)*100+Number(b.padEnd(2,'0')):Number(a);
+  if(!Number.isSafeInteger(v)||v>1e12)throw Error('Valor fora do limite aceito.');
+  return v;
+}
+const fmErros={CAMPOS_INVALIDOS:'Campos inválidos.',ATO_INVALIDO:'Use um identificador no formato FECHAMENTO-…',
+  FONTE_OBRIGATORIA:'Preencha documento e revisão da fonte.',MODO_INCOMPATIVEL:'Use FECHAMENTO-TESTE-… somente no teste.',
+  VALOR_INVALIDO:'Informe pelo menos um número documentado.',CONCILIACAO_DIVERGENTE:'Bruto, descontos, taxas e líquido não conciliam. Confira a fonte.',
+  REVISAO_DESATUALIZADA:'A revisão mudou. Selecione novamente o evento para atualizar.',RASCUNHO_EM_REVISAO:'Confirme a substituição do registro pendente.',
+  REGISTRO_NAO_LIBERAVEL:'Não há registro válido para esta revisão.',REFERENCIA_JA_LIBERADA:'Este ato e revisão da fonte já foram liberados.',
+  TRILHA_CHEIA:'Trilha no limite. Nenhuma escrita foi feita.',TENTE_NOVAMENTE:'Master ocupado. Tente novamente.'};
+async function fmGravar(acao){
+  const t=state.session?.token,s=fmSeq;
+  if(!fmPronto||!fmContexto||!fmAtivo(t,s))return;
+  let q={acao,...fmContexto,base:fmBase};
+  try{
+    if(acao==='REGISTRAR'){
+      const v={};for(const k of ['ato','documento','revisaoFonte'])v[k]=fmForm.elements[k].value.trim();
+      for(const k of Object.keys(fmCampos))v[k]=fmNumero(fmForm.elements[k].value,k.endsWith('Centavos'));
+      q.valores=v;q.substituir=$('ctFmSub').checked;
+    }else{if(!$('ctFmConfirmo').checked){fmMsg.textContent='Confirme a revisão antes de liberar.';return;}q.confirmar=true;}
+    const key=JSON.stringify(q);if(fmPedido?.key!==key)fmPedido={key,id:crypto.randomUUID()};
+    q.acaoId=fmPedido.id;
+  }catch(e){fmMsg.textContent=e.message;return;}
+  fmPronto=false;fmMsg.textContent='Registrando na trilha…';$('ctFmCampos').disabled=true;
+  $('ctFmRegistrar').disabled=true;$('ctFmLiberar').disabled=true;
+  try{
+    const r=await rpc('ctFechamentosMasterPROD',[t,q]);if(!fmAtivo(t,s))return;
+    if(!r?.ok){fmMsg.textContent=fmErros[r?.codigo]||'Operação não confirmada. Confira o histórico antes de prosseguir.';return;}
+    fmRender(r);fmPedido=null;fmMsg.textContent=(acao==='LIBERAR'?'Consulta liberada. Nenhum repasse executado.':'Registro salvo para conferência.')+' Comprovante: '+r.comprovante;
+    if(q.modo==='REAL'&&acao==='LIBERAR'){if(boxRep.open)ctRepConsultar();if(avisoBox.open)avisoCarregar();if(tmBox.open)tmConsultar();}
+  }catch(_){if(fmAtivo(t,s))fmMsg.textContent='Sem resposta confirmada. Repita a mesma ação ou consulte o histórico.';}
+  finally{if(fmAtivo(t,s)){fmPronto=true;$('ctFmCampos').disabled=false;$('ctFmRegistrar').disabled=false;$('ctFmLiberar').disabled=false;}}
+}
+fmBox.addEventListener('toggle',()=>{if(fmBox.open)fmAbrir();else{fmLimpar();fmItens=[];fmEvt.replaceChildren(new Option('Selecione',''));}});
+fmModo.addEventListener('change',()=>{if(fmModo.value==='REAL'){ $('ctFmEventoLabel').hidden=false;$('ctFmEscopo').textContent='';fmAbrir();}else fmEscolher();});
+fmEvt.addEventListener('change',fmEscolher);
+fmForm.addEventListener('submit',e=>{e.preventDefault();fmGravar('REGISTRAR');});
+$('ctFmLiberar').addEventListener('click',()=>fmGravar('LIBERAR'));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'){fmLimpar();fmItens=[];fmEvt.replaceChildren(new Option('Selecione',''));}else if(fmBox.open)fmAbrir();});
+window.addEventListener('pagehide',fmLimpar);
+window.addEventListener('storage',e=>{if(!e.key||e.key===STORAGE){fmLimpar();fmItens=[];fmEvt.replaceChildren(new Option('Selecione',''));}});
+
 function toast(t){$('toast').textContent=String(t||'');$('toast').classList.remove('hidden');setTimeout(function(){$('toast').classList.add('hidden')},4200)}
 function label(s){s=String(s||'').toUpperCase();return s.replace('PENDENTE_ANALISE','PENDENTE').replace('EM_ANALISE','EM ANÁLISE')}
 function badge(s){s=String(s||'').toUpperCase();return s==='APROVADO'?'ok':s==='BLOQUEADO'?'bad':'warn'}
@@ -331,6 +489,7 @@ async function load(){
     if(pedido&&/^EVT-[A-Z0-9_-]{3,150}$/.test(pedido))avisoIrFila(pedido);
     else if(location.hash==='#ctRepAvisos')avisoBox.open=true;
     else if(location.hash==='#ctMasterTotais')tmBox.open=true;
+    else if(location.hash==='#ctMasterFechamentos')fmBox.open=true;
   }
  }catch(e){if($('app').classList.contains('hidden'))$('gateText').textContent=e&&e.message?e.message:String(e);else toast(e&&e.message?e.message:String(e))}
  finally{state.busy=false;$('refresh').disabled=false}
