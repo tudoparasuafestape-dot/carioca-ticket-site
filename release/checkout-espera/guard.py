@@ -9,7 +9,7 @@ ART=17004546327
 ZIP='66ee51970b5a64257244a19ed459d178ea73923b2746e16e44f56dfe74beba82'
 AFTER={'checkout/index.html': '081193647d0da77b1127f5f49bffc30a4d5612c311cd981edeca4deafab3bee2', 'checkout-v2/index.html': '1cafa4c249b0c8aa07b4219d3d57088ca8af586fe4d1571069b3f912e1c154ca', 'sw.js': 'c391e6be72803e635a2c8fb5f7ba354e35199cf5a6bcbf84a2235c95bd8341e8'}
 BEFORE={'checkout/index.html': 'c041643710f3060a73e7ab6219da54e75849aa83532e35b95a0b24960a0a38f9', 'checkout-v2/index.html': 'ed126d125125fcf06b1f80db0fc8fc358920e9ea771ee8f5b46469a93ed94542', 'sw.js': '32ca4ac7ccf96dd2cb71f3d081895c7dd42eab2b2b604b23daef36bc36512019'}
-CHANGES=set(AFTER)|{'.github/workflows/ct-checkout-espera-exata.yml','release/checkout-espera/guard.py','release/checkout-espera/README.md'}
+CHANGES=set(AFTER)|{'tests/checkout_gratuito_contract.py','.github/workflows/ct-checkout-espera-exata.yml','release/checkout-espera/guard.py','release/checkout-espera/README.md'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
     if not ok: raise SystemExit(msg)
