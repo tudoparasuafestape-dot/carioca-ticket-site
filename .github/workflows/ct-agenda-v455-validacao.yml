@@ -1,0 +1,22 @@
+name: CT - Validação móvel somente leitura da agenda renovada
+on:
+  push:
+    branches: ['qa/agenda-warm-v455-20261216']
+    paths: ['.github/workflows/ct-agenda-v455-validacao.yml']
+permissions:
+  contents: read
+jobs:
+  agenda-readonly:
+    if: github.repository == 'tudoparasuafestape-dot/carioca-ticket-site' && github.ref == 'refs/heads/qa/agenda-warm-v455-20261216'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Cinco recargas sem cache, sem sessão e sem transações
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ct-agenda" --no-audit --no-fund --ignore-scripts playwright@1.51.1
+          "$RUNNER_TEMP/ct-agenda/node_modules/.bin/playwright" install chromium --with-deps
+          export NODE_PATH="$RUNNER_TEMP/ct-agenda/node_modules"
+          node tests/ct-agenda-v455-mobile.cjs --live
