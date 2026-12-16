@@ -130,6 +130,7 @@ async function live(browser,candidate=false, enforce=true){
     sample[candidate?'candidata':'publicada'].push(await live(b,candidate,false));
    }catch(e){sample[candidate?'candidata':'publicada'].push({erro:e.message.slice(0,150)});}
    console.log('A/B: '+JSON.stringify(sample));
+   for(const d of sample.candidata){assert.ok(!d.erro,d.erro);checkTempo(d.ms);assert.ok(d.pagina<=12000,'Home acima de 12 s');}
   }
   else{
    await fixture(b,{capaUrl:foto},310,false);
