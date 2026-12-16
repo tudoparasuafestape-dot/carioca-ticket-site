@@ -890,6 +890,10 @@
       case 'ctEventosCadastroSeguroContextoPROD':
         return {method:'ctEventosOperacionalContextoCadastroSeguraPROD',args:[token]};
 
+      case 'ctGeoPortalEnderecoPROD':
+        if(args.length!==1)throw new Error('GEO_ARGUMENTOS');
+        return {method:method,args:[token,args[0]]};
+
       case 'ctEventosCadastroSeguroCriarPROD':
         return {method:'ctEventosOperacionalCriarSeguraPROD',args:[token,args[0]||{}]};
 
@@ -2188,6 +2192,7 @@
             '<button class="botao botao-secundario" type="button" data-ct-attach-cover="' + escaparAtributo(evento.id) + '">Anexar capa</button>' +
             '<button class="botao botao-secundario" type="button" data-approved-event-cover="' + escaparAtributo(evento.id) + '">Escolher capa</button>' +
             (evento.id === 'EVT-23112026-ERA-BEAUTY-EAC4B673' ? '<button class="botao botao-secundario" type="button" data-era-approved-visual="EVT-23112026-ERA-BEAUTY-EAC4B673">Aplicar visual aprovado do ERA</button>' : '') +
+            '<button class="botao botao-secundario" type="button" data-ct-geo-endereco="' + escaparAtributo(evento.id) + '">Editar endereço</button>' +
             botaoAtivar +
             '<button class="botao botao-secundario" type="button" onclick="abrirModalidadeEvento(\'' +
               escaparAtributo(evento.id) +
@@ -3238,6 +3243,12 @@
               true
             );
 
+            if(resposta.geo){
+              mostrarMensagemCadastro('Rascunho salvo. '+ctGeoMensagem(resposta.geo),true);
+              carregarEventos();
+              return;
+            }
+
             setTimeout(
               function() {
                 document
@@ -3881,5 +3892,98 @@
   </script>
   <script src="/assets/event-cover-picker.js?v=20261028a"></script>
   <script src="/assets/era-approved-visual.js?v=20261008-category"></script>
+  <script src="/assets/event-directions.js"></script>
+  <dialog id="ctGeoDialog" aria-labelledby="ctGeoTitle">
+    <form id="ctGeoForm" class="form-grid">
+      <h2 id="ctGeoTitle">Local e endereço do evento</h2>
+      <p id="ctGeoFeedback" role="status" aria-live="polite"></p>
+      <label>Nome do local <input name="local" maxlength="160" required></label>
+      <label>Endereço <input name="endereco" maxlength="240" placeholder="Rua, número – bairro" required></label>
+      <label>Cidade <input name="cidade" maxlength="90" required></label>
+      <label>UF <input name="uf" maxlength="2" minlength="2" required></label>
+      <div><button class="botao botao-verde" type="submit">Salvar endereço</button>
+      <button class="botao botao-secundario" id="ctGeoClose" type="button">Fechar</button></div>
+      <fieldset id="ctGeoManual" hidden>
+        <legend>Ajustar o pino manualmente</legend>
+        <p>Confira o local no mapa e informe o ponto de entrada ou desembarque.</p>
+        <label>Latitude <input name="latitude" inputmode="decimal" maxlength="20"></label>
+        <label>Longitude <input name="longitude" inputmode="decimal" maxlength="20"></label>
+        <button class="botao botao-secundario" id="ctGeoConfirm" type="button">Confirmar pino</button>
+      </fieldset>
+      <nav id="ctGeoPreview" aria-label="Prévia dos destinos"></nav>
+    </form>
+  </dialog>
+  <script>
+  function ctGeoMensagem(g) {
+    if(!g)return '';
+    const mensagens={AMBIGUO:'O endereço aponta para mais de um local.', SEM_COBERTURA:'O endereço está fora da cobertura atual.',
+      AJUSTAR_PINO:'Confira rua, número e bairro.', NAO_ENCONTRADO:'O endereço exato não foi encontrado.',
+      BUSCA_INDISPONIVEL:'A consulta de coordenadas está indisponível.', BUSCA_PENDENTE:'A consulta de coordenadas está pendente.',
+      ENDERECO_MUDOU:'O endereço mudou. Abra a edição novamente.', PENDENTE:'Salve o endereço para consultar as coordenadas.'};
+    if(g.estado==='AUTOMATICO'||g.estado==='MANUAL')return (g.estado==='AUTOMATICO'?'Pino salvo automaticamente (IBGE). ':'Pino manual preservado. ')+g.latitude+', '+g.longitude;
+    return (mensagens[g.estado]||'Confira o endereço.')+' Você pode ajustar o pino manualmente.';
+  }
+  document.addEventListener('DOMContentLoaded',function(){
+    const dialog=document.getElementById('ctGeoDialog'), form=document.getElementById('ctGeoForm');
+    const feedback=document.getElementById('ctGeoFeedback'), manual=document.getElementById('ctGeoManual');
+    const links=document.getElementById('ctGeoPreview'), save=form.querySelector('[type="submit"]');
+    const close=document.getElementById('ctGeoClose'), pin=document.getElementById('ctGeoConfirm');
+    const fields=['local','endereco','cidade','uf'];
+    let id='',rev='',seq=0;
+    function rpc(payload){
+      let gen=++seq;
+      feedback.textContent=payload.acao==='ler'?'Lendo endereço…':'Salvando…';save.disabled=true;pin.disabled=true;
+      window.google.script.run.withSuccessHandler(function(r){
+        if(gen!==seq||!dialog.open)return;
+        pin.disabled=false;
+        if(!r||!r.sucesso||!r.evento||r.evento.id!==id){feedback.textContent='Não foi possível ler ou salvar este endereço.';save.disabled=!rev;return;}
+        rev=r.revisao;save.disabled=false;
+        fields.forEach(k=>form.elements[k].value=r.evento[k]||'');
+        let g=r.geo||{}, valid=['AUTOMATICO','MANUAL'].includes(g.estado)&&Number.isFinite(g.latitude)&&Number.isFinite(g.longitude);
+        feedback.textContent=ctGeoMensagem(g);
+        links.replaceChildren();
+        manual.hidden=valid;
+        if(valid&&window.CTRideLocation){
+          const evento=r.evento, ll=encodeURIComponent(g.latitude+','+g.longitude);
+          const registered=window.CTRideLocation;
+          const record={eventId:id,addressKey:registered.signature(evento),latitude:g.latitude,longitude:g.longitude,
+            method:g.estado==='MANUAL'?'confirmed':'geocoded',label:g.label};
+          const uber=registered.uberUrl(evento,id,record);
+          for(const [name,url] of [['Google Maps','https://www.google.com/maps/dir/?api=1&destination='+ll],
+            ['Uber',uber],['Waze','https://waze.com/ul?ll='+ll+'&navigate=yes']]){
+            if(!url)continue;
+            const a=document.createElement('a');a.textContent=name;a.href=url;a.target='_blank';a.rel='noopener noreferrer';
+            links.append(a,document.createTextNode(' '));
+          }
+        }
+        if(payload.acao!=='ler'&&typeof carregarEventos==='function')carregarEventos();
+      }).withFailureHandler(function(err){
+        if(gen!==seq||!dialog.open)return;
+        pin.disabled=false;save.disabled=!rev;
+        feedback.textContent=/GEO_ENDERECO_MUDOU/.test(String(err&&err.message))?
+          'Alguém salvou outra versão. Feche e reabra a edição.':'Não foi possível salvar ou ler este endereço com a sessão atual.';
+      }).ctGeoPortalEnderecoPROD(payload);
+    }
+    document.addEventListener('click',function(e){
+      const b=e.target.closest('button[data-ct-geo-endereco]'); if(!b)return;
+      id=b.dataset.ctGeoEndereco;rev='';form.reset();manual.hidden=true;links.replaceChildren();dialog.showModal();
+      rpc({acao:'ler',eventoId:id});
+    });
+    form.addEventListener('submit',function(e){
+      e.preventDefault();if(!rev)return;
+      const values=Object.fromEntries(fields.map(k=>[k,form.elements[k].value]));
+      rpc(Object.assign({acao:'salvar',eventoId:id,revisao:rev},values));
+    });
+    function number(s){return /^-?\d{1,3}(?:[.,]\d{1,12})?$/.test(s.trim())?Number(s.trim().replace(',','.')):NaN;}
+    pin.addEventListener('click',function(){
+      const latitude=number(form.elements.latitude.value),longitude=number(form.elements.longitude.value);
+      if(!rev||!Number.isFinite(latitude)||!Number.isFinite(longitude)){feedback.textContent='Informe latitude e longitude válidas.';return;}
+      rpc({acao:'confirmarPino',eventoId:id,revisao:rev,latitude,longitude});
+    });
+    close.addEventListener('click',()=>dialog.close());
+    dialog.addEventListener('close',()=>{seq++; rev='';});
+  });
+  </script>
+
 </body>
 </html>

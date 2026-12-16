@@ -35,6 +35,9 @@
   function resolve(event, requestedId) {
     if (!event || typeof event !== 'object') return null;
     var id = text(event.id);
+    if(!id||id!==text(requestedId))return null;
+    var saved=window.CTRideLocation&&window.CTRideLocation.resolve(event,requestedId,event.dropoff);
+    if(saved)return saved;
     var records = window.CTEventRideDestinations;
     if (!id || id !== text(requestedId) || !records || !Object.prototype.hasOwnProperty.call(records, id)) return null;
     var point = records[id];
