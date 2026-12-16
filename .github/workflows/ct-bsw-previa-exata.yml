@@ -1,4 +1,4 @@
-name: CT - Publicar exclusivamente a prévia passiva BSW
+name: CT - Publicar exclusivamente a prévia passiva BSW (reenvio exato)
 on:
   push:
     branches: [main]
