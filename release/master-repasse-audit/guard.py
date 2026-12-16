@@ -12,7 +12,7 @@ CHECKOUT='checkout/index.html'
 EVENT='evento/index.html'
 AFTER={'backoffice/eventos/index.html': '66e244b3d11a2e8d954dbaeb3591c4ad95a98342313c1ad966977a2d898a20bd'}
 BEFORE={'backoffice/eventos/index.html': '926f82709d58df9d3e166b681216583530d52bdc7a7519ece1538d790f779726'}
-CHANGES=set(AFTER)|{'docs/master-repasse-audits-carteira.md','tests/ct-master-repasse-audits.cjs','release/master-repasse-audit/guard.py','.github/workflows/ct-master-repasse-audit-exato.yml'}
+CHANGES=set(AFTER)|{'tests/ct-master-repasse-auditoria.cjs','release/master-repasse-audit/guard.py','.github/workflows/ct-master-repasse-audit-exato.yml'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
     if not ok: raise SystemExit(msg)
