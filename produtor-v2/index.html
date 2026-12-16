@@ -820,6 +820,8 @@ box-shadow:0 18px 45px rgba(0,0,0,.22)
 #ctFinValores dd { margin:0; text-align:right; font-weight:700 }
 
 </style>
+<link rel="stylesheet" href="/assets/ct-producer-brand.css?v=1">
+<script src="/assets/ct-producer-brand.js?v=1"></script>
 </head>
 <body>
 <script>
@@ -1344,6 +1346,7 @@ Produtor
 </label>
 <select id="producerSelect">
 </select>
+<button type="button" id="ctb-open" class="refresh-btn">Capa e logo do produtor</button>
 </div>
 <div class="field">
 <label for="eventSelect">
@@ -1871,6 +1874,12 @@ return true;
 
 'use strict';
 
+var ctbMarca=null;
+document.addEventListener('DOMContentLoaded',function(){
+  if(window.CTProducerBrand)ctbMarca=window.CTProducerBrand.editor(function(){
+    return state.token&&state.produtorAtual?{token:state.token,id:String(state.produtorAtual.id||'')}:null;
+  });
+});
 var STORAGE_KEY =
 'CT_PORTAL_PRODUTOR_PROD_SESSION_V1';
 
@@ -5653,6 +5662,7 @@ erro
 }
 
 function resetarEstado(){
+if(ctbMarca)ctbMarca.close();
 ctV2CatalogoReq=null;
 
 state.token =
@@ -5901,5 +5911,14 @@ mostrando
 );
 })();
 </script>
+<dialog id="ctb-editor" aria-labelledby="ctb-title">
+<h2 id="ctb-title">Capa e logo do produtor</h2><h3></h3>
+<p role="status" aria-live="polite"></p><div class="ctb-visual" hidden></div>
+<a class="ctb-link" target="_blank" rel="noopener" hidden>Ver perfil público</a>
+<form><fieldset disabled><legend>Imagem oficial</legend><p>Ao salvar, a imagem passa a aparecer na página pública do produtor.</p>
+<label>Tipo <select aria-label="Tipo de imagem"><option value="CAPA">Capa</option><option value="LOGO">Logo</option></select></label>
+<label>Arquivo <input type="file" accept="image/jpeg,image/png"></label>
+<button type="submit">Salvar imagem</button><button type="button" data-ctb-remove>Remover imagem selecionada</button>
+</fieldset><button type="button" data-ctb-close>Fechar</button></form></dialog>
 </body>
 </html>
