@@ -1404,7 +1404,7 @@ Convidados / evento privado
     </div>
     <p id="ctTpsfResultado" role="status" aria-live="polite"></p>
     <div aria-label="Ingressos pelo fechamento oficial">
-      <button id="ctTpsfConsultar" class="refresh-btn" type="button" disabled>Consultar fechamentos do recorte</button>
+      <button id="ctTpsfConsultar" class="refresh-btn" type="button" disabled>Atualizar fechamentos do recorte</button>
       <p id="ctTpsfFechamentosResumo" role="status" aria-live="polite"></p>
     </div>
     <ul id="ctTpsfLista" class="ct-tpsf-lista" aria-label="Eventos filtrados"></ul>
@@ -4531,9 +4531,16 @@ function ctV2CarregarCatalogo(){
 var CT_TPSF_ID='PROD-5629FCCDC640437AA0E56DBDDDB2F1F6';
 var ctTpsfVista=null;
 /* Leitura da mesma rota autorizada por evento. Sempre exige as duas contagens no próprio ato. */
-var ctTpsfFechamentosSeq=0;
+var ctTpsfFechamentosSeq=0, ctTpsfFechamentosTimer=null;
+function ctTpsfAgendarFechamentos(w){
+  clearTimeout(ctTpsfFechamentosTimer);
+  if(w&&w.recorte.length&&w.detalhes.open&&document.visibilityState==='visible'){
+    ctTpsfFechamentosTimer=setTimeout(ctTpsfConsultarFechamentos,300);
+  }
+}
 function ctTpsfFechamentosCancelar(w){
   ++ctTpsfFechamentosSeq;
+  clearTimeout(ctTpsfFechamentosTimer);
   if(!w)return;
   w.consultar.disabled=!w.recorte.length;
   w.resumo.textContent='';
@@ -4651,8 +4658,8 @@ function ctTpsfAtualizarCarteira(){
       inicio:g('ctTpsfInicio'),fim:g('ctTpsfFim'),situacao:g('ctTpsfStatus'),teste:g('ctTpsfIncluirTeste'),
       detalhes:area.querySelector('details'),consultar:g('ctTpsfConsultar'),resumo:g('ctTpsfFechamentosResumo'),recorte:[]};
     ctTpsfVista.consultar.addEventListener('click',ctTpsfConsultarFechamentos);
-    ctTpsfVista.detalhes.addEventListener('toggle',function(){if(!ctTpsfVista.detalhes.open)ctTpsfFechamentosCancelar(ctTpsfVista);});
-    document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible')ctTpsfFechamentosCancelar(ctTpsfVista);});
+    ctTpsfVista.detalhes.addEventListener('toggle',function(){if(ctTpsfVista.detalhes.open)ctTpsfAgendarFechamentos(ctTpsfVista);else ctTpsfFechamentosCancelar(ctTpsfVista);});
+    document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible')ctTpsfFechamentosCancelar(ctTpsfVista);else ctTpsfAgendarFechamentos(ctTpsfVista);});
     window.addEventListener('pagehide',function(){ctTpsfFechamentosCancelar(ctTpsfVista);});
     window.addEventListener('storage',function(ev){
       if(!ev.key||ev.key===STORAGE_KEY){
@@ -4697,7 +4704,7 @@ function ctTpsfAtualizarCarteira(){
     });
     item.append(tx,btn);frag.append(item);
   });
-  w.lista.append(frag);w.consultar.disabled=!w.recorte.length;
+  w.lista.append(frag);w.consultar.disabled=!w.recorte.length;ctTpsfAgendarFechamentos(w);
 }
 function ctTpsfCarteiraSegura(){try{ctTpsfAtualizarCarteira();}catch(_){ctTpsfOcultar();}}
 

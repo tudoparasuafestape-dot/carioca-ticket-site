@@ -1,5 +1,5 @@
 # Carteira TPSF: fechamento oficial de ingressos
-O Portal solicita cada evento do recorte pela mesma operação de leitura e autorização por evento já usada no Portal. A seleção do painel não é alterada. As datas e o status são do cadastro do evento. Resultado sem fechamento, consulta negada/indisponível e fechamento sem os dois totais são estados distintos. Nenhum deles contribui para o total.
+O Portal solicita cada evento do recorte pela mesma operação de leitura e autorização por evento já usada no Portal. A consulta roda ao abrir a carteira, ao mudar o recorte e ao voltar à aba; também pode ser atualizada no botão. A seleção do painel não é alterada. As datas e o status são do cadastro do evento. Resultado sem fechamento, consulta negada/indisponível e fechamento sem os dois totais são estados distintos. Nenhum deles contribui para o total.
 
 ## Contrato necessário para exibição
 A operação `ctResumoVendasEventoPortalV2PROD` continua exigindo a autorização do servidor. A carteira só exibe números se a resposta bem-sucedida identificar exatamente o produtor e evento solicitados, tiver `vendas: 'CONFERIDAS'` e `detalhamento: 'TOTAL_APROVADO'`, além de `fechamentoIngressos` com:
