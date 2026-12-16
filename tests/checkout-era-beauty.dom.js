@@ -209,7 +209,7 @@ function coupon(p) {
 
 function fixture(options = {}) {
   const clock = new Clock();
-  const state = { eventId: options.eventId || ERA, previews: [], coupons: [], payments: [], catalogs: [], unexpected: [], calls: [] };
+  const state = { eventId: options.eventId || ERA, previews: [], probes: [], coupons: [], payments: [], catalogs: [], unexpected: [], calls: [] };
   const forbidden = description => { state.unexpected.push(description); throw new Error('Forbidden external side effect: ' + description); };
   const document = new Document(HTML, forbidden);
   const url = new URL('https://checkout.local.test/checkout/?evento=' + encodeURIComponent(state.eventId));
@@ -236,11 +236,16 @@ function fixture(options = {}) {
       ctCheckoutPublicoCarregarEventoPROD: ['catalogs', options.catalog || (() => catalog(state.eventId))],
       ctPoliticaComercialPreviewPublicoPROD: ['previews', options.preview || (p => quote(p))],
       ctCuponsPublicoValidarSeguroPROD: ['coupons', options.coupon || coupon],
+      ctCheckoutTentativaStatusPublicoPROD: ['probes', ([eventoId,forma,chave])=>{
+        assert.equal(eventoId,state.eventId);assert.ok(['PIX','CREDIT_CARD'].includes(forma));
+        assert.equal(chave,sandbox.localStorage.getItem('CT_CHECKOUT_IDEMPOTENCY_'+eventoId+'_'+forma));
+        return {sucesso:true,eventoId,forma,estado:options.safeOrphan?'SEGURO_MESMA_CHAVE':'INCERTO'};
+      }],
       ctCheckoutPixPublicoIniciarPROD: ['payments', options.pay || (() => ({ sucesso: false, mensagem: 'LOCAL MOCK: no order or ticket is created.' }))]
     };
     if (!mappings[method]) return forbidden('Unexpected RPC ' + method);
     const [collection, handler] = mappings[method];
-    const request = clone(args[0]);
+    const request = clone(method==='ctCheckoutTentativaStatusPublicoPROD'?args:args[0]);
     state[collection].push(request);
     const call = { method, request, resolved: false,
       resolve(result) {
@@ -577,6 +582,7 @@ for (const outcome of ['unsuccessful response', 'transport timeout']) test('PREC
   assert.equal(reload.element('catalogRecoveryAction').hidden,false);
   reload.element('payButton').onclick(); reload.clock.tick(0);
   assert.equal(reload.state.payments.length,0); assert.equal(reload.state.catalogs.length,0);
+  assert.deepEqual(reload.state.probes,[[ERA,'PIX',key]]);
   assert.equal(storage.getItem('CT_CHECKOUT_IDEMPOTENCY_'+ERA+'_PIX'),key); reload.finish();
 });
 
@@ -671,8 +677,24 @@ test('unconfirmed idempotency survives reload without replay or replacement', ()
   const key=first.state.payments[0].idempotenciaChave;
   const second=fixture({localStorage:storage});second.element('payButton').onclick();second.clock.tick(0);
   assert.equal(second.state.payments.length,0);assert.equal(second.state.catalogs.length,0);
+  assert.deepEqual(second.state.probes,[[ERA,'PIX',key]]);
   assert.equal(second.element('catalogRecoveryAction').hidden,false);
   assert.equal(storage.getItem('CT_CHECKOUT_IDEMPOTENCY_'+ERA+'_PIX'),key);second.finish();
+});
+
+test('new event orphan confidence allows only one explicit retry with the same key', () => {
+  const storage=new Storage(), key='CHK-00000000-0000-4000-8000-001111111111';
+  storage.setItem('CT_CHECKOUT_IDEMPOTENCY_'+LEGACY+'_PIX',key);
+  const f=fixture({eventId:LEGACY,localStorage:storage,safeOrphan:true});
+  assert.deepEqual(f.state.probes,[[LEGACY,'PIX',key]]);
+  assert.equal(f.state.payments.length,0);assert.equal(f.state.catalogs.length,1);
+  f.select();f.settle();assert.equal(f.state.payments.length,0);
+  f.click('payButton');assert.equal(f.state.payments.length,1);
+  assert.equal(f.state.payments[0].idempotenciaChave,key);assert.equal(f.state.payments[0].formaPagamento,'PIX');
+  f.closeModal();f.element('payButton').onclick();f.clock.tick(0);
+  assert.equal(f.state.payments.length,1);assert.equal(f.state.probes.length,1);
+  assert.equal(storage.getItem('CT_CHECKOUT_IDEMPOTENCY_'+LEGACY+'_PIX'),key);
+  f.finish();
 });
 
 test('ERA catalog policy flag cannot disable the authoritative quote gate', () => {
