@@ -1996,6 +1996,19 @@ function ctFinGrupo(g) {
   return !!(g && ctFinInteiro(g.brutoCentavos) && ctFinInteiro(g.pedidos) && ctFinInteiro(g.ingressos));
 }
 function ctFinMontar(r) {
+  var f=r.fechamentoIngressos;
+  if(f && f.origem==='FECHAMENTO_OFICIAL') {
+    var campos={confirmados:'Ingressos confirmados',cancelados:'Ingressos cancelados',brutoCentavos:'Vendas brutas',
+      taxasCentavos:'Taxas',descontosCentavos:'Descontos',liquidoCentavos:'Líquido conciliado (sem repasse)'};
+    if(!/^FECHAMENTO-[A-Z0-9_-]{4,120}$/.test(f.ato)||!/^CONFERENCIA-[a-f0-9]{64}$/.test(f.revisao)||
+       !Object.keys(campos).every(function(k){return f[k]===null||ctFinInteiro(f[k]);}))return false;
+    var moeda=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+    var oficiais=Object.keys(campos).map(function(k){
+      return [campos[k],f[k]===null?'Indisponível':k.endsWith('Centavos')?moeda.format(f[k]/100):String(f[k])];
+    });
+    oficiais.push(['Fechamento',f.ato],['Revisão',f.revisao]);
+    return ctFinMontarLinhas(oficiais);
+  }
   if(!ctFinGrupo(r.comercial) || !ctFinGrupo(r.testes) || !ctFinGrupo(r.expirados) ||
      r.expirados.brutoCentavos!==0 || r.expirados.ingressos!==0 ||
      (!r.comercial.brutoCentavos&&!r.testes.brutoCentavos) ||
@@ -2008,6 +2021,9 @@ function ctFinMontar(r) {
     ['Ingressos de clientes',String(r.comercial.ingressos)],
     ['Compras de teste (fora das vendas)',reais(r.testes.brutoCentavos)]
   ];
+  return ctFinMontarLinhas(itens);
+}
+function ctFinMontarLinhas(itens) {
   itens.push(['Repasse','Em revisão']);
   itens.forEach(function(item){
     var label=document.createElement('dt'), value=document.createElement('dd');
@@ -4556,7 +4572,8 @@ function ctTpsfFechamentoNormalizar(r,pid,id){
      f.origem!=='FECHAMENTO_OFICIAL'||
      typeof f.ato!=='string'||!/^FECHAMENTO-[A-Z0-9_-]{4,120}$/.test(f.ato)||
      typeof f.revisao!=='string'||!/^CONFERENCIA-[a-f0-9]{64}$/.test(f.revisao)||
-     !n(f.confirmados)||!n(f.cancelados))return {estado:'incompleto'};
+     !(n(f.confirmados)||f.confirmados===null)||!(n(f.cancelados)||f.cancelados===null)||
+     (f.confirmados===null&&f.cancelados===null))return {estado:'incompleto'};
   return {estado:'oficial',ato:f.ato,revisao:f.revisao,confirmados:f.confirmados,cancelados:f.cancelados};
 }
 async function ctTpsfConsultarFechamentos(){
@@ -4565,7 +4582,7 @@ async function ctTpsfConsultarFechamentos(){
      !w.detalhes.open||document.visibilityState!=='visible')return;
   ctTpsfFechamentosCancelar(w);
   var seq=ctTpsfFechamentosSeq, rows=w.recorte.slice(), c=0, x=0, oficiais=0,
-      faltam=0, semAcesso=0, incompletos=0, excede=false, pid=String(p.id);
+      comC=0,comX=0,faltam=0, semAcesso=0, incompletos=0, excede=false, pid=String(p.id);
   w.consultar.disabled=true;
   function atual(){
     if(seq!==ctTpsfFechamentosSeq)return false;
@@ -4587,14 +4604,14 @@ async function ctTpsfConsultarFechamentos(){
     if(!atual())return;
     var f=ctTpsfFechamentoNormalizar(r,pid,id);
     if(f.estado==='oficial'){
-      oficiais++;c+=f.confirmados;x+=f.cancelados;
+      oficiais++;if(f.confirmados!==null){c+=f.confirmados;comC++;}if(f.cancelados!==null){x+=f.cancelados;comX++;}
       if(!Number.isSafeInteger(c)||!Number.isSafeInteger(x))excede=true;
-      item.status.textContent='Confirmados: '+f.confirmados+' · Cancelados: '+f.cancelados+
+      item.status.textContent='Confirmados: '+(f.confirmados??'indisponível')+' · Cancelados: '+(f.cancelados??'indisponível')+
         ' · Ato '+f.ato+' · Revisão '+f.revisao;
     }else if(f.estado==='pendente'){
       faltam++;item.status.textContent='Sem fechamento oficial liberado. Fora da soma.';
     }else if(f.estado==='incompleto'){
-      incompletos++;item.status.textContent='Fechamento não informa as duas contagens oficiais verificáveis. Fora da soma.';
+      incompletos++;item.status.textContent='Fechamento sem contagens oficiais verificáveis. Fora da soma.';
     }else {
       semAcesso++;item.status.textContent='Não foi possível consultar o fechamento. Fora da soma.';
     }
@@ -4607,8 +4624,9 @@ async function ctTpsfConsultarFechamentos(){
     (semAcesso?' '+semAcesso+' sem consulta confirmada.':'');
   w.resumo.textContent=(!oficiais?'Confirmados: — · Cancelados: —. ':
     excede?'Totais não exibidos: limite de precisão ultrapassado. ':
-    (oficiais<rows.length?'Subtotal dos fechados: ':'Total do recorte: ')+
-      'Confirmados: '+c+' · Cancelados: '+x+'. ')+cobertura+detalhes;
+    (comC<rows.length||comX<rows.length?'Subtotal com dados oficiais: ':'Total do recorte: ')+
+      'Confirmados: '+(comC?c+' ('+comC+'/'+rows.length+')':'indisponível')+
+      ' · Cancelados: '+(comX?x+' ('+comX+'/'+rows.length+')':'indisponível')+'. ')+cobertura+detalhes;
 }
 
 function ctTpsfNoContexto(p){
