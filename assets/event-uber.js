@@ -119,8 +119,45 @@
       waze.removeAttribute('aria-label');
     }
   }
+  // Independent branding; the existing venue, sale and event cover do not depend on it.
+  var producerBrandHost=null, producerBrandKey='', producerBrandLoad=null;
+  function renderProducerBrand(event, requestedId) {
+    var target=document.getElementById('producer');
+    if(!target)return;
+    var p=event&&event.produtorPublico;
+    var valid=p&&text(event.id)&&text(event.id)===text(requestedId)&&typeof p.id==='string'&&
+      /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/.test(p.id)&&typeof p.nome==='string'&&text(p.nome)&&p.nome.length<=250;
+    var key=valid?JSON.stringify([event.id,p.id,p.nome]):'';
+    if(key&&key===producerBrandKey&&producerBrandHost&&producerBrandHost.isConnected)return;
+    producerBrandKey=key;
+    if(producerBrandHost)producerBrandHost.remove();
+    producerBrandHost=null;
+    if(!valid)return;
+    var host=document.createElement('div');
+    host.id='ctb-event';host.className='ctb-visual';host.hidden=true;
+    target.after(host);producerBrandHost=host;
+    if(!document.getElementById('ctb-event-style')){
+      var css=document.createElement('link');
+      css.id='ctb-event-style';css.rel='stylesheet';css.href='/assets/ct-producer-brand.css?v=1';
+      document.head.append(css);
+    }
+    if(!producerBrandLoad)producerBrandLoad=window.CTProducerBrand?Promise.resolve():new Promise(function(resolve,reject){
+      var script=document.createElement('script');
+      script.src='/assets/ct-producer-brand.js?v=1';script.async=true;
+      script.onload=resolve;
+      script.onerror=function(){producerBrandLoad=null;script.remove();reject();};
+      document.head.append(script);
+    });
+    producerBrandLoad.then(function(){
+      if(producerBrandHost===host&&host.isConnected&&window.CTProducerBrand)
+        window.CTProducerBrand.renderEvent(host,{id:p.id,nome:p.nome});
+    }).catch(function(){
+      if(producerBrandHost===host){host.remove();producerBrandHost=null;producerBrandKey='';}
+    });
+  }
   function render(event, requestedId) {
     clear();
+    renderProducerBrand(event,requestedId);
     var link = document.getElementById('directions-uber');
     var note = document.getElementById('directions-uber-note');
     var details = document.getElementById('directions-details');
