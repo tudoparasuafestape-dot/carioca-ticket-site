@@ -272,6 +272,8 @@
   <script src="/assets/public-catalog-clock.js?v=20261021-eligibility-exclusive1"></script>
   <script src="/assets/advance-sales.js?v=20261016-encerrado1"></script>
 <script src="/assets/ct-taxonomia.js?v=ct-taxonomia-v1"></script>
+  <link rel="stylesheet" href="/assets/ct-event-cover-4x5-v1.css">
+  <script src="/assets/ct-event-cover-focus-v1.js" defer></script>
 </head>
 <body class="ct-event">
 <script>
@@ -1059,6 +1061,7 @@
 
       function configurarMidiaPrincipal(v){
         var imagem=$('coverImage');
+        window.CTEventCoverFocus?.aplicar(imagem,v?.focoCapa);
         var fallback=$('coverFallback');
         var imagemUrl=usaCapaInline(state.data)?'':String(
           v.capaUrl||

@@ -811,6 +811,8 @@
     }
   </style>
   <link rel="stylesheet" href="/assets/era-approved-visual.css">
+  <link rel="stylesheet" href="/assets/ct-event-cover-4x5-v1.css">
+  <script src="/assets/ct-event-cover-focus-v1.js" defer></script>
 </head>
 
 <body>
@@ -870,6 +872,7 @@
         if(args.length!==1)throw new Error('CT_ERA_VISUAL_ARGUMENTOS_INVALIDOS');
         return {method:method,args:[token,args[0]]};
 
+      case 'ctCapaFocoPortalPROD':
       case 'ctEventoCapaRevisaoProdutorStatusPROD':
       case 'ctEventoCapaRascunhoObterSeguraPROD':
       case 'ctEventoCapaRascunhoAnexarSeguraPROD':
@@ -2190,6 +2193,7 @@
 
           '<div class="evento-acoes">' +
             '<button class="botao botao-secundario" type="button" data-ct-attach-cover="' + escaparAtributo(evento.id) + '">Anexar capa</button>' +
+            '<button class="botao botao-secundario" type="button" data-ct-focus-cover="' + escaparAtributo(evento.id) + '">Enquadrar capa</button>' +
             '<button class="botao botao-secundario" type="button" data-approved-event-cover="' + escaparAtributo(evento.id) + '">Escolher capa</button>' +
             (evento.id === 'EVT-23112026-ERA-BEAUTY-EAC4B673' ? '<button class="botao botao-secundario" type="button" data-era-approved-visual="EVT-23112026-ERA-BEAUTY-EAC4B673">Aplicar visual aprovado do ERA</button>' : '') +
             '<button class="botao botao-secundario" type="button" data-ct-geo-endereco="' + escaparAtributo(evento.id) + '">Editar endereço</button>' +
@@ -3879,10 +3883,20 @@
   (function(){
     var loading=new WeakSet();
     document.addEventListener('click',function(e){
-      var b=e.target.closest&&e.target.closest('[data-ct-attach-cover]');
+      var b=e.target.closest&&e.target.closest('[data-ct-attach-cover],[data-ct-focus-cover]');
+      if(b?.dataset.ctFocusCover){
+        if(loading.has(b))return;
+        loading.add(b);b.setAttribute('aria-busy','true');
+        import('/assets/ct-producer-cover-focus-v1.js').then(function(m){
+          return m.abrirEnquadramento(b.dataset.ctFocusCover,b);
+        }).catch(function(){b.textContent='Tentar abrir enquadramento';}).finally(function(){
+          loading.delete(b);b.removeAttribute('aria-busy');
+        });
+        return;
+      }
       if(!b||loading.has(b))return;
       loading.add(b);b.setAttribute('aria-busy','true');
-      import('/assets/ct-producer-cover-attach-v1.js').then(function(m){
+      import('/assets/ct-producer-cover-attach-v1.js?v=ct-capa45').then(function(m){
         b.textContent='Anexar capa';return m.openProducerCover(b.dataset.ctAttachCover,b);
       }).catch(function(){b.textContent='Tentar abrir anexo';}).finally(function(){
         loading.delete(b);b.removeAttribute('aria-busy');

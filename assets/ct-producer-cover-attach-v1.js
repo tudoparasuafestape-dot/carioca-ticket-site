@@ -10,7 +10,7 @@ function ensure(){
  dialog.setAttribute('aria-labelledby','ctAttachTitle');
  dialog.className='ct-cover-picker';
  dialog.innerHTML='<h2 id="ctAttachTitle">Anexar capa</h2>'+
-  '<p id="ctAttachHelp"><strong>Para preencher o card da agenda:</strong> use uma imagem horizontal de 1.800 × 800 px. JPG ou PNG, até 4 MB. Mantenha o texto e o logotipo longe das bordas.</p>'+
+  '<p id="ctAttachHelp"><strong>Capa vertical 4:5:</strong> recomendamos 1.080 × 1.350 px. JPG ou PNG, até 4 MB. Mantenha título, data e logotipo nos 80% centrais. Use “Enquadrar capa” para ajustar o foco sem cortar o arquivo.</p>'+
   '<p>Salvar a capa como rascunho não publica o evento.</p>'+
   '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin-bottom:.75rem">'+
   '<button id="ctAttachPick" type="button" class="botao botao-secundario" aria-describedby="ctAttachHelp ctAttachName">Selecionar imagem</button>'+

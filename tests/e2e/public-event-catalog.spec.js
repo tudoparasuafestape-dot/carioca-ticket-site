@@ -62,7 +62,7 @@ async function fixture(page, options = {}) {
   return state;
 }
 
-test('a single public catalog appears early, with complete covers and validated routes', async ({ page }, testInfo) => {
+test('a single public catalog appears early, with 4:5 covers and validated routes', async ({ page }, testInfo) => {
   const state = await fixture(page);
   await expect(page.locator('.catalog-card')).toHaveCount(2);
   await expect(page.locator('[data-event-id="' + RODA + '"]')).toHaveCount(0);
@@ -81,8 +81,9 @@ test('a single public catalog appears early, with complete covers and validated 
   await page.locator('#event-rail-previous').click();
   await expect(page.locator('#events-grid')).toHaveAttribute('data-active-index', '0');
   await expect(page.locator('.catalog-card').first().locator('.catalog-photo img')).toBeVisible();
-  expect(await page.locator('.catalog-card').first().locator('.catalog-photo img').evaluate(img => getComputedStyle(img).objectFit)).toBe('contain');
+  expect(await page.locator('.catalog-card').first().locator('.catalog-photo img').evaluate(img => getComputedStyle(img).objectFit)).toBe('cover');
   const cover = await page.locator('.catalog-photo').first().boundingBox();
+  expect(cover.width / cover.height).toBeCloseTo(4 / 5, 2);
   // Search, share and explicit rotation controls remain above a cover visible in the first viewport.
   expect(cover.y).toBeLessThan(page.viewportSize().height - 160);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -102,7 +103,7 @@ test('a single public catalog appears early, with complete covers and validated 
 });
 
 const threeEvents = [...rows, { temporal: legacyNoEndTemporal(), id: 'EVT-LOCAL-THIRD', nome: 'Evento fictício — teste local 3',
-  visual: { capaUrl: '/test-wide-cover.svg', categoria: 'Somente teste', descricaoCurta: 'Fixture local para conferir carregamento e bordas da capa.' } }];
+  visual: { capaUrl: '/test-wide-cover.svg', focoCapa: { x: 80, y: 37 }, categoria: 'Somente teste', descricaoCurta: 'Fixture local para conferir carregamento e bordas da capa.' } }];
 
 test('third event lazy cover loads after horizontal navigation without hiding the image from layout', async ({ page }, testInfo) => {
   await fixture(page, { result: (attempt, nowMs) => positiveCatalog(threeEvents, nowMs) });
@@ -115,12 +116,13 @@ test('third event lazy cover loads after horizontal navigation without hiding th
   await expect(page.locator('#events-grid')).toHaveAttribute('data-active-index', '2');
   await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth === 1882), { timeout: 4000 }).toBe(true);
   await expect(image).toBeVisible();
+  expect(await image.evaluate(el => getComputedStyle(el).objectPosition)).toBe('80% 37%');
   await expect(card.locator('.catalog-image-fallback')).toBeHidden();
   await expect(card.getByRole('link', { name: 'Comprar ingresso: ' + threeEvents[2].nome })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('catalog-three-events.png') });
 });
 
-test('hover preserves complete covers with at least three events', async ({ page }) => {
+test('hover preserves full-bleed 4:5 covers with at least three events', async ({ page }) => {
   await fixture(page, { result: (attempt, nowMs) => positiveCatalog(threeEvents, nowMs) });
   await expect(page.locator('.catalog-card')).toHaveCount(3);
   const cover = page.locator('.catalog-photo').first();
@@ -131,11 +133,13 @@ test('hover preserves complete covers with at least three events', async ({ page
   await page.waitForTimeout(350);
   const geometry = await image.evaluate(img => {
     const bounds = img.getBoundingClientRect(), parent = img.parentElement.getBoundingClientRect();
-    return { transform: getComputedStyle(img).transform, fit: getComputedStyle(img).objectFit, width: bounds.width, coverWidth: parent.width };
+    return { transform: getComputedStyle(img).transform, fit: getComputedStyle(img).objectFit, width: bounds.width, height: bounds.height, coverWidth: parent.width, coverHeight: parent.height };
   });
   expect(geometry.transform).toBe('none');
-  expect(geometry.fit).toBe('contain');
-  expect(geometry.width).toBeLessThanOrEqual(geometry.coverWidth);
+  expect(geometry.fit).toBe('cover');
+  expect(geometry.width).toBeCloseTo(geometry.coverWidth, 0);
+  expect(geometry.height).toBeCloseTo(geometry.coverHeight, 0);
+  expect(geometry.coverWidth / geometry.coverHeight).toBeCloseTo(4 / 5, 2);
 });
 
 test('search submitted while loading applies to the eventual response and clears without reloading', async ({ page }) => {
