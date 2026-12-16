@@ -661,7 +661,7 @@
       checkoutUiWrite(catalogRetry,'Tentar novamente');catalogRetry.hidden=true;
       el.salePanel.insertBefore(catalogRetry,el.salePanel.firstChild);
       el.salePanel.insertBefore(catalogNotice,el.salePanel.firstChild);
-      catalogRetry.onclick=function(){var recovery=readRecovery();if(recovery&&recovery.pedidoId&&recovery.token)recoverOrder(recovery);else scheduleCatalogRefresh();};
+      catalogRetry.onclick=function(){var recovery=readRecovery();if(recovery&&recovery.pedidoId&&recovery.token)recoverOrder(recovery);else scheduleCatalogRefresh(true);};
 
       var recoveryAction=document.createElement('a');
       recoveryAction.id='catalogRecoveryAction';recoveryAction.href='/minha-carioca/conta/';
@@ -674,7 +674,11 @@
 
       // Presentation lock only. Disabled state on each control remains owned
       // by the original availability, quote, garment and payment guards.
-      var ctUxOverlay=false,ctUxResult='',ctUxTimer=null;
+      var ctUxOverlay=false,ctUxResult='',ctUxTimer=null,ctPaymentPatience=null,ctPaymentDelayed=false;
+      function ctPaymentFinishWait(){
+        if(ctPaymentPatience!==null)clearTimeout(ctPaymentPatience);
+        ctPaymentPatience=null;ctPaymentDelayed=false;
+      }
       function ctUxSoon(){
         if(ctUxTimer!==null)return;
         ctUxTimer=setTimeout(function(){ctUxTimer=null;ctUxSync();},0);
@@ -695,8 +699,10 @@
         var text='',phase='';
         if(orphan){phase='pending';text='Consultando a tentativa anterior. Aguarde. Nenhuma cobrança é criada nesta consulta.';}
         else if(catalogRecovering){phase='pending';text='Consultando seu pedido anterior. Aguarde.';}
-        else if(state.busy){phase='pending';text='Preparando o pagamento. Aguarde e não clique novamente.';}
-        else if(catalogLoading||ctUxOverlay){phase='pending';text='Validando disponibilidade e lotes. Aguarde…';}
+        else if(state.busy){phase='pending';text=ctPaymentDelayed
+          ?'Ainda aguardamos a confirmação desta tentativa. Não tente pagar novamente; confira também Minhas compras.'
+          :'Preparando o pagamento. Aguarde e não clique novamente.';}
+        else if(catalogLoading||ctUxOverlay){phase='pending';text='Validando disponibilidade e lotes. Aguarde até '+(ctCatalogReadBudget/1000)+' segundos.';}
         else if(state.temporalRecoveryPending){phase='error';text=catalogNotice.textContent;}
         else if(state.couponBusy){phase='pending';text='Validando o cupom. Aguarde para continuar ao pagamento.';}
         else if(ctUxResult==='quote-error'){phase='error';text='Não foi possível confirmar o total. Tente novamente para confirmar o valor.';}
@@ -760,25 +766,43 @@
         attempt.key=newKey;attempt.snapshot=expected;
         return true;
       }
-      function orphanReadOnlyOnReload(round){
-        if(orphanAttempt||state.privateFlow||state.accessGrant||readRecovery())return;
+      var ctInFlightAttempt=null;
+      var ctMalokasPaidEvent='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC';
+      function ctPaymentTakeProof(payload,method){
+        if(payload.eventoId!==ctMalokasPaidEvent||method!=='PIX'||!payload.idempotenciaChave||state.privateFlow||state.accessGrant)return;
+        ctInFlightAttempt={eventoId:payload.eventoId,method:method,key:payload.idempotenciaChave,snapshot:orphanSnapshot(),cancelled:false};
+      }
+      function ctPaymentConsultFailure(payload,method){
+        if(payload.eventoId!==ctMalokasPaidEvent||method!=='PIX'||state.privateFlow||state.accessGrant){showRecoveryPending();return;}
+        var proof=ctInFlightAttempt;
+        ctInFlightAttempt=null;
+        // The failed response may be late, and a request can already have committed.
+        state.temporalRecoveryPending=true;
+        if(proof&&!proof.cancelled&&proof.key===payload.idempotenciaChave&&proof.snapshot&&orphanMatches(proof))
+          orphanReadOnlyOnReload(1,proof);
+        showRecoveryPending();
+      }
+      function orphanReadOnlyOnReload(round,postFailure){
+        if((orphanAttempt&&(!postFailure||orphanAttempt.phase!=='spent'))||state.privateFlow||state.accessGrant||readRecovery())return;
         var snapshot=orphanSnapshot();
         if(!snapshot||snapshot[0]!==null)return;
         var methods=orphanMethods.filter(function(m,i){return !!snapshot[i+1];});
         if(methods.length!==1||methods[0]==='GRATUITO')return;
         var method=methods[0],key=snapshot[orphanMethods.indexOf(method)+1];
         if(key!==savedIdempotency(method)||!/^CHK-[A-Za-z0-9.-]{1,150}$/.test(key))return;
+        if(postFailure&&(postFailure.cancelled||method!=='PIX'||postFailure.key!==key||!orphanMatches(postFailure)))return;
         // Resume a card-only orphan on card; never request a new key or a payment here.
         el.paymentCard.checked=method==='CREDIT_CARD';el.paymentPix.checked=method==='PIX';
-        var attempt=orphanAttempt={eventoId:state.eventId,method:method,key:key,snapshot:snapshot,phase:'checking',round:round===2?2:1};
+        var attempt=orphanAttempt={eventoId:state.eventId,method:method,key:key,snapshot:snapshot,phase:'checking',round:round===2?2:1,postFailure:postFailure||null};
         function complete(res){
           if(orphanAttempt!==attempt||attempt.phase!=='checking')return;
           var correlated=orphanMatches(attempt)&&res&&res.sucesso===true&&res.eventoId===attempt.eventoId&&res.forma===attempt.method;
           var same=correlated&&res.estado==='SEGURO_MESMA_CHAVE';
-          var replace=correlated&&res.estado==='SEGURO_CHAVE_SUBSTITUTA'&&orphanReplaceFencedKey(attempt,res.chaveSubstituta);
+          var replace=!attempt.postFailure&&correlated&&res.estado==='SEGURO_CHAVE_SUBSTITUTA'&&orphanReplaceFencedKey(attempt,res.chaveSubstituta);
           if(!same&&!replace){
             var recover=correlated&&res.estado==='RECUPERAR';
-            var retryRead=!res&&orphanMatches(attempt)&&attempt.round<2;
+            var retryRead=orphanMatches(attempt)&&attempt.round<2&&(!res||
+              !!(attempt.postFailure&&correlated&&res.estado==='INCERTO'));
             orphanInvalidate();
             if(recover)attempt.phase='recover';
             if(retryRead)attempt.phase='transport';
@@ -792,7 +816,7 @@
         }
         // The HtmlService bridge can take longer than an 8 s mobile budget.
         // This is a verification only. Never send an order or payment on timeout.
-        attempt.timer=setTimeout(function(){complete(null);},40000);
+        attempt.timer=setTimeout(function(){complete(null);},attempt.postFailure?12000:40000);
         try{
           google.script.run.withSuccessHandler(complete).withFailureHandler(function(){complete(null);})
             .ctCheckoutTentativaStatusPublicoPROD(attempt.eventoId,attempt.method,attempt.key);
@@ -802,16 +826,23 @@
         var attempt=orphanAttempt;
         if(!attempt||attempt.phase!=='transport'||!orphanMatches(attempt))return;
         orphanAttempt=null;
-        orphanReadOnlyOnReload(2);
+        orphanReadOnlyOnReload(2,attempt.postFailure);
         showRecoveryPending();
       };
       function orphanObserveMethod(){
+        if(ctInFlightAttempt&&(!ctInFlightAttempt.snapshot||!orphanMatches(ctInFlightAttempt)))ctInFlightAttempt.cancelled=true;
         if(orphanAttempt&&orphanAttempt.phase!=='spent'&&!orphanMatches(orphanAttempt)){
           orphanInvalidate();showRecoveryPending();
         }
       }
       window.addEventListener('storage',function(e){
-        if(!orphanAttempt||orphanAttempt.phase==='spent'||e.storageArea!==localStorage)return;
+        if(e.storageArea!==localStorage)return;
+        if(ctInFlightAttempt){
+          var flightPrefix='CT_CHECKOUT_IDEMPOTENCY_'+ctInFlightAttempt.eventoId+'_';
+          if(e.key===null||e.key===storageKey()||orphanMethods.some(function(method){return e.key===flightPrefix+method;}))
+            ctInFlightAttempt.cancelled=true;
+        }
+        if(!orphanAttempt||orphanAttempt.phase==='spent')return;
         var key=e.key,prefix='CT_CHECKOUT_IDEMPOTENCY_'+orphanAttempt.eventoId+'_';
         if(key===null||key===storageKey()||orphanMethods.some(function(method){return key===prefix+method;})){
           orphanInvalidate();showRecoveryPending();
@@ -848,7 +879,7 @@
           :orphanAttempt&&orphanAttempt.phase==='recover'
             ?'Há um pedido associado à tentativa anterior. Abra Minhas compras para recuperá-lo.'
             :orphanAttempt&&orphanAttempt.phase==='transport'
-              ?'A consulta da tentativa não respondeu. Consulte novamente. Nenhuma cobrança foi criada nesta consulta.'
+              ?'A consulta não confirmou a tentativa. Você pode consultar novamente; isso não cria uma cobrança.'
             :'Ainda não foi possível confirmar o resultado da tentativa anterior. Consulte Minhas compras antes de tentar uma nova compra.');
         setLoading(false);
         return true;
@@ -883,51 +914,69 @@
         checkoutUiWrite(catalogNotice,'Validando disponibilidade e lotes.');
         catalogRetry.hidden=true;
       }
+      var ctCatalogNeedsManual=false;
       function temporalFailure(){
         if(orderOwnsCheckout())return;
+        ctCatalogNeedsManual=true;
+        catalogRefreshWanted=false;
+        if(catalogRefreshTimer!==null){clearTimeout(catalogRefreshTimer);catalogRefreshTimer=null;}
         temporalStale();ctUxResultSet('catalog-error');
-        checkoutUiWrite(catalogNotice,'Não foi possível carregar a venda online agora. Tente novamente mais tarde.');
+        checkoutUiWrite(catalogNotice,'Não foi possível confirmar a disponibilidade agora. Tente novamente.');
         catalogRetry.hidden=false;
       }
-      function scheduleCatalogRefresh(){
+      function scheduleCatalogRefresh(manual){
+        if(ctCatalogNeedsManual&&!manual)return;
         if(showRecoveryPending()||document.visibilityState==='hidden')return;
         if(orderOwnsCheckout()||!state.eventId)return;
         if(catalogLoading){catalogRefreshWanted=true;return;}
         if(catalogRefreshTimer!==null)return;
+        if(manual)ctCatalogNeedsManual=false;
         // Bound automatic/repeated resume requests even for very short leases.
         var wait=Math.max(50,5000-(performance.now()-catalogRequestStarted));
         catalogRefreshTimer=setTimeout(function(){
           catalogRefreshTimer=null;
           if(document.visibilityState==='hidden'||orderOwnsCheckout())return;
-          if(performance.now()-catalogRequestStarted<5000){scheduleCatalogRefresh();return;}
-          loadCatalog(false,true);
+          if(performance.now()-catalogRequestStarted<5000){scheduleCatalogRefresh(manual);return;}
+          loadCatalog(false,true,manual===true);
         },wait);
       }
+      var ctCatalogReadDeadline=null,ctCatalogReadBudget=32000;
       function finishCatalogRequest(){
+        if(ctCatalogReadDeadline!==null){clearTimeout(ctCatalogReadDeadline);ctCatalogReadDeadline=null;}
         catalogLoading=false;ctUxSoon();
         if(catalogRefreshWanted){catalogRefreshWanted=false;scheduleCatalogRefresh();}
       }
-      function loadCatalog(refreshEraSelection,availabilityOnly){
+      function loadCatalog(refreshEraSelection,availabilityOnly,manualRead){
         if(showRecoveryPending())return;
         if(catalogLoading){catalogRefreshWanted=true;return;}
         if(availabilityOnly&&(orderOwnsCheckout()))return;
         var previous={
           type:state.type&&state.type.id,lot:state.lot&&state.lot.id,
+          grade:ctGradeLer(),
           coupon:state.temporalCoupon||(state.promotion&&state.promotion.cupom&&state.promotion.cupom.codigo)
         };
         var request=++catalogRequest;
         catalogRequestStarted=performance.now();
         var ticket=catalogLease&&catalogLease.begin();
+        ctCatalogReadBudget=manualRead===true||(!state.temporalInitialRendered&&!refreshEraSelection)?32000:12000;
         catalogLoading=true;ctUxResultSet('');
         if(availabilityOnly)temporalStale();
-        else setLoading(true,'Carregando evento...','Validando disponibilidade e lotes.');
+        else setLoading(true,'Carregando evento...','Validando disponibilidade e lotes. Aguarde até '+(ctCatalogReadBudget/1000)+' segundos.');
         function recoveryOrFailure(){
           var recovery=readRecovery();
           if(!state.temporalInitialRendered&&recovery&&recovery.pedidoId&&recovery.token){recoverOrder(recovery);return;}
           if(!availabilityOnly&&!orderOwnsCheckout())setLoading(false);
-          if(refreshEraSelection&&!orderOwnsCheckout())showClosed('Não foi possível carregar a venda online agora. Tente novamente mais tarde.');
           temporalFailure();
         }
+        ctCatalogReadDeadline=setTimeout(function(){
+          if(request!==catalogRequest||!catalogLoading)return;
+          // Expire only this read; never act on a reply after a retry has started.
+          ++catalogRequest;
+          catalogRefreshWanted=false;
+          finishCatalogRequest();
+          if(catalogLease)catalogLease.invalidate('read-deadline');
+          recoveryOrFailure();
+        },ctCatalogReadBudget);
         google.script.run
           .withSuccessHandler(function(res){
             if(request!==catalogRequest)return;
@@ -938,6 +987,7 @@
               if(catalogLease)catalogLease.invalidate('unavailable');
               recoveryOrFailure();return;
             }
+            ctCatalogNeedsManual=false;
             state.catalog=res;
             // These exact event scopes require an authoritative quote even if catalog metadata is missing.
             // The browser never supplies a fee rate or decides the amount to charge.
@@ -962,6 +1012,13 @@
               onType();
               el.lotSelect.value=previous.lot||'';
               onLot();
+              if(previous.grade.length&&state.type&&state.lot&&state.type.id===previous.type&&state.lot.id===previous.lot){
+                document.getElementById('ctGradeCamisa').querySelectorAll('select').forEach(function(select,i){
+                  if(Array.prototype.some.call(select.options,function(option){return option.value===previous.grade[i]&&!option.disabled;}))
+                    select.value=previous.grade[i];
+                });
+                ctGradeResumo();
+              }
               if(previous.coupon&&state.type&&state.lot&&!state.couponBusy){
                 el.couponCode.value=previous.coupon;applyCoupon();
               }
@@ -995,9 +1052,9 @@
         temporalStale();
       }
       function resumeCatalog(){
-        if(orderOwnsCheckout())return;
-        suspendCatalog();
-        if(document.visibilityState!=='hidden')scheduleCatalogRefresh();
+        if(orderOwnsCheckout()||document.visibilityState==='hidden')return;
+        if(catalogLease&&catalogLease.isFresh())return;
+        scheduleCatalogRefresh();
       }
       window.addEventListener('pagehide',suspendCatalog);
       window.addEventListener('focus',resumeCatalog);
@@ -1654,33 +1711,44 @@
           payload.politicaTotalVisto=state.feePreview.resumo.totalComprador;
         }
 
+        ctPaymentTakeProof(payload,attemptMethod);
+        ctPaymentFinishWait();
+        ctPaymentPatience=setTimeout(function(){
+          if(!state.busy)return;
+          ctPaymentDelayed=true;
+          setLoading(false);ctUxSoon();
+        },10000);
         google.script.run
           .withSuccessHandler(function(res){
+            ctPaymentFinishWait();
             state.busy=false;el.payButton.disabled=false;setLoading(false);
             if(!res||res.sucesso!==true||!res.pedido){
-              showRecoveryPending();
+              ctPaymentConsultFailure(payload,attemptMethod);
               modal(
                 'Não foi possível iniciar o pagamento',
-                'Tente novamente. Se o problema persistir, entre em contato com o atendimento.'
+                'Não foi possível confirmar esta tentativa. Confira Minhas compras antes de tentar pagar novamente.'
               );
               return;
             }
+            ctInFlightAttempt=null;
             state.order=res.pedido;state.queryToken=String(res.consultaToken||'');knownPaymentResult();
             saveRecovery();
             renderOrder(res);
           })
           .withFailureHandler(function(error){
+            ctPaymentFinishWait();
             state.busy=false;el.payButton.disabled=false;setLoading(false);
             modal('Não foi possível iniciar o pagamento',friendlyError(error));
             var message=String(error&&error.message?error.message:error||'');
             var rejectedBeforeOrder=message.trim().replace(/^Error:\s*/,'')==='CT_POLITICA_COMERCIAL_PRECO_ATUALIZADO';
             if(rejectedBeforeOrder&&!state.temporalRecoveryPending&&
               savedIdempotency(attemptMethod)===payload.idempotenciaChave){
+              ctInFlightAttempt=null;
               state.temporalRejectedAttempt={method:attemptMethod,key:payload.idempotenciaChave};
               if(catalogLease)catalogLease.invalidate('price-rejected');
               loadCatalog(true);return;
             }
-            showRecoveryPending();
+            ctPaymentConsultFailure(payload,attemptMethod);
           })
           .ctCheckoutPixPublicoIniciarPROD(payload);
       }

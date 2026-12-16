@@ -648,15 +648,45 @@ test('PRECO_ATUALIZADO revalidates the previous coupon against the refreshed cat
   assert.equal(f.state.payments[1].cupomCodigo, 'LOCAL10'); f.finish();
 });
 
-for (const failure of ['unsuccessful response', 'RPC error']) test('PRECO_ATUALIZADO catalog refresh ' + failure + ' keeps checkout closed', () => {
-  const f = fixture({
-    catalog(eventId, n) { if (n === 1) return catalog(eventId); if (failure === 'RPC error') throw new Error('LOCAL_CATALOG_OFFLINE'); return { sucesso: false, mensagem: 'LOCAL_CATALOG_UNAVAILABLE' }; },
+for (const failure of ['unsuccessful response', 'RPC error']) test('PRECO_ATUALIZADO catalog refresh ' + failure + ' blocks payment and keeps retry available', () => {
+  const options = {
+    catalog(eventId, n) {
+      if (n !== 2) return catalog(eventId);
+      if (failure === 'RPC error') throw new Error('LOCAL_CATALOG_OFFLINE');
+      return { sucesso: false, mensagem: 'LOCAL_CATALOG_UNAVAILABLE' };
+    },
     pay() { throw new Error(PRICE_CHANGED); }
-  });
+  };
+  const f = fixture(options);
   f.select(); f.settle(); f.click('payButton'); f.clock.tick(1000);
   assert.equal(f.state.payments.length, 1); assert.equal(f.state.catalogs.length, 2); assert.equal(f.state.previews.length, 1);
-  assert(f.visible('closedPanel')); assert(!f.visible('salePanel')); assert(!f.visible('buyerPanel')); assert(!f.visible('payActionPanel'));
-  assert(!f.visible('feeSummary')); assert.notEqual(f.element('summaryPrice').textContent, money(95.7)); f.finish();
+  assert(!f.visible('closedPanel')); assert(f.visible('salePanel')); assert(f.visible('buyerPanel')); assert(f.visible('payActionPanel'));
+  assert.equal(f.element('typeSelect').value, 'TYPE-0');
+  assert.equal(f.element('lotSelect').value, 'LOT-0');
+  assert.equal(f.element('buyerName').value, 'Comprador de Teste Local');
+  assert.equal(f.element('payButton').disabled, true);
+  assert.equal(f.element('ctCheckoutProgressRetry').hidden, false);
+  assert.equal(f.element('ctCheckoutProgressRetry').disabled, false);
+  assert(!f.visible('feeSummary')); assert.notEqual(f.element('summaryPrice').textContent, money(95.7));
+  f.closeModal(); f.click('payButton'); f.clock.tick(6000);
+  assert.equal(f.state.payments.length, 1, 'Pay stays disabled while availability is stale.');
+  assert.equal(f.state.catalogs.length, 2, 'Payment cannot trigger an automatic recovery read after a failed revalidation.');
+  f.click('ctCheckoutProgressRetry'); f.clock.tick(6000); f.settle();
+  assert.equal(f.state.catalogs.length, 3, 'Explicit retry performs only a catalog refresh.');
+  assert.equal(f.state.previews.length, 2, 'Fresh availability requires a new authoritative quote.');
+  assert.equal(f.state.payments.length, 1, 'A successful reload and quote never trigger a payment.');
+  assert.equal(f.element('typeSelect').value, 'TYPE-0');
+  assert.equal(f.element('lotSelect').value, 'LOT-0');
+  assert.equal(f.element('buyerName').value, 'Comprador de Teste Local');
+  assert.equal(f.element('ctCheckoutProgressRetry').hidden, true);
+  assert.equal(f.sandbox.localStorage.getItem('CT_CHECKOUT_IDEMPOTENCY_'+ERA+'_PIX'),f.state.payments[0].idempotenciaChave);
+  f.finish();
+  const locked = fixture(options);
+  locked.select(); locked.settle(); locked.click('payButton'); locked.clock.tick(1000);
+  locked.closeModal(); locked.element('payButton').onclick(); locked.clock.tick(6000);
+  assert.equal(locked.state.payments.length, 1, 'Even forcing the handler cannot initiate payment with stale availability.');
+  assert.equal(locked.state.catalogs.length, 2, 'Forced payment cannot silently retry a failed read.');
+  locked.finish();
 });
 
 // Reviewed historical temporal candidate prerequisite: a response without an authoritative
