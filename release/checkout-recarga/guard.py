@@ -9,7 +9,7 @@ ART=16996988589
 ZIP='da5ea5f077d819f986f90a31bcd289a3fe0cf9a0a1f276b2a2aeccf72603fd95'
 AFTER={'checkout/index.html': 'c041643710f3060a73e7ab6219da54e75849aa83532e35b95a0b24960a0a38f9', 'checkout-v2/index.html': 'ed126d125125fcf06b1f80db0fc8fc358920e9ea771ee8f5b46469a93ed94542', 'sw.js': '32ca4ac7ccf96dd2cb71f3d081895c7dd42eab2b2b604b23daef36bc36512019', 'pwa-register.js': '0903cc0134e8f6ff42a93551af9a1c9e94d53d3dc2a148bccf7c15a63d676f2b'}
 BEFORE={'checkout/index.html': '353b5b5fc9b4ecc770b84c6b93355043c854d61580e51504f8481108acf1bb0d', 'checkout-v2/index.html': '32b987792ffa31fee53d5bb7860f7549e03509f659d4a24bf1d5253a82c9de0a', 'sw.js': '110da66dd047358c6856d6d9042b4af1d792cb9403c6dd9244c031db24548177', 'pwa-register.js': '91aed6ff1b11bcf564a56b734af302b2a4730fbffe347ba5c5a20d299119484f'}
-CHANGES=set(AFTER)|{"release/checkout-recarga/README.md"}|{'.github/workflows/ct-checkout-recarga-exata.yml','release/checkout-recarga/guard.py'}
+CHANGES=set(AFTER)|{'tests/checkout-era-beauty.dom.js','tests/checkout-language.dom.cjs'}|{"release/checkout-recarga/README.md"}|{'.github/workflows/ct-checkout-recarga-exata.yml','release/checkout-recarga/guard.py'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
     if not ok: raise SystemExit(msg)
