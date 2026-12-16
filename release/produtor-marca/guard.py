@@ -7,11 +7,11 @@ BASE='1d48496cb68cc1c2e545a74f48a4c424911a4612'
 RUN=49736567249
 ART=16969882694
 ZIP='20c55679a4901af8ef7944c5de299d2a5f5f0a7fcd2cae562fa17d7a6155839f'
-TAR='3c89c825d18a9120de1a724512c50efc38744d1a94b671c7aefee6a757f96982'
+TAR='3536edd54129a1e186957ad2800aec6cf7cf5ead065d78d6fcd39d4b214d81aa'
 CHECKOUT='checkout/index.html'
 EVENT='evento/index.html'
-AFTER={'assets/ct-producer-brand.css': 'c7e686f50457a9c9ad441ac79664484988d1d2085ccd28482b6c116bd5e654da', 'assets/ct-producer-brand.js': '4deeaaeefb543f2d41c1f8f5711a9fc0a3d85f9662dd6253b3d47c1107ac6e9d', 'evento/index.html': '2d115a9cf7e94fb4b5b320449e1d0141c5d6fa41a8d4ce1cc8903236eb7d3382', 'produtor-publico/index.html': '011ee46bd53c4152e369b5618461fac84268783b91dfbaa013d53514ebff3b0c', 'produtor-v2/index.html': '88d52b213f60e978565d3bae47535b53a2d0a35f353742989be89ff9ace5e797'}
-BEFORE={'produtor-v2/index.html': 'e7fe7f7681d6305ffb2da6c1117b6822e496c226bdf456ac2f859c9adbf0b7c5', 'evento/index.html': '90b70f9b91670b54b811ce2d22a63cb8ce6f5fa842b863dac916a14012a49cff'}
+AFTER={'assets/ct-producer-brand.css': '44c1f02cfd7a49f26877766e57a161e64af8e3357bc2fa8fce34ab0a2f0b78cd', 'assets/ct-producer-brand.js': 'fe3078d8ba8007b2d47a325c2c51750f55eada2c76db70dd2cc5a38607cb72f4', 'assets/event-uber.js': '6f9d26af79fd84deade427d14e68bc6ad858eff17339768108a656d77df72530', 'produtor-publico/index.html': '011ee46bd53c4152e369b5618461fac84268783b91dfbaa013d53514ebff3b0c', 'produtor-v2/index.html': '88d52b213f60e978565d3bae47535b53a2d0a35f353742989be89ff9ace5e797'}
+BEFORE={'assets/event-uber.js': '9c3875c5a80b30ddd87994aa1a9420410cddbba29c29367ba03d2129e5687fd4', 'produtor-v2/index.html': 'e7fe7f7681d6305ffb2da6c1117b6822e496c226bdf456ac2f859c9adbf0b7c5'}
 CHANGES=set(AFTER)|{'release/produtor-marca/guard.py','.github/workflows/ct-produtor-marca-exato.yml'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
