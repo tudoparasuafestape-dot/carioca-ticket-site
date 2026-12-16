@@ -7,7 +7,7 @@ BASE='1d48496cb68cc1c2e545a74f48a4c424911a4612'
 RUN=49736567249
 ART=16969882694
 ZIP='20c55679a4901af8ef7944c5de299d2a5f5f0a7fcd2cae562fa17d7a6155839f'
-TAR='3536edd54129a1e186957ad2800aec6cf7cf5ead065d78d6fcd39d4b214d81aa'
+TAR='c5ff8e08afc04c94646ac5a729e3c7a0f00120d9eac996688597baa74f323cb8'
 CHECKOUT='checkout/index.html'
 EVENT='evento/index.html'
 AFTER={'assets/ct-producer-brand.css': '44c1f02cfd7a49f26877766e57a161e64af8e3357bc2fa8fce34ab0a2f0b78cd', 'assets/ct-producer-brand.js': 'fe3078d8ba8007b2d47a325c2c51750f55eada2c76db70dd2cc5a38607cb72f4', 'assets/event-uber.js': '6f9d26af79fd84deade427d14e68bc6ad858eff17339768108a656d77df72530', 'produtor-publico/index.html': '011ee46bd53c4152e369b5618461fac84268783b91dfbaa013d53514ebff3b0c', 'produtor-v2/index.html': '88d52b213f60e978565d3bae47535b53a2d0a35f353742989be89ff9ace5e797'}
@@ -57,9 +57,13 @@ def live(mode):
             try:get('https://cariocaticket.com.br/'+path+'?ct-marca='+str(time.time_ns()),args)
             except urllib.error.HTTPError as err:require(err.code==404,'new path could not be verified '+path)
             else:require(False,'new path already exists '+path)
-        latest=json.loads(api('/deployments?environment=github-pages&per_page=3'))
+        latest=json.loads(api('/deployments?environment=github-pages&per_page=4'))
         while latest and latest[0].get('sha')!=BASE:
             d=latest.pop(0)
+            if d.get('sha')=='f99b3d6808640a57107f768c679602a9ba7be28d':
+                former=json.loads(api('/deployments/'+str(int(d['id']))+'/statuses?per_page=1'))
+                require(former and former[0].get('state') in {'failure','error','inactive'},'previous attempt not confirmed failed')
+                continue
             require(d.get('sha')==os.environ.get('GITHUB_SHA') and d.get('ref')=='main','concurrent Pages deployment')
             info=json.loads(api('/deployments/'+str(int(d['id']))+'/statuses?per_page=1'))
             require(not info or info[0].get('state') in {'pending','queued','in_progress'},'this revision was already attempted')
@@ -94,11 +98,13 @@ def assemble(blob,root):
                 entry=copy.copy(m); entry.size=len(replacement)
                 dst.addfile(entry,io.BytesIO(replacement))
             else:dst.addfile(m,src.extractfile(m) if m.isfile() else None)
+            if m.name.removeprefix('./')=='produtor-v2':
+                e=copy.copy(m); e.name='./produtor-publico'; dst.addfile(e)
         for p in sorted(new.keys()-BEFORE.keys()):
-            e=tarfile.TarInfo('./'+p);e.size=len(new[p]);e.mode=0o644;dst.addfile(e,io.BytesIO(new[p]))
+            e=tarfile.TarInfo('./'+p);e.size=len(new[p]);e.mode=0o644;e.uid=e.gid=1001;e.uname=e.gname='runner';e.mtime=1794232215;dst.addfile(e,io.BytesIO(new[p]))
     data=out.getvalue()
     with tarfile.open(fileobj=io.BytesIO(data)) as t: after=members(t)
-    require(set(after)==set(before)|set(AFTER) and {p for p in after if before.get(p)!=after[p]}==set(AFTER),'unexpected output scope')
+    require(set(after)==set(before)|set(AFTER)|{'produtor-publico'} and after.get('produtor-publico')=='directory' and {p for p in after if before.get(p)!=after[p]}==set(AFTER)|{'produtor-publico'},'unexpected output scope')
     require(sha(data)==TAR,'sealed TAR digest')
     return data
 def main():
