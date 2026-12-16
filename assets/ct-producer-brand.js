@@ -41,6 +41,12 @@
     const opts=options||{};
     const media=[img(p.capaUrl,'Capa de '+p.nome,'capa'),img(p.logoUrl,'Logo de '+p.nome,'logo')];
     for(const e of media)if(e)el.append(e);
+    if(!media[0]){
+      const placeholder=node('div',p.nome);
+      placeholder.className='ctb-default';
+      placeholder.setAttribute('aria-hidden','true');
+      el.prepend(placeholder);
+    }
     if(opts.publicPage)el.append(node('h1',p.nome));
     else if(opts.preview){if(media.every(x=>!x))el.append(node('p','Sem imagem de marca cadastrada.'));}
     else{
