@@ -137,7 +137,7 @@ async function createFixture(browser, options = {}) {
     });
     await test('pending and stale quotes block payment then permit explicit retry', async () => {
       const f = await createFixture(browser, { async preview(p) { await delay(400); return quote(p); } });
-      await f.select(); await f.page.locator('#payButton').click(); assert.equal(f.state.payments.length, 0); await f.closeModal(); await f.total(95.7);
+      await f.select(); await f.page.waitForFunction(() => document.querySelector('#payButton').matches(':disabled')); assert.match(await f.page.locator('#ctCheckoutProgress').textContent(), /Confirmando o total/); await f.page.locator('#payButton').evaluate(b => b.click()); assert.equal(f.state.payments.length, 0); await f.total(95.7);
       await f.page.evaluate(() => window.__clockOffset = 31000); await f.page.locator('#payButton').click(); assert.equal(f.state.payments.length, 0);
       await f.closeModal(); await f.total(95.7); await f.page.locator('#payButton').click(); await until(() => f.state.payments.length === 1, 'explicit retry after requote'); await f.finish();
     });
@@ -151,7 +151,7 @@ async function createFixture(browser, options = {}) {
     await test('coupon apply/remove requotes; validation blocks paying old amount', async () => {
       const f = await createFixture(browser, { async coupon(p) { await delay(300); return coupon(p); } });
       await f.select(); await f.total(95.7); await f.page.locator('#couponToggle').click(); await f.page.locator('#couponCode').fill('LOCAL10');
-      await f.page.locator('#couponApply').click(); await f.page.locator('#payButton').click(); assert.equal(f.state.payments.length, 0); await f.closeModal(); await f.total(84.7);
+      await f.page.locator('#couponApply').click(); await f.page.waitForFunction(() => document.querySelector('#payButton').matches(':disabled')); assert.match(await f.page.locator('#ctCheckoutProgress').textContent(), /Validando o cupom/); await f.page.locator('#payButton').evaluate(b => b.click()); assert.equal(f.state.payments.length, 0); await f.total(84.7);
       assert.equal(f.state.previews.at(-1).cupomCodigo, 'LOCAL10'); assert.equal(f.state.previews.at(-1).precoUnitario, 77);
       await f.page.locator('#couponRemove').click(); await f.total(95.7); assert.equal(f.state.previews.at(-1).cupomCodigo, ''); await f.finish();
     });

@@ -1,6 +1,6 @@
-/* CT build ct473r2-20261216: revalidate only public checkout document navigation.
+/* CT build ct-checkout-espera-v1-20261216: revalidate only public checkout document navigation.
    Never intercept Apps Script, POST, payment, links outside checkout or storage. */
-const checkoutRelease='ct473r2-20261216';
+const checkoutRelease='ct-checkout-espera-v1-20261216';
 self.addEventListener('install',()=>{self.skipWaiting();});
 self.addEventListener('activate',event=>{event.waitUntil(self.clients.claim());});
 self.addEventListener('fetch',event=>{

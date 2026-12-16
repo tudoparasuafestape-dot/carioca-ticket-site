@@ -16,9 +16,11 @@ assert "Nenhuma cobrança foi criada" in html
 assert "Number(state.lot.precoNumero||0)===0" not in html, "Preço ausente não pode ser presumido como gratuito"
 
 # P0 2026-10-03 — emissão gratuita finaliza venda/ingresso na mesma RPC.
-# O timeout padrão de 45s continua para as demais operações; somente o fluxo
-# oficialmente gratuito recebe janela compatível com a finalização síncrona.
-assert "String(method||'')==='ctCheckoutPixPublicoIniciarPROD'?120000:45000" in html, "Inicialização do checkout não pode ser abortada pelo timeout RPC padrão de 45s"
+# Emissão e criação de pagamento preservam o limite original de 120s.
+# Consultas idempotentes de leitura têm limites menores explícitos.
+assert """},method==='ctPoliticaComercialPreviewPublicoPROD'?22000:
+        method==='ctCheckoutPublicoCarregarEventoPROD'?32000:
+        method==='ctCuponsPublicoValidarSeguroPROD'?22000:(method==='ctCheckoutPixPublicoIniciarPROD'?120000:45000))""" in html, "A janela curta não vale para inicialização, recuperação ou Pix; confira também os três prazos de leitura"
 assert "&&isOfficialFree()?120000:45000" not in html, "Bridge RPC não pode depender de função do escopo interno do checkout"
 
 # P0 2026-10-04 — cada convite privado precisa de uma intenção idempotente própria.
