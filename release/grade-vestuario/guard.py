@@ -7,12 +7,12 @@ BASE='b495fb129d30b55c3a6627f1efef1cbfd8471f88'
 RUN=49774455162
 ART=16987216007
 ZIP='32689d20bed177e375476fe1d6fd7b87dea7c7160cc5d26fcbdce3ccc29532ea'
-TAR='cfd7813f272d5cf1ecd86c44a2554bf8b09c973d8d6d46de06b611d795c1297f'
+TAR='ebca57c299bc7e5394b3a630b8bacfbbca576e1310593f7fa9264292a41d49cc'
 CHECKOUT='checkout/index.html'
 EVENT='evento/index.html'
-AFTER={'checkout/index.html': '080ee5a28489b5aa1f082496917e73ab2735a8a72ea021e9571a51f8a6ce5191', 'checkout-v2/index.html': 'bea6d1e9ef49560cb98adc10dbd6c3f1ee21604837945b58402c247499e75c17', 'produtor/ingressos/index.html': '8257a0dac27e47f4b686c610b3953eeebb3ef53f835e5bb4ed96e447ac3b9de9', 'ingresso/index.html': '690a1463cc34cba3c36bd70fa419d0d8a66dfcbd210f914e57f1b36a0aff190f'}
+AFTER={'checkout/index.html': '75c6a86a1b089d12d99b51158a1ef1bf994ee8514faea5baa5cdcc2fb422cadd', 'checkout-v2/index.html': '114d325883730816e938e12f6e14e61fe4f37557add8ab76ff5cf5f286e1b71d', 'produtor/ingressos/index.html': '8257a0dac27e47f4b686c610b3953eeebb3ef53f835e5bb4ed96e447ac3b9de9', 'ingresso/index.html': '690a1463cc34cba3c36bd70fa419d0d8a66dfcbd210f914e57f1b36a0aff190f'}
 BEFORE={'checkout/index.html': 'e75b2ee47ce00c65c69aab40b9e294718cd915f17a09fc5930be4cff70c0762f', 'checkout-v2/index.html': 'd40f578b684003459c890858ff7be4378d1a7f0a0a5fe563312d9780b1a7edfc', 'produtor/ingressos/index.html': '70d41a24e0b0ea0e8216a7eb45fb0337cb506cec24e460e940ac250732072638', 'ingresso/index.html': '5e66158b037f7c5eaabfa03db86a6f417b60907a82a923477639d73fa6900da2'}
-CHANGES={'release/grade-vestuario/guard.py', 'checkout-v2/index.html', 'release/grade-vestuario/overlay/produtor/ingressos/index.html', 'produtor/ingressos/index.html', '.github/workflows/ct-grade-vestuario-exato.yml', 'ingresso/index.html', 'checkout/index.html', 'tests/checkout-grade.browser.cjs', 'release/grade-vestuario/overlay/checkout/index.html', 'release/grade-vestuario/overlay/ingresso/index.html', 'release/grade-vestuario/overlay/checkout-v2/index.html'}
+CHANGES={'tests/checkout-grade.browser.cjs', 'produtor/ingressos/index.html', 'release/grade-vestuario/overlay/produtor/ingressos/index.html', 'ingresso/index.html', 'checkout-v2/index.html', 'release/grade-vestuario/overlay/checkout/index.html', 'checkout/index.html', '.github/workflows/ct-grade-vestuario-exato.yml', 'release/grade-vestuario/overlay/checkout-v2/index.html', 'release/grade-vestuario/overlay/ingresso/index.html', 'release/grade-vestuario/guard.py'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
     if not ok: raise SystemExit(msg)
