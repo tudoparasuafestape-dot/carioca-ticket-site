@@ -822,6 +822,22 @@ box-shadow:0 18px 45px rgba(0,0,0,.22)
 </style>
 <link rel="stylesheet" href="/assets/ct-producer-brand.css?v=1">
 <script src="/assets/ct-producer-brand.js?v=1"></script>
+<style>
+#ctTpsfCarteira[hidden]{display:none!important}
+#ctTpsfCarteira summary{cursor:pointer;line-height:1.5}
+#ctTpsfTotal{display:inline-block;margin-inline-start:.4rem;font-size:.85em}
+#ctTpsfCarteira .ct-tpsf-note{font-size:.9rem;line-height:1.45}
+.ct-tpsf-filtros{display:flex;flex-wrap:wrap;gap:.75rem;align-items:end}
+.ct-tpsf-filtros label{display:grid;gap:.25rem;font-size:.9rem}
+.ct-tpsf-filtros input[type=date],.ct-tpsf-filtros select{width:auto;min-height:2.55rem;padding:.35rem .5rem}
+.ct-tpsf-filtros .ct-tpsf-check{display:flex;align-items:center;gap:.4rem;min-height:2.55rem}
+.ct-tpsf-filtros .ct-tpsf-check input{width:1rem;height:1rem;min-width:1rem;padding:0}
+.ct-tpsf-lista{list-style:none;padding:0;margin:0;display:grid;gap:.4rem}
+.ct-tpsf-lista li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.55rem;align-items:center;padding:.55rem .65rem;border:1px solid currentColor;border-radius:.6rem}
+.ct-tpsf-evento{display:grid;gap:.2rem;overflow-wrap:anywhere}
+.ct-tpsf-evento small{font-size:.85rem}
+.ct-tpsf-lista .refresh-btn{margin:0}
+</style>
 </head>
 <body>
 <script>
@@ -1369,6 +1385,26 @@ type="button"
 >
 Convidados / evento privado
 </button>
+</section>
+<section id="ctTpsfCarteira" class="event-header" aria-labelledby="ctTpsfTitulo" hidden>
+  <details>
+    <summary id="ctTpsfTitulo"><strong>Carteira de eventos da TPSF</strong> <span id="ctTpsfTotal" aria-live="polite"></span></summary>
+    <p class="ct-tpsf-note">Somente os eventos autorizados desta conta. O status é o do cadastro, não o das vendas.</p>
+    <div class="ct-tpsf-filtros">
+      <label>De <input id="ctTpsfInicio" type="date"></label>
+      <label>Até <input id="ctTpsfFim" type="date"></label>
+      <label>Status
+        <select id="ctTpsfStatus">
+          <option value="">Todos</option><option value="ATIVO">Ativo</option><option value="RASCUNHO">Rascunho</option>
+          <option value="ENCERRADO">Encerrado</option><option value="CANCELADO">Cancelado</option>
+          <option value="OUTRO">Outro ou não informado</option>
+        </select>
+      </label>
+      <label class="ct-tpsf-check"><input id="ctTpsfIncluirTeste" type="checkbox"> Incluir testes sinalizados no título</label>
+    </div>
+    <p id="ctTpsfResultado" role="status" aria-live="polite"></p>
+    <ul id="ctTpsfLista" class="ct-tpsf-lista" aria-label="Eventos filtrados"></ul>
+  </details>
 </section>
 <div
 id="portalMessage"
@@ -4005,6 +4041,7 @@ iniciarAtualizacaoAutomatica();
 }
 
 function mostrarLogin(){
+ctTpsfOcultar();
 ctFinLimpar(true);
 ctV2CatalogoReq=null;
 
@@ -4486,8 +4523,93 @@ function ctV2CarregarCatalogo(){
     .ctPortalProdutorCarregarCatalogoEventosPROD(token, produtor.id);
 }
 
+/* Somente leitura. Reaproveita o catálogo já autorizado e nunca solicita outro produtor. */
+var CT_TPSF_ID='PROD-5629FCCDC640437AA0E56DBDDDB2F1F6';
+var ctTpsfVista=null;
+function ctTpsfNoContexto(p){
+  return !!(state.token&&p&&state.produtorAtual===p&&String(p.id)===CT_TPSF_ID);
+}
+function ctTpsfDataChave(texto){
+  var s=String(texto||'').trim(),m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if(m)s=m[3]+'-'+m[2]+'-'+m[1];
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||s.slice(0,4)==='0000')return '';
+  var d=new Date(s+'T00:00:00Z');
+  return !isNaN(d.getTime())&&d.toISOString().slice(0,10)===s?s:'';
+}
+function ctTpsfTituloTeste(nome){
+  return /^(?:\[\s*)?(?:TESTE(?:\s|\]|-|:|$)|HOMOLOGA[CÇ][AÃ]O(?:\s|\]|-|:|$))/i.test(String(nome||'').trim());
+}
+function ctTpsfRegistros(p){
+  if(!Array.isArray(p.eventos))return null;
+  var ids=new Set(),ret=[];
+  for(var i=0;i<p.eventos.length;i++){
+    var e=p.eventos[i]||{},id=String(e.id||'');
+    if(!/^EVT-[A-Za-z0-9_-]{1,140}$/.test(id)||ids.has(id)||(e.produtorId&&e.produtorId!==p.id))continue;
+    ids.add(id);
+    var nome=String(e.nome||id),sit=String(e.status||'').trim().toUpperCase();
+    var status=['ATIVO','RASCUNHO','ENCERRADO','CANCELADO'].indexOf(sit)>=0?sit:'OUTRO';
+    ret.push({id:id,nome:nome,dia:ctTpsfDataChave(e.data),status:status,teste:ctTpsfTituloTeste(nome)});
+  }
+  return ret.sort(function(a,b){return b.dia.localeCompare(a.dia)||a.nome.localeCompare(b.nome,'pt-BR')||a.id.localeCompare(b.id);});
+}
+function ctTpsfOcultar(){
+  var area=document.getElementById('ctTpsfCarteira');if(!area)return;
+  if(ctTpsfVista&&ctTpsfVista.contexto){
+    ctTpsfVista.contexto=null;
+    ctTpsfVista.inicio.value='';ctTpsfVista.fim.value='';ctTpsfVista.situacao.value='';
+    ctTpsfVista.teste.checked=false;ctTpsfVista.lista.replaceChildren();ctTpsfVista.msg.textContent='';ctTpsfVista.total.textContent='';
+    area.querySelector('details').open=false;
+  }
+  area.hidden=true;
+}
+function ctTpsfAtualizarCarteira(){
+  var p=state.produtorAtual;
+  if(!ctTpsfNoContexto(p)){ctTpsfOcultar();return;}
+  var area=document.getElementById('ctTpsfCarteira');if(!area)return;
+  if(!ctTpsfVista){
+    var g=function(id){return document.getElementById(id);};
+    ctTpsfVista={contexto:null,lista:g('ctTpsfLista'),msg:g('ctTpsfResultado'),total:g('ctTpsfTotal'),
+      inicio:g('ctTpsfInicio'),fim:g('ctTpsfFim'),situacao:g('ctTpsfStatus'),teste:g('ctTpsfIncluirTeste')};
+    [ctTpsfVista.inicio,ctTpsfVista.fim,ctTpsfVista.situacao,ctTpsfVista.teste].forEach(function(input){input.addEventListener('change',ctTpsfCarteiraSegura);});
+  }
+  var w=ctTpsfVista;
+  w.contexto=p;w.lista.replaceChildren();w.msg.textContent='';area.hidden=false;
+  var ev=ctV2CatalogoPendente()?null:ctTpsfRegistros(p);
+  if(ev===null){w.total.textContent='· catálogo pendente';w.msg.textContent='Use Atualizar painel se o catálogo ainda não tiver sido carregado.';return;}
+  var testes=ev.filter(function(e){return e.teste;}).length;
+  w.total.textContent='· '+ev.length+' no catálogo'+(testes?' ('+testes+(testes===1?' teste sinalizado)':' testes sinalizados)'):'');
+  var a=ctTpsfDataChave(w.inicio.value),b=ctTpsfDataChave(w.fim.value),s=w.situacao.value;
+  if(a&&b&&a>b){w.msg.textContent='A data inicial deve ser anterior ou igual à final.';return;}
+  var semData=0;
+  var filtrados=ev.filter(function(e){
+    if((e.teste&&!w.teste.checked)||(s&&e.status!==s))return false;
+    if((a||b)&&!e.dia){semData++;return false;}
+    return (!a||e.dia>=a)&&(!b||e.dia<=b);
+  });
+  w.msg.textContent=(filtrados.length?filtrados.length+' no recorte.':'Nenhum evento neste recorte.')+
+    (testes&&!w.teste.checked?' Testes sinalizados ocultos.':'')+(semData?' '+semData+' sem data válida fora do recorte.':'');
+  var nomeStatus={ATIVO:'Ativo',RASCUNHO:'Rascunho',ENCERRADO:'Encerrado',CANCELADO:'Cancelado',OUTRO:'Outro ou não informado'};
+  var frag=document.createDocumentFragment();
+  filtrados.forEach(function(e){
+    var item=document.createElement('li'),tx=document.createElement('span'),n=document.createElement('strong'),info=document.createElement('small');
+    tx.className='ct-tpsf-evento';n.textContent=e.nome;
+    info.textContent=(e.dia?e.dia.split('-').reverse().join('/'):'Data não informada')+' · '+nomeStatus[e.status]+(e.teste?' · Teste':'');
+    tx.append(n,info);
+    var btn=document.createElement('button');btn.type='button';btn.className='refresh-btn';btn.textContent='Abrir painel';
+    btn.setAttribute('aria-label','Abrir painel de '+e.nome+(e.dia?' de '+e.dia.split('-').reverse().join('/'):''));
+    btn.addEventListener('click',function(){
+      if(!ctTpsfNoContexto(p)||ctV2CatalogoPendente()||!Array.from(el.eventSelect.options).some(function(o){return o.value===e.id;}))return;
+      el.eventSelect.value=e.id;trocarEvento();el.eventSelect.focus();
+    });
+    item.append(tx,btn);frag.append(item);
+  });
+  w.lista.append(frag);
+}
+function ctTpsfCarteiraSegura(){try{ctTpsfAtualizarCarteira();}catch(_){ctTpsfOcultar();}}
+
 function preencherEventos(){
 ctFinLimpar(true);
+ctTpsfCarteiraSegura();
 
 el.eventSelect.innerHTML =
 '';
@@ -5662,6 +5784,7 @@ erro
 }
 
 function resetarEstado(){
+ctTpsfOcultar();
 if(ctbMarca)ctbMarca.close();
 ctV2CatalogoReq=null;
 
