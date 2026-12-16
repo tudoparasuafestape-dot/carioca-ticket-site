@@ -1,5 +1,6 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const ROOT=path.join(__dirname,'..');
+const overlay=path.join(ROOT,'release/agenda-malokas/overlay');
 const origin='https://cariocaticket.com.br', eid='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC';
 const foto='/assets/event-covers/1002495545_15_40r2.jpg';
 const fotoHash='a24e5eda4ad12fb7dca8a0ef70757b3923afaa04fbc452b64389647e1a44a685';
@@ -39,9 +40,9 @@ async function fixture(browser,visual,gap){
   try{
    await ctx.route('**/*',r=>{
     const u=new URL(r.request().url());
-    if(u.hostname==='localhost'&&u.pathname==='/')return r.fulfill({contentType:'text/html',body:mini+'<script defer src="/clock.js"></script><script defer src="/catalogo.js"></script>'});
+    if(u.origin===origin&&u.pathname==='/')return r.fulfill({contentType:'text/html',body:mini+'<script defer src="/clock.js"></script><script defer src="/catalogo.js"></script>'});
     if(u.pathname==='/clock.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(process.env.CT_CLOCK||path.join(ROOT,'assets/public-catalog-clock.js'),'utf8')});
-    if(u.pathname==='/catalogo.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(ROOT,'assets/public-event-catalog.js'),'utf8')});
+    if(u.pathname==='/catalogo.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(overlay,'assets/public-event-catalog.js'),'utf8')});
     if(u.pathname===foto)return r.fulfill({contentType:'image/svg+xml',body:svg});
     if(u.pathname==='/inexistente.jpg')return r.fulfill({status:404,body:'missing'});
     if(u.hostname==='script.google.com'&&u.searchParams.get('ctAgendaPublicaRapida')==='1'&&r.request().method()==='GET'){
@@ -53,7 +54,7 @@ async function fixture(browser,visual,gap){
     if(r.request().method()==='POST')posts++;
     return r.abort();
    });
-   const p=await ctx.newPage();p.on('pageerror', e=>console.error('page',e.message));await p.goto('http://localhost:4040/?ct-agenda-diagnostico=1',{waitUntil:'domcontentloaded'});
+   const p=await ctx.newPage();p.on('pageerror', e=>console.error('page',e.message));await p.goto(origin+'/?ct-agenda-diagnostico=1',{waitUntil:'domcontentloaded'});
    for(const x of [300,1600])assert.doesNotThrow(()=>checkTempo(x));
    assert.throws(()=>checkTempo(orcamento+1),/fora do limite/);
    await capa(p,4000).catch(async e=>{console.error({gets,posts},await p.locator('#catalog-status').evaluate(x=>x.outerHTML));throw e;});const d=await diagnostico(p);assert.equal(d.transporte,'direto');

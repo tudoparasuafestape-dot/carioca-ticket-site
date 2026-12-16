@@ -7,12 +7,12 @@ BASE='576c08a54407e6a82934107239b0f3e7069f7f65'
 RUN=49761604481
 ART=16980512722
 ZIP='2970701a5f0660978e66fa05a02e872b497b95b5886e70c3e04897eeba9353e7'
-TAR='33ec9acfe50c2f469f1184ede0ae3bae7ad4c1a515a0bed754a0c1fbf592117a'
+TAR='6bd8eec77225ef806e8d1d1d01cb234eae71274b253d7517e9928c152f5a8c3d'
 CHECKOUT='checkout/index.html'
 EVENT='evento/index.html'
-AFTER={'index.html': 'cad13624c78455c5e56298684cb3010fff86835f5d6d9a3d78f226967c0a075d', 'assets/public-event-catalog.js': '41d45427f5b2ce424ffaef32863f17aadafd177d34e852a0a2595480a55a247c'}
+AFTER={'index.html': '06c596d6d4bc7925199674b731732b67bfd5b34bd6b9e65a2263df52efe5e86b', 'assets/public-event-catalog.js': 'd21f739b00ca3220dd259fab7106a0dee46667e696448099b2239d52e22bc8b4'}
 BEFORE={'index.html': 'd247548bf2ffcb88d6d1719b236172036154794cb72cca5bc392a95d8c855551', 'assets/public-event-catalog.js': '5699c807cfc631ee9767e449a1f3e35ccee8e1da96ff060d620c1f95b3eccbed'}
-CHANGES={'tests/ct-agenda-malokas.cjs', 'assets/public-event-catalog.js', 'index.html', 'release/agenda-malokas/guard.py', '.github/workflows/ct-agenda-malokas-exato.yml'}
+CHANGES={'.github/workflows/ct-agenda-malokas-exato.yml', 'assets/public-event-catalog.js', 'release/agenda-malokas/guard.py', 'tests/ct-agenda-malokas.cjs', 'release/agenda-malokas/overlay/index.html', 'index.html', 'release/agenda-malokas/overlay/assets/public-event-catalog.js'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
     if not ok: raise SystemExit(msg)
@@ -77,7 +77,7 @@ def assemble(blob,root):
     with tarfile.open(fileobj=io.BytesIO(source)) as t:
         before=members(t)
     require(all(before.get(p)==digest for p,digest in BEFORE.items()),'artifact preimage')
-    new={p:(root/p).read_bytes() for p in AFTER}
+    new={p:(root/'release/agenda-malokas/overlay'/p).read_bytes() for p in AFTER}
     require(all(sha(new[p])==digest for p,digest in AFTER.items()),'candidate bytes')
     out=io.BytesIO()
     with tarfile.open(fileobj=io.BytesIO(source)) as src, tarfile.open(fileobj=out,mode='w') as dst:

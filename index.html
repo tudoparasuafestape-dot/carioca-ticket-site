@@ -33,8 +33,6 @@
   <link rel="stylesheet" href="/assets/demo-event.css?v=20261016-demo1">
   <script src="/assets/public-catalog-clock.js?v=20261021-eligibility-exclusive1" defer></script>
   <script src="/assets/ct-taxonomia.js?v=ct-taxonomia-v1"></script>
-  <link rel="preconnect" href="https://script.google.com" crossorigin>
-  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
   <script src="/assets/public-event-catalog.js?v=ct-agenda-malokas-v1" defer></script>
   <script src="/pwa-register.js" defer></script>
   <script src="/assets/home-install.js?v=20261009-install-social1" defer></script>
@@ -42,26 +40,6 @@
   <link rel="stylesheet" href="/assets/public-privacy.css?v=20261010-1">
   <script src="/assets/public-privacy.js?v=20261010-1" defer></script>
   <script src="/assets/advance-sales.js?v=20261016-encerrado1"></script>
-  <style>
-    .ct-producer-welcome:not([open]){display:none!important}
-    html:has(.ct-producer-welcome[open]){overflow:hidden}
-    .ct-producer-welcome::backdrop{background:rgba(9,8,7,.78)}
-    .ct-producer-welcome{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(530px,calc(100% - 28px));max-width:none;max-height:calc(100% - 28px);max-height:calc(100dvh - 28px);padding:0;overflow:auto;border:1px solid #c2954c;border-radius:23px;background:#191613;color:#fff9ef;color-scheme:dark;box-shadow:0 24px 78px #000a;text-align:left}
-    .ct-modal-panel{box-sizing:border-box;position:relative;isolation:isolate;overflow:hidden;padding:clamp(24px,6vw,44px);background:radial-gradient(ellipse at 105% 95%,#513413 0%,transparent 58%),linear-gradient(135deg,#272017 0%,#151313 49%,#1e1814 100%)}
-    .ct-modal-wave{position:absolute;z-index:-1;right:-35px;bottom:-36px;width:110%;height:64%;pointer-events:none;opacity:.78}
-    .ct-modal-brand{display:flex;gap:10px;align-items:center;margin:0 50px 26px 0;font:650 .87rem/1.2 system-ui,sans-serif;letter-spacing:.025em;color:#fbefda}
-    .ct-modal-brand img{width:38px;height:38px;object-fit:contain}
-    .ct-modal-eyebrow{margin:0 0 10px;font:700 .68rem/1.4 system-ui,sans-serif;letter-spacing:.19em;text-transform:uppercase;color:#ecc778}
-    .ct-producer-welcome h2{max-width:370px;margin:0 0 14px;font:750 clamp(2.05rem,8vw,3.6rem)/.99 system-ui,sans-serif;letter-spacing:-.048em;color:#fff9ef;text-wrap:balance}
-    .ct-modal-copy{max-width:320px;margin:0 0 25px;font:450 1rem/1.5 system-ui,sans-serif;color:#eee2ce}
-    .ct-modal-cta{display:inline-flex;align-items:center;min-height:48px;box-sizing:border-box;padding:9px 17px;border:1px solid #ffe2a6;border-radius:10px;background:#f2c66e;color:#23180d;font:760 .92rem/1.3 system-ui,sans-serif;text-decoration:none}
-    .ct-modal-cta:hover{background:#ffe0a0;color:#23180d}
-    .ct-modal-close{position:absolute;right:12px;top:12px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid #a18150;border-radius:50%;background:#191612;color:#fff8e8;cursor:pointer;font:400 1.65rem/1 system-ui,sans-serif}
-    .ct-modal-close:hover{background:#44331e}
-    .ct-producer-welcome :focus-visible{outline:2px solid #ffe0a0;outline-offset:3px}
-    @media(max-width:360px){.ct-modal-panel{padding:21px}.ct-modal-brand{margin-bottom:21px}.ct-modal-copy{font-size:.92rem}}
-    @media(forced-colors:active){.ct-modal-wave{display:none}.ct-producer-welcome{border:2px solid CanvasText}}
-  </style>
 </head>
 <body class="ct-home">
   <a class="skip-link" href="#conteudo" data-i18n="skip">Pular para os eventos</a>
@@ -145,7 +123,7 @@
       <a class="btn btn-primary demo-home-action" href="/demonstracao/roda-de-samba/" data-i18n="demoOpen">Explorar demonstração</a>
     </section>
     <aside id="advertising-primary" class="advertisement shell" aria-labelledby="ad-title"><div><span data-i18n="adLabel" class="eyebrow">Publicidade</span><h2 data-i18n="adTitle" id="ad-title">Anuncie aqui</h2><p data-i18n="adCopy">Sua marca pode aparecer aqui. Divulgue seu negócio na Carioca Ticket.</p></div><div class="ad-house-actions"><a class="btn btn-primary" id="advertising-contact" href="https://wa.me/5581999311509?text=Ol%C3%A1%21%20Quero%20anunciar%20na%20Carioca%20Ticket." target="_blank" rel="noopener noreferrer"><span data-i18n="adCta">Quero anunciar</span><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a><a class="btn btn-secondary" href="/anuncie/" data-i18n="adLearnMore">Conheça os planos</a></div></aside>
-    <section id="produtores" tabindex="-1" class="producer-section shell" aria-labelledby="producer-title"><div class="producer-copy"><span data-i18n="producerEyebrow" class="eyebrow">Para quem faz acontecer</span><h2 data-i18n="producerTitle" id="producer-title">Seu evento. Nossa tecnologia.</h2><p data-i18n="producerCopy">Venda de ingressos, gestão e check-in digital em uma jornada integrada.</p><div class="hero-actions"><a href="/produtor/" id="producerPortalCta" class="btn btn-primary"><span data-i18n="accessProducer">Acessar Portal do Produtor</span></a><a href="/parceiro/programa/" id="partnerProgramCta" class="btn btn-secondary"><span data-i18n="partnerProgram">Programa Parceiro CT</span></a><a href="/como-funciona/" class="text-link"><span data-i18n="howWorks">Como funciona</span></a></div><a href="/parceiro/" id="partnerPortalCta" class="text-link"><span data-i18n="alreadyPartner">Já sou parceiro: Acessar Portal Parceiro CT</span></a></div><div class="producer-note" aria-hidden="true"><span data-i18n="fromIdea">DA IDEIA</span><strong data-i18n="applause">ao último aplauso.</strong><span>CARIOCA TICKET</span></div></section>
+    <section id="produtores" class="producer-section shell" aria-labelledby="producer-title"><div class="producer-copy"><span data-i18n="producerEyebrow" class="eyebrow">Para quem faz acontecer</span><h2 data-i18n="producerTitle" id="producer-title">Seu evento. Nossa tecnologia.</h2><p data-i18n="producerCopy">Venda de ingressos, gestão e check-in digital em uma jornada integrada.</p><div class="hero-actions"><a href="/produtor/" id="producerPortalCta" class="btn btn-primary"><span data-i18n="accessProducer">Acessar Portal do Produtor</span></a><a href="/parceiro/programa/" id="partnerProgramCta" class="btn btn-secondary"><span data-i18n="partnerProgram">Programa Parceiro CT</span></a><a href="/como-funciona/" class="text-link"><span data-i18n="howWorks">Como funciona</span></a></div><a href="/parceiro/" id="partnerPortalCta" class="text-link"><span data-i18n="alreadyPartner">Já sou parceiro: Acessar Portal Parceiro CT</span></a></div><div class="producer-note" aria-hidden="true"><span data-i18n="fromIdea">DA IDEIA</span><strong data-i18n="applause">ao último aplauso.</strong><span>CARIOCA TICKET</span></div></section>
     <section id="seguranca" class="section shell" aria-labelledby="payment-title"><div class="security-grid"><div class="security-intro"><span data-i18n="buyerJourney" class="eyebrow">Da compra à entrada</span><h2 data-i18n="paymentTitle" id="payment-title">Pagamento confirmado. Ingresso liberado.</h2><p data-i18n="paymentCopy">A emissão do ingresso acontece após a confirmação do pagamento.</p></div><div class="security-list">
       <div class="security-item"><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2 10 10-10 10L2 12 12 2Z"/><path d="m5 9 3 3 4-4 4 4 3-3m-14 6 3-3m8 0 3 3"/></svg><div><h3 data-i18n="pix">PIX</h3><p data-i18n="pixCopy">Confirmação automática do pagamento.</p></div></div><div class="security-item"><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg><div><h3 data-i18n="card">Cartão</h3><p data-i18n="cardCopy">Dados informados no ambiente do provedor de pagamentos.</p></div></div><div class="security-item"><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4V7Z"/><path d="M15 7v2m0 4v2m0 2v2"/></svg><div><h3 data-i18n="ticket">Ingresso</h3><p data-i18n="ticketCopy">QR Code individual para apresentar no evento.</p></div></div><div class="security-item"><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 12l3 3 7-7"/></svg><div><h3 data-i18n="checkin">Check-in</h3><p data-i18n="checkinCopy">Validação digital do ingresso na entrada.</p></div></div>
       </div><div class="security-note"><svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg><p data-i18n="cardPrivacy">A Carioca Ticket não armazena número, validade ou CVV do cartão.</p></div></div></section>
@@ -165,30 +143,10 @@
   <script src="/assets/home-location.js?v=20261009-local-location1" defer></script>
   <script src="/assets/home-advertisements.js?v=20261009-home-links-compact-ads3" defer></script>
   <script src="/assets/home-navigation.js?v=20261009-i18n2-menu1" defer></script>
-  <script src="/assets/home-event-rail.js?v=20261212-clique-editorial-v1" defer></script>
+  <script src="/assets/home-event-rail.js?v=20261021-eligibility-exclusive1" defer></script>
   <script src="/assets/public-share-index.js?v=20261029-index1" defer></script>
   <script src="/assets/public-share.js?v=20261030-handoff2" defer></script>
   <script src="/assets/ct-analytics.js?v=20261010-privacy1" data-ct-public-privacy="required" defer></script>
-  <dialog class="ct-producer-welcome" id="ct-producer-welcome" aria-modal="true" aria-labelledby="ct-producer-welcome-title" aria-describedby="ct-producer-welcome-description">
-    <div class="ct-modal-panel">
-      <svg class="ct-modal-wave" viewBox="0 0 580 310" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <defs><linearGradient id="ct-modal-gold" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#af7433" stop-opacity=".12"/><stop offset=".68" stop-color="#d09948" stop-opacity=".79"/><stop offset="1" stop-color="#ffe4a0"/></linearGradient></defs>
-        <g fill="none" stroke="url(#ct-modal-gold)" stroke-width="1.25">
-          <path d="M-12 292 C137 155 197 306 319 212 S455 96 609 48"/><path d="M-11 306 C142 169 204 316 324 224 S464 101 609 60"/>
-          <path d="M-10 320 C146 183 211 325 329 236 S472 107 609 72"/><path d="M-9 334 C152 195 217 336 335 247 S479 113 609 84"/>
-          <path d="M-8 348 C159 208 224 348 341 259 S487 119 609 96"/><path d="M-7 362 C165 222 230 360 347 271 S495 125 609 108"/>
-          <path d="M-6 376 C172 235 236 371 353 283 S503 131 609 120"/>
-        </g>
-      </svg>
-      <button class="ct-modal-close" type="button" aria-label="Fechar anúncio" autofocus><span aria-hidden="true">×</span></button>
-      <div class="ct-modal-brand"><img src="/assets/carioca-ticket-simbolo.png" width="38" height="38" alt=""><span>Carioca Ticket</span></div>
-      <p class="ct-modal-eyebrow">Para produtores</p>
-      <h2 id="ct-producer-welcome-title">Vai produzir um evento?</h2>
-      <p id="ct-producer-welcome-description" class="ct-modal-copy">Venda seus ingressos online, acompanhe as vendas e organize o check-in com a Carioca Ticket.</p>
-      <a class="ct-modal-cta" href="#produtores">Conheça a plataforma</a>
-    </div>
-  </dialog>
-  <script src="/assets/producer-welcome.js?v=20261124-producer-modal2" async></script>
 </body>
 </html>
 
