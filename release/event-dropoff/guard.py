@@ -7,13 +7,12 @@ BASE='4093a43007d0732ad3a4a838486680a9e2ccf303'
 RUN=49722422671
 ART=16964776997
 ZIP='9f0e093a186dcaa4d1492835afeec683dda3cd058642e989cb257ad39e833f50'
-TAR='4820930ab984d2fd2c7a101a87d4a5db438608820ab9af84a08aee2d981d8a09'
+TAR='bf0639e9158c2de6f5207096f39ae6b71db6ee1ef9721e40690ee2b9db327727'
 CHECKOUT='checkout/index.html'
 EVENT='evento/index.html'
-AFTER={'checkout/index.html': 'd77e18f579a97a513685da834288e02b5df50bd552d5986706340dfa65adc5a2', 'assets/event-uber.js': 'c93ab308acbcdc0e912312259427c35f9b3464984d7df3add90c2de75f218842', 'assets/event-ride-location.js': '13ca957fe4b1ca1a435be139f7df41d1f752af54cc2a9212e7d7e905cd687cb0', 'assets/event-dropoff-catalog.js': '7a54546db399acc033c45e545a21e49ac7d1419761f1670ee5c368163673b1be', 'evento/index.html': '1b19045b377405d174302bcdc56c47a9d9869a4a896077805b45b677f696d84f'}
-BEFORE={'checkout/index.html': 'da5cafab7a00010e5ce36cd89a36ce90bf1590695989fd23cde948c1cb535a48', 'evento/index.html': '90b70f9b91670b54b811ce2d22a63cb8ce6f5fa842b863dac916a14012a49cff', 'assets/event-uber.js': '37e1248fd9e14d1031b4b05cd04024200f0c1bceb530b8b028b54a427c00e79b'}
-ADDED=['assets/event-ride-location.js', 'assets/event-dropoff-catalog.js']
-CHANGES=set(AFTER)|{'release/event-dropoff/guard.py','.github/workflows/ct-event-dropoff-exato.yml'}
+AFTER={'checkout/index.html': '5fa59808801f1c6652b5f41147f56114980df16f2b72d5d4bddac43fe695e903', 'assets/event-uber.js': 'c93ab308acbcdc0e912312259427c35f9b3464984d7df3add90c2de75f218842', 'assets/event-directions.js': '4af9a240365affcf4d4533c3989f9ed9372f6b50f53803b79d0901b95185d9ca'}
+BEFORE={'checkout/index.html': 'da5cafab7a00010e5ce36cd89a36ce90bf1590695989fd23cde948c1cb535a48', 'assets/event-uber.js': '37e1248fd9e14d1031b4b05cd04024200f0c1bceb530b8b028b54a427c00e79b', 'assets/event-directions.js': '665af6aaae04784120fb6a3cb9d501da609f237dd9508e549ceabbd59a502c80'}
+CHANGES=set(AFTER)|{'release/event-dropoff/catalog.js'}|{'release/event-dropoff/guard.py','.github/workflows/ct-event-dropoff-exato.yml'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
     if not ok: raise SystemExit(msg)
@@ -78,13 +77,8 @@ def assemble(blob,root):
     with tarfile.open(fileobj=io.BytesIO(source)) as t:
         before=members(t)
     require(all(before.get(p)==digest for p,digest in BEFORE.items()),'artifact preimage')
-    with tarfile.open(fileobj=io.BytesIO(source)) as src:
-        public_event=src.extractfile('./'+EVENT).read()
-    old=b'  <script src="/assets/event-uber.js?v=20261030-pin1"></script>'
-    second=b'return before[key]===next[key];}))return;'
-    require(public_event.count(old)==public_event.count(second)==1,'event preimage')
-    new={p:(root/p).read_bytes() for p in AFTER if p!=EVENT}
-    new[EVENT]=public_event.replace(old,b'  <script src="/assets/event-ride-location.js?v=20261216-dropoff1"></script>\n  <script src="/assets/event-dropoff-catalog.js?v=20261216-dropoff1"></script>\n  <script src="/assets/event-uber.js?v=20261216-dropoff1"></script>').replace(second,b'return before[key]===next[key];})&&JSON.stringify(before.dropoff||null)===JSON.stringify(next.dropoff||null))return;')
+    new={p:(root/p).read_bytes() for p in AFTER}
+    require(new['assets/event-directions.js'].endswith((root/'release/event-dropoff/catalog.js').read_bytes()),'catalog projection drift')
     require(all(sha(new[p])==digest for p,digest in AFTER.items()),'candidate bytes')
     out=io.BytesIO()
     with tarfile.open(fileobj=io.BytesIO(source)) as src, tarfile.open(fileobj=out,mode='w') as dst:
@@ -95,13 +89,9 @@ def assemble(blob,root):
                 entry=copy.copy(m); entry.size=len(replacement)
                 dst.addfile(entry,io.BytesIO(replacement))
             else:dst.addfile(m,src.extractfile(m) if m.isfile() else None)
-        for p in sorted(ADDED):
-            require(p not in before,'new asset already exists')
-            entry=tarfile.TarInfo('./'+p);entry.size=len(new[p]);entry.mode=0o644
-            dst.addfile(entry,io.BytesIO(new[p]))
     data=out.getvalue()
     with tarfile.open(fileobj=io.BytesIO(data)) as t: after=members(t)
-    require(set(after)==set(before)|set(ADDED) and {p for p in after if before.get(p)!=after[p]}==set(AFTER),'unexpected output scope')
+    require(set(after)==set(before) and {p for p in after if before.get(p)!=after[p]}==set(AFTER),'unexpected output scope')
     require(sha(data)==TAR,'sealed TAR digest')
     return data
 def main():

@@ -282,9 +282,7 @@
   <script src="/assets/event-directions.js?v=20261030-auto1"></script>
   <link rel="stylesheet" href="/assets/event-uber.css?v=20261010-5">
   <script src="/assets/event-ride-destinations.js?v=20261030-herminho1"></script>
-  <script src="/assets/event-ride-location.js?v=20261216-dropoff1"></script>
-  <script src="/assets/event-dropoff-catalog.js?v=20261216-dropoff1"></script>
-  <script src="/assets/event-uber.js?v=20261216-dropoff1"></script>
+  <script src="/assets/event-uber.js?v=20261030-pin1"></script>
   <link rel="stylesheet" href="/assets/event-map-preview.css?v=20261010-privacy1">
   <script src="/assets/event-map-preview.js?v=20261030-pin1"></script>
   <script src="/assets/event-description-speech.js?v=20261009" defer></script>
@@ -890,7 +888,7 @@
       function refreshEventLocation(res){
         try{
           var before=state.data&&state.data.evento||{}, next=res.evento||{};
-          if(!refreshEventLocation.failed&&['id','local','endereco','cidade','uf'].every(function(key){return before[key]===next[key];})&&JSON.stringify(before.dropoff||null)===JSON.stringify(next.dropoff||null))return;
+          if(!refreshEventLocation.failed&&['id','local','endereco','cidade','uf'].every(function(key){return before[key]===next[key];}))return;
           // Only an accepted fresh public response can update the canonical destination.
           display('venue',[next.local,next.endereco].filter(Boolean).join(' · '),'A confirmar');
           display('city',[next.cidade,next.uf].filter(Boolean).join(' / '),'A confirmar');
