@@ -296,10 +296,14 @@
           <label for="quantity" data-checkout-text="Quantidade">Quantidade</label>
           <input id="quantity" type="number" min="1" max="20" value="1">
         </div>
+        <fieldset id="ctGradeCamisa" hidden style="border:1px solid currentColor;border-radius:10px;margin:.75rem 0;padding:.75rem">
+          <legend>Tamanho da camisa</legend><p></p><div data-grade-items class="grid2"></div>
+        </fieldset>
       </div>
       <p id="checkoutComboDescription" class="help" lang="pt-BR" aria-live="polite" hidden></p>
       <div id="summary" class="ticket-summary hidden">
-        <div><small data-checkout-text="SEU PEDIDO">SEU PEDIDO</small><b id="summaryTitle">—</b><div id="summaryAccess" class="help"></div></div>
+        <div><small data-checkout-text="SEU PEDIDO">SEU PEDIDO</small><b id="summaryTitle">—</b><div id="summaryAccess" class="help"></div>
+          <p id="ctGradeResumo" aria-live="polite" hidden></p></div>
         <div style="text-align:right"><small data-checkout-text="TOTAL">TOTAL</small><b id="summaryPrice">R$ 0,00</b></div>
       </div>
       <div id="feeStatus" class="help hidden" role="status" aria-live="polite"><span id="feeStatusText"></span> <button id="feeRetry" type="button" class="hidden" data-checkout-text="Atualizar total">Atualizar total</button></div>
@@ -377,7 +381,8 @@
       <p id="payHelp" class="help" style="text-align:center" data-checkout-text="A venda e o ingresso só são criados depois que o Asaas confirma o recebimento do PIX.">A venda e o ingresso só são criados depois que o Asaas confirma o recebimento do PIX.</p>
     </section>
 
-    <section id="pixPanel" class="panel hidden pix-box">
+    <p id="ctGradePedido" class="help" role="status" hidden></p>
+      <section id="pixPanel" class="panel hidden pix-box">
       <div class="step"><span class="step-num">3</span><strong data-checkout-text="Pagamento PIX">Pagamento PIX</strong></div>
       <div id="pixStatus" class="status info" role="status" aria-live="polite" aria-atomic="true" data-checkout-text="Aguardando pagamento.">Aguardando pagamento.</div>
       <img id="qrImage" class="qr hidden" alt="QR Code PIX" data-checkout-alt="QR Code PIX">
@@ -1090,11 +1095,69 @@
           });
       }
 
+      // Uma peça por unidade comprada; não usa CPF, contato nem grava seleção antes do pedido.
+      var ctGradeUsada='';
+      function ctGradeContrato(){
+        if(!state.type)return null;
+        var t=state.type,v=t.tipoVestuario,raw=t.tamanhosVestuario;
+        if(!['camisa','abada'].includes(v))return null;
+        if(!Array.isArray(raw)||!raw.length||raw.length>12)return {v:v,items:[]};
+        var seen=new Set(),items=[];
+        raw.forEach(function(x){
+          if(x&&typeof x.tamanho==='string'&&/^[A-Z0-9][A-Z0-9_-]{0,11}$/.test(x.tamanho)&&!seen.has(x.tamanho)){
+            seen.add(x.tamanho);items.push({tamanho:x.tamanho,limite:x.limite===null?null:x.limite,disponivel:x.disponivel!==false&&x.limite!==0});
+          }
+        });
+        return {v:v,items:items};
+      }
+      function ctGradeLer(){
+        return Array.from(document.querySelectorAll('#ctGradeCamisa select'),function(e){return e.value;});
+      }
+      function ctGradeResumo(){
+        var box=document.getElementById('ctGradeResumo'),g=ctGradeContrato(),values=g?ctGradeLer():[];
+        box.hidden=!g;
+        if(!g){box.textContent='';return;}
+        box.textContent='Tamanho '+(g.v==='abada'?'do abadá':'da camisa')+': '+values.map(function(t){return t||'não escolhido';}).join(' · ');
+      }
+      function ctGradeRender(){
+        var panel=document.getElementById('ctGradeCamisa'),g=ctGradeContrato(),q=quantity();
+        var key=g?JSON.stringify([state.eventId,state.type.id,g.v,g.items,q]):'';
+        if(key===ctGradeUsada){ctGradeResumo();return;}
+        var titleKey=g?state.eventId+'|'+state.type.id+'|'+g.v:'';
+        var antigo=panel.dataset.tipo===titleKey?ctGradeLer():[];
+        ctGradeUsada=key;panel.dataset.tipo=titleKey;
+        var host=panel.querySelector('[data-grade-items]');host.replaceChildren();panel.hidden=!g;
+        if(!g){ctGradeResumo();return;}
+        panel.querySelector('legend').textContent=g.v==='abada'?'Tamanho do abadá':'Tamanho da camisa';
+        panel.querySelector('p').textContent=g.items.length?'Escolha um tamanho para cada unidade.':'A grade deste item está indisponível. Atualize o checkout antes de continuar.';
+        if(g.items.length){
+          for(var i=0;i<q;i++){
+            var label=document.createElement('label'), select=document.createElement('select'),name='ctGradeUnidade-'+(i+1);
+            label.htmlFor=name;label.textContent=q===1?'Escolha o tamanho':'Tamanho da unidade '+(i+1);
+            select.id=name;select.required=true;select.append(new Option('Selecione',''));
+            g.items.forEach(function(o){var opt=new Option(o.tamanho+(o.disponivel?'':' (indisponível)'),o.tamanho);opt.disabled=!o.disponivel;select.append(opt);});
+            if(g.items.some(function(o){return o.disponivel&&o.tamanho===antigo[i];}))select.value=antigo[i];
+            select.addEventListener('change',ctGradeResumo);
+            host.append(label,select);
+          }
+        }
+        ctGradeResumo();
+      }
+      function ctGradeValidar(){
+        var g=ctGradeContrato();if(!g)return '';
+        var vals=ctGradeLer();
+        if(!g.items.length)return 'A grade de tamanhos está indisponível. Atualize o checkout.';
+        if(vals.length!==quantity()||vals.some(function(v){return !g.items.some(function(o){return o.disponivel&&o.tamanho===v;});}))
+          return 'Escolha o tamanho '+(g.v==='abada'?'do abadá':'da camisa')+' para cada unidade antes de continuar.';
+        return '';
+      }
+
       function updateSummary(){
         if(state.temporalRecoveryPending)return;
         if(!catalogLease||!catalogLease.isFresh()){temporalStale();scheduleCatalogRefresh();return;}
         var q=quantity();
         el.quantity.value=q;
+        ctGradeRender();
         if(!state.type||!state.lot){
           invalidateFee('');
           el.summary.classList.add('hidden');
@@ -1279,6 +1342,7 @@
 
       function validate(){
         if(!state.type||!state.lot)return 'Selecione o tipo de ingresso e o lote.';
+        var erroGrade=ctGradeValidar();if(erroGrade)return erroGrade;
         var q=quantity();
         var accesses=q*Math.max(1,Number(state.type.capacidadePorVenda||1));
         if(state.lot.quantidadeLimitada && accesses>Number(state.lot.disponiveis||0))return 'A quantidade escolhida não está mais disponível neste lote.';
@@ -1383,6 +1447,7 @@
           aceitaComunicacoes:el.marketing.checked===true,
           participantes:participants(),
           formaPagamento:state.paymentMethod,
+          tamanhosVestuario:ctGradeContrato()?ctGradeLer():undefined,
           cupomCodigo:state.promotion&&state.promotion.cupom?String(state.promotion.cupom.codigo||''):'',
           idempotenciaChave:getOrCreateIdempotency()
         };
@@ -1442,6 +1507,8 @@
 
       function friendlyError(error){
         var m=String(error&&error.message?error.message:error||'');
+        if(m.indexOf('CT_VESTUARIO_TAMANHO_OBRIGATORIO')>=0)return 'Escolha o tamanho da camisa para cada unidade.';
+        if(m.indexOf('CT_VESTUARIO_TAMANHO_INDISPONIVEL')>=0)return 'Um tamanho acabou. Atualize a seleção e tente novamente.';
         if(state.politicaComercialAtiva&&(m.indexOf('CT_PC_')>=0||m.indexOf('CT_POLITICA_COMERCIAL_')>=0))return 'Não foi possível confirmar a condição comercial. Atualize e revise o total com a taxa antes de tentar novamente.';
         if(m.indexOf('LOTE_SEM_DISPONIBILIDADE')>=0)return 'Este lote acabou de esgotar. Atualize e escolha outra opção.';
         if(m.indexOf('EVENTO_SEM_CAPACIDADE')>=0)return 'A capacidade disponível deste evento foi atingida.';
@@ -1497,8 +1564,14 @@
         },900);
       }
 
+      function ctGradePedidoRegistrado(order){
+        var box=document.getElementById('ctGradePedido'), lista=Array.isArray(order&&order.vestuario)?order.vestuario:[];
+        var values=lista.filter(function(u){return u&&typeof u.tamanho==='string'&&/^[A-Z0-9][A-Z0-9_-]{0,11}$/.test(u.tamanho);});
+        box.hidden=!values.length; box.textContent=values.length?'Tamanho '+(values[0].tipo==='abada'?'do abadá':'da camisa')+' no pedido: '+values.map(function(u){return u.tamanho;}).join(' · '):'';
+      }
       function renderOrder(res){
         state.order=res.pedido||state.order;
+        ctGradePedidoRegistrado(state.order);
         var status=String(state.order.status||'').toUpperCase();
         var forma=String(res&&res.pagamento&&res.pagamento.forma||state.paymentMethod||'PIX').toUpperCase();
         state.paymentMethod=forma==='CREDIT_CARD'?'CREDIT_CARD':'PIX';
