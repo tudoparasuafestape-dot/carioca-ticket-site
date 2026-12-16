@@ -257,6 +257,13 @@
           <h1 id="eventName">Comprar ingressos</h1>
           <div id="eventMeta" class="event-meta"></div>
           <p id="eventDescription" class="event-description"></p>
+          <details id="malokasTransport" class="event-description" hidden lang="pt-BR">
+            <summary>Como chegar</summary>
+            <p id="malokasDestination">Dom Helder, Rua João Fragoso Medeiros, s/n – Candeias, Jaboatão dos Guararapes – PE</p>
+            <button id="malokasCopyDestination" type="button">Copiar destino</button>
+            <a href="https://m.uber.com/" target="_blank" rel="noopener noreferrer">Abrir Uber</a>
+            <small class="help" id="malokasTransportHelp" role="status">Copie o endereço e cole no Uber antes de pedir a corrida.</small>
+          </details>
           <div class="checkout-trust">
             <span data-checkout-text="✓ Ambiente seguro">✓ Ambiente seguro</span>
             <span data-checkout-text="✓ PIX e cartão">✓ PIX e cartão</span>
@@ -273,7 +280,7 @@
       <div class="grid2">
         <div>
           <label for="typeSelect" data-checkout-text="Tipo de ingresso">Tipo de ingresso</label>
-          <select id="typeSelect"><option value="" data-checkout-text="Selecione" data-checkout-text="Selecione">Selecione</option></select>
+          <select id="typeSelect" aria-describedby="malokasComboDescription"><option value="" data-checkout-text="Selecione" data-checkout-text="Selecione">Selecione</option></select>
         </div>
         <div>
           <label for="lotSelect" data-checkout-text="Lote">Lote</label>
@@ -284,6 +291,7 @@
           <input id="quantity" type="number" min="1" max="20" value="1">
         </div>
       </div>
+      <p id="malokasComboDescription" class="help" lang="pt-BR" aria-live="polite" hidden></p>
       <div id="summary" class="ticket-summary hidden">
         <div><small data-checkout-text="SEU PEDIDO">SEU PEDIDO</small><b id="summaryTitle">—</b><div id="summaryAccess" class="help"></div></div>
         <div style="text-align:right"><small data-checkout-text="TOTAL">TOTAL</small><b id="summaryPrice">R$ 0,00</b></div>
@@ -825,6 +833,22 @@
         el.eventMeta.textContent=[e.data,e.horario,e.local,[e.cidade,e.uf].filter(Boolean).join(' / ')].filter(Boolean).join(' · ');
         if(visual.descricaoCurta){if(window.CTCheckoutLanguage)window.CTCheckoutLanguage.original(el.eventDescription,visual.descricaoCurta);else el.eventDescription.textContent=visual.descricaoCurta;}else checkoutUiWrite(el.eventDescription,'Escolha seu ingresso e finalize sua compra com segurança.');
         el.eventBack.href='/evento/?evento='+encodeURIComponent(state.eventId);
+        if(state.eventId==='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC' && e.id===state.eventId){
+          var transport=document.getElementById('malokasTransport');
+          if(transport){
+            transport.hidden=false;
+            document.getElementById('malokasCopyDestination').onclick=async function(){
+              var address=document.getElementById('malokasDestination');
+              var help=document.getElementById('malokasTransportHelp');
+              try{
+                await navigator.clipboard.writeText(address.textContent);
+                help.textContent='Destino copiado. Cole no Uber.';
+              }catch(_){
+                help.textContent='Copie o endereço exibido acima e cole no Uber.';
+              }
+            };
+          }
+        }
 
         // Keep the public event cover order and try the poster if an image fails.
         var coverImage=el.checkoutCoverImage;
@@ -908,6 +932,12 @@
 
       function onType(){
         state.type=(state.catalog.tipos||[]).find(function(t){return t.id===el.typeSelect.value;})||null;
+        if(state.eventId==='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC'){
+          var comboDescription=document.getElementById('malokasComboDescription');
+          var description=state.type&&typeof state.type.descricao==='string'?state.type.descricao.trim():'';
+          comboDescription.textContent=description;
+          comboDescription.hidden=!description;
+        }
         state.lot=null;
         el.lotSelect.innerHTML='<option value="" data-checkout-text="Selecione">Selecione</option>';
         if(state.type){
