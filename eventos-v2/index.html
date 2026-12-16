@@ -944,6 +944,11 @@
 
     document.body.append(frame,form);
 
+    var timeoutMs =
+      chamada.method === 'ctEventosOperacionalStatusPublicacaoSeguraPROD' ? 120000 :
+      chamada.method === 'ctEventosOperacionalPublicarSeguraPROD' ? 180000 :
+      45000;
+
     pending[id]={
       frame:frame,
       form:form,
@@ -952,7 +957,7 @@
       timer:setTimeout(function(){
         var p=cleanup(id);
         if(p)p.failure(new Error('CT_EVENTOS_RPC_TIMEOUT'));
-      },45000)
+      },timeoutMs)
     };
 
     form.submit();
