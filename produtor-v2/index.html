@@ -1403,6 +1403,10 @@ Convidados / evento privado
       <label class="ct-tpsf-check"><input id="ctTpsfIncluirTeste" type="checkbox"> Incluir testes sinalizados no título</label>
     </div>
     <p id="ctTpsfResultado" role="status" aria-live="polite"></p>
+    <div aria-label="Ingressos pelo fechamento oficial">
+      <button id="ctTpsfConsultar" class="refresh-btn" type="button" disabled>Atualizar fechamentos do recorte</button>
+      <p id="ctTpsfFechamentosResumo" role="status" aria-live="polite"></p>
+    </div>
     <ul id="ctTpsfLista" class="ct-tpsf-lista" aria-label="Eventos filtrados"></ul>
   </details>
 </section>
@@ -4526,6 +4530,87 @@ function ctV2CarregarCatalogo(){
 /* Somente leitura. Reaproveita o catálogo já autorizado e nunca solicita outro produtor. */
 var CT_TPSF_ID='PROD-5629FCCDC640437AA0E56DBDDDB2F1F6';
 var ctTpsfVista=null;
+/* Leitura da mesma rota autorizada por evento. Sempre exige as duas contagens no próprio ato. */
+var ctTpsfFechamentosSeq=0, ctTpsfFechamentosTimer=null;
+function ctTpsfAgendarFechamentos(w){
+  clearTimeout(ctTpsfFechamentosTimer);
+  if(w&&w.recorte.length&&w.detalhes.open&&document.visibilityState==='visible'){
+    ctTpsfFechamentosTimer=setTimeout(ctTpsfConsultarFechamentos,300);
+  }
+}
+function ctTpsfFechamentosCancelar(w){
+  ++ctTpsfFechamentosSeq;
+  clearTimeout(ctTpsfFechamentosTimer);
+  if(!w)return;
+  w.consultar.disabled=!w.recorte.length;
+  w.resumo.textContent='';
+  w.lista.querySelectorAll('.ct-tpsf-fechamento-evento').forEach(function(el){
+    el.textContent='Fechamento oficial ainda não consultado.';
+  });
+}
+function ctTpsfFechamentoNormalizar(r,pid,id){
+  if(!r||r.ok!==true||r.produtorId!==pid||r.eventoId!==id)return {estado:'indisponivel'};
+  if(r.vendas==='EM_REVISAO')return {estado:'pendente'};
+  var f=r.fechamentoIngressos, n=function(x){return Number.isSafeInteger(x)&&x>=0;};
+  if(r.vendas!=='CONFERIDAS'||r.detalhamento!=='TOTAL_APROVADO'||!f||
+     f.origem!=='FECHAMENTO_OFICIAL'||
+     typeof f.ato!=='string'||!/^FECHAMENTO-[A-Z0-9_-]{4,120}$/.test(f.ato)||
+     typeof f.revisao!=='string'||!/^CONFERENCIA-[a-f0-9]{64}$/.test(f.revisao)||
+     !n(f.confirmados)||!n(f.cancelados))return {estado:'incompleto'};
+  return {estado:'oficial',ato:f.ato,revisao:f.revisao,confirmados:f.confirmados,cancelados:f.cancelados};
+}
+async function ctTpsfConsultarFechamentos(){
+  var w=ctTpsfVista, p=w&&w.contexto, local=lerSessao(), token=state.token;
+  if(!w||!w.recorte.length||!ctTpsfNoContexto(p)||!local||local.token!==token||
+     !w.detalhes.open||document.visibilityState!=='visible')return;
+  ctTpsfFechamentosCancelar(w);
+  var seq=ctTpsfFechamentosSeq, rows=w.recorte.slice(), c=0, x=0, oficiais=0,
+      faltam=0, semAcesso=0, incompletos=0, excede=false, pid=String(p.id);
+  w.consultar.disabled=true;
+  function atual(){
+    if(seq!==ctTpsfFechamentosSeq)return false;
+    var s=lerSessao();
+    if(ctTpsfNoContexto(p)&&state.token===token&&s&&s.token===token&&w.detalhes.open&&
+       document.visibilityState==='visible')return true;
+    ctTpsfFechamentosCancelar(w);return false;
+  }
+  for(var i=0;i<rows.length;i++){
+    if(!atual())return;
+    var item=rows[i], id=item.id;
+    w.resumo.textContent='Consultando o fechamento oficial '+(i+1)+' de '+rows.length+'…';
+    var r=await new Promise(function(resolve){
+      try {
+        google.script.run.withSuccessHandler(resolve).withFailureHandler(function(){resolve(null);})
+          .ctResumoVendasEventoPortalV2PROD(token,pid,id);
+      }catch(_){resolve(null);}
+    });
+    if(!atual())return;
+    var f=ctTpsfFechamentoNormalizar(r,pid,id);
+    if(f.estado==='oficial'){
+      oficiais++;c+=f.confirmados;x+=f.cancelados;
+      if(!Number.isSafeInteger(c)||!Number.isSafeInteger(x))excede=true;
+      item.status.textContent='Confirmados: '+f.confirmados+' · Cancelados: '+f.cancelados+
+        ' · Ato '+f.ato+' · Revisão '+f.revisao;
+    }else if(f.estado==='pendente'){
+      faltam++;item.status.textContent='Sem fechamento oficial liberado. Fora da soma.';
+    }else if(f.estado==='incompleto'){
+      incompletos++;item.status.textContent='Fechamento não informa as duas contagens oficiais verificáveis. Fora da soma.';
+    }else {
+      semAcesso++;item.status.textContent='Não foi possível consultar o fechamento. Fora da soma.';
+    }
+  }
+  if(!atual())return;
+  w.consultar.disabled=false;
+  var cobertura=oficiais+' de '+rows.length+' eventos com fechamento válido no recorte.';
+  var detalhes=(faltam?' '+faltam+' sem fechamento liberado.':'')+
+    (incompletos?' '+incompletos+' sem as duas contagens verificáveis.':'')+
+    (semAcesso?' '+semAcesso+' sem consulta confirmada.':'');
+  w.resumo.textContent=(!oficiais?'Confirmados: — · Cancelados: —. ':
+    excede?'Totais não exibidos: limite de precisão ultrapassado. ':
+    (oficiais<rows.length?'Subtotal dos fechados: ':'Total do recorte: ')+
+      'Confirmados: '+c+' · Cancelados: '+x+'. ')+cobertura+detalhes;
+}
+
 function ctTpsfNoContexto(p){
   return !!(state.token&&p&&state.produtorAtual===p&&String(p.id)===CT_TPSF_ID);
 }
@@ -4556,6 +4641,7 @@ function ctTpsfOcultar(){
   var area=document.getElementById('ctTpsfCarteira');if(!area)return;
   if(ctTpsfVista&&ctTpsfVista.contexto){
     ctTpsfVista.contexto=null;
+    ctTpsfVista.recorte=[];ctTpsfFechamentosCancelar(ctTpsfVista);
     ctTpsfVista.inicio.value='';ctTpsfVista.fim.value='';ctTpsfVista.situacao.value='';
     ctTpsfVista.teste.checked=false;ctTpsfVista.lista.replaceChildren();ctTpsfVista.msg.textContent='';ctTpsfVista.total.textContent='';
     area.querySelector('details').open=false;
@@ -4569,11 +4655,22 @@ function ctTpsfAtualizarCarteira(){
   if(!ctTpsfVista){
     var g=function(id){return document.getElementById(id);};
     ctTpsfVista={contexto:null,lista:g('ctTpsfLista'),msg:g('ctTpsfResultado'),total:g('ctTpsfTotal'),
-      inicio:g('ctTpsfInicio'),fim:g('ctTpsfFim'),situacao:g('ctTpsfStatus'),teste:g('ctTpsfIncluirTeste')};
+      inicio:g('ctTpsfInicio'),fim:g('ctTpsfFim'),situacao:g('ctTpsfStatus'),teste:g('ctTpsfIncluirTeste'),
+      detalhes:area.querySelector('details'),consultar:g('ctTpsfConsultar'),resumo:g('ctTpsfFechamentosResumo'),recorte:[]};
+    ctTpsfVista.consultar.addEventListener('click',ctTpsfConsultarFechamentos);
+    ctTpsfVista.detalhes.addEventListener('toggle',function(){if(ctTpsfVista.detalhes.open)ctTpsfAgendarFechamentos(ctTpsfVista);else ctTpsfFechamentosCancelar(ctTpsfVista);});
+    document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible')ctTpsfFechamentosCancelar(ctTpsfVista);else ctTpsfAgendarFechamentos(ctTpsfVista);});
+    window.addEventListener('pagehide',function(){ctTpsfFechamentosCancelar(ctTpsfVista);});
+    window.addEventListener('storage',function(ev){
+      if(!ev.key||ev.key===STORAGE_KEY){
+        var s=lerSessao();
+        if(!s||s.token!==state.token)ctTpsfFechamentosCancelar(ctTpsfVista);
+      }
+    });
     [ctTpsfVista.inicio,ctTpsfVista.fim,ctTpsfVista.situacao,ctTpsfVista.teste].forEach(function(input){input.addEventListener('change',ctTpsfCarteiraSegura);});
   }
   var w=ctTpsfVista;
-  w.contexto=p;w.lista.replaceChildren();w.msg.textContent='';area.hidden=false;
+  w.contexto=p;w.recorte=[];ctTpsfFechamentosCancelar(w);w.lista.replaceChildren();w.msg.textContent='';area.hidden=false;
   var ev=ctV2CatalogoPendente()?null:ctTpsfRegistros(p);
   if(ev===null){w.total.textContent='· catálogo pendente';w.msg.textContent='Use Atualizar painel se o catálogo ainda não tiver sido carregado.';return;}
   var testes=ev.filter(function(e){return e.teste;}).length;
@@ -4594,7 +4691,11 @@ function ctTpsfAtualizarCarteira(){
     var item=document.createElement('li'),tx=document.createElement('span'),n=document.createElement('strong'),info=document.createElement('small');
     tx.className='ct-tpsf-evento';n.textContent=e.nome;
     info.textContent=(e.dia?e.dia.split('-').reverse().join('/'):'Data não informada')+' · '+nomeStatus[e.status]+(e.teste?' · Teste':'');
-    tx.append(n,info);
+    var fechamento=document.createElement('small');
+    fechamento.className='ct-tpsf-fechamento-evento';
+    fechamento.style.overflowWrap='anywhere';
+    fechamento.textContent='Fechamento oficial ainda não consultado.';
+    tx.append(n,info,fechamento);w.recorte.push({id:e.id,status:fechamento});
     var btn=document.createElement('button');btn.type='button';btn.className='refresh-btn';btn.textContent='Abrir painel';
     btn.setAttribute('aria-label','Abrir painel de '+e.nome+(e.dia?' de '+e.dia.split('-').reverse().join('/'):''));
     btn.addEventListener('click',function(){
@@ -4603,7 +4704,7 @@ function ctTpsfAtualizarCarteira(){
     });
     item.append(tx,btn);frag.append(item);
   });
-  w.lista.append(frag);
+  w.lista.append(frag);w.consultar.disabled=!w.recorte.length;ctTpsfAgendarFechamentos(w);
 }
 function ctTpsfCarteiraSegura(){try{ctTpsfAtualizarCarteira();}catch(_){ctTpsfOcultar();}}
 
