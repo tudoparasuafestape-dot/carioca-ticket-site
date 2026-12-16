@@ -12,13 +12,13 @@
 <meta name="theme-color" content="#050607">
   <title data-public-i18n="event.Evento | Carioca Ticket">Evento | Carioca Ticket</title>
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/carioca-ticket-icon-192.png">
-<meta name="description" content="Confira os detalhes do evento na Carioca Ticket." data-event-i18n-content="Confira os detalhes do evento na Carioca Ticket.">
+<meta name="description" content="Descubra eventos e garanta seu ingresso com segurança pela Carioca Ticket." data-event-i18n-content="Descubra eventos e garanta seu ingresso com segurança pela Carioca Ticket.">
   <link rel="canonical" href="https://cariocaticket.com.br/evento/">
   <meta property="og:locale" content="pt_BR">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Carioca Ticket">
   <meta property="og:title" content="Evento | Carioca Ticket" data-event-i18n-content="Evento | Carioca Ticket">
-  <meta property="og:description" content="Confira os detalhes do evento na Carioca Ticket." data-event-i18n-content="Confira os detalhes do evento na Carioca Ticket.">
+  <meta property="og:description" content="Descubra eventos e garanta seu ingresso com segurança pela Carioca Ticket." data-event-i18n-content="Descubra eventos e garanta seu ingresso com segurança pela Carioca Ticket.">
   <meta property="og:url" content="https://cariocaticket.com.br/evento/">
   <meta property="og:image" content="https://cariocaticket.com.br/assets/carioca-ticket-preview-oficial-v9.jpg">
   <meta property="og:image:secure_url" content="https://cariocaticket.com.br/assets/carioca-ticket-preview-oficial-v9.jpg">
@@ -28,7 +28,7 @@
   <meta property="og:image:alt" content="Carioca Ticket">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Evento | Carioca Ticket" data-event-i18n-content="Evento | Carioca Ticket">
-  <meta name="twitter:description" content="Confira os detalhes do evento na Carioca Ticket." data-event-i18n-content="Confira os detalhes do evento na Carioca Ticket.">
+  <meta name="twitter:description" content="Descubra eventos e garanta seu ingresso com segurança pela Carioca Ticket." data-event-i18n-content="Descubra eventos e garanta seu ingresso com segurança pela Carioca Ticket.">
   <meta name="twitter:image" content="https://cariocaticket.com.br/assets/carioca-ticket-preview-oficial-v9.jpg">
   <script src="/assets/public-i18n.js?v=20261009-event"></script>
   <script src="/assets/event-i18n.js?v=20261012-support1"></script>
@@ -296,8 +296,6 @@
   <script src="/assets/public-catalog-clock.js?v=20261021-eligibility-exclusive1"></script>
   <script src="/assets/advance-sales.js?v=20261016-encerrado1"></script>
 <script src="/assets/ct-taxonomia.js?v=ct-taxonomia-v1"></script>
-<link rel="stylesheet" href="/assets/ct-producer-brand.css?v=1">
-<script src="/assets/ct-producer-brand.js?v=1"></script>
 </head>
 <body class="ct-event">
 <script>
@@ -488,7 +486,7 @@
             <div class="meta-card"><small data-public-i18n="event.Data e horário">Data e horário</small><strong id="dateTime">—</strong></div>
             <div class="meta-card"><small data-public-i18n="event.Local">Local</small><strong id="venue">—</strong></div>
             <div class="meta-card"><small data-public-i18n="event.Cidade">Cidade</small><strong id="city">—</strong></div>
-            <div class="meta-card"><small data-public-i18n="event.Realização">Realização</small><strong id="producer">—</strong><div id="ctb-event" class="ctb-visual" hidden></div></div>
+            <div class="meta-card"><small data-public-i18n="event.Realização">Realização</small><strong id="producer">—</strong></div>
           </div>
 
           <div class="price-line">
@@ -670,31 +668,6 @@
         return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
       }
 
-      function ctEditorialURLAtual(){
-        var d=state.data;
-        if(d?.editorial?.versao!==1||d.editorial.compartilhavel!==true||!eventLease?.isFresh()||
-            d.evento?.id!==state.eventoId||!/^EVT-[A-Za-z0-9_-]{2,215}$/.test(state.eventoId))return '';
-        return window.location.origin+'/evento/?evento='+encodeURIComponent(state.eventoId);
-      }
-      function ctEditorialCopiarAgora(){
-        var url=ctEditorialURLAtual();
-        if(!url){mostrarShareToast('Atualize a ficha antes de copiar o link.');return;}
-        function selecionar(){
-          if(ctEditorialURLAtual()!==url)return;
-          var field=$('ctEditorialLinkManual');
-          if(!field){
-            field=document.createElement('input');field.id='ctEditorialLinkManual';field.type='url';
-            field.readOnly=true;field.setAttribute('aria-label','Link do evento para copiar');
-            $('copyLinkAction').insertAdjacentElement('afterend',field);
-          }
-          field.value=url;field.hidden=false;field.focus();field.select();
-          mostrarShareToast('Selecione e copie o endereço exibido.');
-        }
-        if(!navigator.clipboard||typeof navigator.clipboard.writeText!=='function'){selecionar();return;}
-        navigator.clipboard.writeText(url).then(function(){
-          fecharMenuCompartilhamento();mostrarShareToast('Link do evento copiado!');
-        },selecionar);
-      }
       function linkCanonicoEvento(){
         var base=window.location.origin+window.location.pathname;
         return base+'?evento='+encodeURIComponent(state.eventoId);
@@ -817,15 +790,14 @@
       function configurarCompartilhamento(){
         var shareEvent=state.data&&state.data.evento;
         if(shareEvent&&window.CTAdvanceSales&&window.CTAdvanceSales.closed(state.eventoId))shareEvent=Object.assign({},shareEvent,{nome:shareEvent.nome+' — Evento encerrado'});
-        if(window.CTPublicShare)window.CTPublicShare.eventWhatsApp($('shareWhatsAppAction'),shareEvent,state.eventoId,fecharMenuCompartilhamento,(usaCapaInline(state.data)||state.data?.editorial?.versao===1)?resolverCompartilhamentoDoEvento:null);
-        var url=state.data?.editorial?.versao===1?ctEditorialURLAtual():linkCanonicoEvento();
+        if(window.CTPublicShare)window.CTPublicShare.eventWhatsApp($('shareWhatsAppAction'),shareEvent,state.eventoId,fecharMenuCompartilhamento,usaCapaInline(state.data)?resolverCompartilhamentoDoEvento:null);
+        var url=linkCanonicoEvento();
 
         ['shareHero','shareMobile'].forEach(function(id){
           var btn=$(id);
           if(!btn)return;
           btn.dataset.shareUrl=url;
           btn.onclick=abrirMenuCompartilhamento;
-          btn.hidden=state.data?.editorial?.versao===1&&state.data.editorial.compartilhavel!==true;
         });
 
         var nativeAction=$('shareNativeAction');
@@ -836,13 +808,10 @@
         if(nativeAction){
           nativeAction.dataset.shareUrl=url;
           nativeAction.onclick=compartilharNativo;
-          nativeAction.hidden=state.data?.editorial?.versao===1&&state.data.editorial.compartilhavel!==true;
         }
         if(copyAction){
           copyAction.dataset.shareUrl=url;
-          copyAction.onclick=state.data?.editorial?.versao===1?ctEditorialCopiarAgora:copiarLinkDireto;
-          copyAction.hidden=state.data?.editorial?.versao===1&&state.data.editorial.compartilhavel!==true;
-          var manual=$('ctEditorialLinkManual');if(manual){manual.hidden=true;manual.value='';}
+          copyAction.onclick=copiarLinkDireto;
         }
         if(closeAction)closeAction.onclick=fecharMenuCompartilhamento;
         if(backdrop)backdrop.onclick=fecharMenuCompartilhamento;
@@ -875,7 +844,7 @@
 
         display('eventName',e.nome,'Evento');
         display('fallbackEventName',e.nome,'Evento');
-        display('fallbackEventHighlight',v.destaque,res?.editorial?.versao===1?'Vendas em breve':'Ingresso oficial e compra segura');
+        display('fallbackEventHighlight',v.destaque,'Ingresso oficial e compra segura');
         display('shortDescription',v.descricaoCurta,'Garanta seu ingresso pela Carioca Ticket.');
         display('dateTime',[e.data,e.horario].filter(Boolean).join(' · '),'A confirmar');
         display('venue',[e.local,e.endereco].filter(Boolean).join(' · '),'A confirmar');
@@ -888,13 +857,12 @@
           if(window.CTEventMapPreview)window.CTEventMapPreview.renderPublicDirections();
         }
         display('producer',v.realizacao,'Produção do evento');
-        if(window.CTProducerBrand)window.CTProducerBrand.renderEvent($('ctb-event'),e.produtorPublico);
         display('category',v.categoria,'Evento Carioca Ticket');
         var genresElement=document.getElementById('event-genres'),selectedGenres=window.CTTaxonomia ? CTTaxonomia.list(v) : [];
         if(genresElement){genresElement.textContent=selectedGenres.join(' · ');genresElement.hidden=!selectedGenres.length;}
         display('highlight',v.destaque,'Uma experiência para viver.');
         display('longDescription',v.descricaoCompleta||v.descricaoCurta,'Confira as informações do evento e garanta seu ingresso.');
-        display('notes',v.observacoes,res?.editorial?.versao===1?'Vendas em breve.':'Apresente o QR Code do ingresso digital na entrada.');
+        display('notes',v.observacoes,'Apresente o QR Code do ingresso digital na entrada.');
 
 
         configurarMidiaPrincipal(v);
@@ -914,7 +882,6 @@
         $('app').classList.remove('hidden');
         $('mobileBuy').classList.remove('hidden');
         state.temporalInitialRendered=true;state.temporalNeedsFullRender=false;
-        if(res?.editorial?.versao===1&&!eventLease?.isFresh())staleEventOffer();
       }
 
 
@@ -944,16 +911,6 @@
       }
 
       function renderCommercial(res){
-        if(res?.editorial?.versao===1){
-          state.data=res;
-          display('startingPrice','Vendas em breve','Vendas em breve');
-          ['buyHero','buySide','buyMobile','buyClosing'].forEach(function(id){
-            var x=$(id);if(!x)return;x.removeAttribute('href');x.removeAttribute('data-public-i18n');
-            x.setAttribute('aria-disabled','true');x.textContent='Vendas em breve';
-          });
-          $('tickets').replaceChildren(document.createTextNode('Vendas em breve.'));
-          return;
-        }
         refreshEventLocation(res);
         state.data=res;
         display('startingPrice',res.menorPreco,'Consulte');
@@ -1053,7 +1010,6 @@
       function usaCapaInline(data){return !!data&&data.capaInlineV2===true;}
       function limparCapaInline(){capaInline.limpar();}
       async function resolverCompartilhamentoDoEvento(){
-        if(state.data?.editorial?.versao===1)return ctEditorialURLAtual()||'https://cariocaticket.com.br/';
         if(usaCapaInline(state.data)){
           return await capaInline.compartilhar(state.eventoId)||'https://cariocaticket.com.br/';
         }
@@ -1115,12 +1071,6 @@
         },true);
       });
       function staleEventOffer(){
-        if(state.data?.editorial?.versao===1){
-          var manual=$('ctEditorialLinkManual');if(manual){manual.hidden=true;manual.value='';}
-          fecharMenuCompartilhamento();limparCapaInline();
-          $('app').classList.add('hidden');$('mobileBuy').classList.add('hidden');
-          state.temporalNeedsFullRender=true;
-        }
         // Expiring a sale lease must not erase the pinned-main ended-event notice.
         // This branch never grants purchase eligibility or restores a checkout URL.
         if(state.temporalInitialRendered&&window.CTAdvanceSales&&window.CTAdvanceSales.closed(state.eventoId)){
