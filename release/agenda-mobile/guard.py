@@ -12,7 +12,7 @@ CHECKOUT='checkout/index.html'
 EVENT='evento/index.html'
 AFTER={'index.html': 'f866d4101e0a12ce1011a1bc70c50a93879a5f3e605527e15cde7b793aa8fe3c', 'assets/public-event-catalog.js': '1f34fb1ac2cbe7d26679e7b9884c46d017ed8e2eb3e29ead5b4604ab5eeba517'}
 BEFORE={'assets/public-event-catalog.js': 'd1e62b67e29d0b8563ac7917356f213ea343a23e8a43524c96c5a99b9ac46600', 'index.html': 'ef14fdf1a1e7dcfe8bc81d77ab0a9de2ecfa8f97b58b7a7043808cdae83cac25'}
-CHANGES={'release/agenda-mobile/overlay/assets/public-event-catalog.js', 'index.html', 'assets/public-event-catalog.js', 'release/agenda-mobile/overlay/index.html', 'tests/ct-malokas-grade-live-mobile.cjs', 'release/agenda-mobile/guard.py', '.github/workflows/ct-agenda-mobile-exato.yml', 'tests/ct-agenda-orcamento-mobile.cjs'}
+CHANGES={'tests/ct-malokas-grade-live-mobile.cjs', 'release/agenda-mobile/overlay/assets/public-event-catalog.js', 'release/agenda-mobile/overlay/index.html', 'release/agenda-mobile/guard.py', 'tests/ct-agenda-orcamento-mobile.cjs', '.github/workflows/ct-agenda-mobile-exato.yml'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
     if not ok: raise SystemExit(msg)
