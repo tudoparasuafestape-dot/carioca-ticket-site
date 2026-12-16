@@ -862,8 +862,10 @@
               var destination=latest&&latest.id===id&&window.CTEventDirections&&window.CTEventDirections.resolve(latest);
               if(!destination){help.textContent='Endereço completo não disponível. Confira na página do evento.';return;}
               address.textContent=destination.destination;
-              map.href=destination.mapUrl;
-              waze.href=destination.wazeUrl;
+              var pin=window.CTRideLocation&&window.CTRideLocation.resolve(latest,id,latest.dropoff);
+              var coords=pin&&encodeURIComponent(pin.latitude+','+pin.longitude);
+              map.href=coords?'https://www.google.com/maps/dir/?api=1&destination='+coords:destination.mapUrl;
+              waze.href=coords?'https://waze.com/ul?ll='+coords+'&navigate=yes':destination.wazeUrl;
               var dropoff=window.CTRideLocation&&window.CTRideLocation.registeredUrl(latest,id,window.CTVenueDropoffs);
               uber.href=dropoff||'https://m.uber.com/';
               section.hidden=false;
