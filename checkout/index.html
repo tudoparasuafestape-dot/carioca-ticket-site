@@ -257,6 +257,17 @@
           <h1 id="eventName">Comprar ingressos</h1>
           <div id="eventMeta" class="event-meta"></div>
           <p id="eventDescription" class="event-description"></p>
+          <details id="checkoutTransport" class="event-description" hidden lang="pt-BR">
+            <summary>Como chegar</summary>
+            <p id="checkoutTransportAddress"></p>
+            <div id="checkoutTransportActions" hidden>
+              <a id="checkoutTransportMaps" target="_blank" rel="noopener noreferrer">Google Maps</a>
+              · <a id="checkoutTransportWaze" target="_blank" rel="noopener noreferrer">Waze</a>
+              · <a id="checkoutTransportUber" target="_blank" rel="noopener noreferrer">Abrir Uber</a>
+              <button id="checkoutCopyDestination" type="button">Copiar destino</button>
+            </div>
+            <small class="help" id="checkoutTransportHelp" role="status"></small>
+          </details>
           <div class="checkout-trust">
             <span data-checkout-text="✓ Ambiente seguro">✓ Ambiente seguro</span>
             <span data-checkout-text="✓ PIX e cartão">✓ PIX e cartão</span>
@@ -273,7 +284,7 @@
       <div class="grid2">
         <div>
           <label for="typeSelect" data-checkout-text="Tipo de ingresso">Tipo de ingresso</label>
-          <select id="typeSelect"><option value="" data-checkout-text="Selecione" data-checkout-text="Selecione">Selecione</option></select>
+          <select id="typeSelect" aria-describedby="checkoutComboDescription"><option value="" data-checkout-text="Selecione" data-checkout-text="Selecione">Selecione</option></select>
         </div>
         <div>
           <label for="lotSelect" data-checkout-text="Lote">Lote</label>
@@ -284,6 +295,7 @@
           <input id="quantity" type="number" min="1" max="20" value="1">
         </div>
       </div>
+      <p id="checkoutComboDescription" class="help" lang="pt-BR" aria-live="polite" hidden></p>
       <div id="summary" class="ticket-summary hidden">
         <div><small data-checkout-text="SEU PEDIDO">SEU PEDIDO</small><b id="summaryTitle">—</b><div id="summaryAccess" class="help"></div></div>
         <div style="text-align:right"><small data-checkout-text="TOTAL">TOTAL</small><b id="summaryPrice">R$ 0,00</b></div>
@@ -825,6 +837,60 @@
         el.eventMeta.textContent=[e.data,e.horario,e.local,[e.cidade,e.uf].filter(Boolean).join(' / ')].filter(Boolean).join(' · ');
         if(visual.descricaoCurta){if(window.CTCheckoutLanguage)window.CTCheckoutLanguage.original(el.eventDescription,visual.descricaoCurta);else el.eventDescription.textContent=visual.descricaoCurta;}else checkoutUiWrite(el.eventDescription,'Escolha seu ingresso e finalize sua compra com segurança.');
         el.eventBack.href='/evento/?evento='+encodeURIComponent(state.eventId);
+        var transport=typeof document.getElementById==='function'?document.getElementById('checkoutTransport'):null;
+        if(transport){
+          var here=e, id=state.eventId;
+          transport.hidden=!(here.id===id&&[here.local,here.endereco,here.cidade,here.uf].every(function(part){
+            return typeof part==='string'&&!!part.trim();
+          }));
+          transport.ontoggle=function(){
+            if(!transport.open||transport.hidden)return;
+            var section=document.getElementById('checkoutTransportActions');
+            var address=document.getElementById('checkoutTransportAddress');
+            var help=document.getElementById('checkoutTransportHelp');
+            var map=document.getElementById('checkoutTransportMaps');
+            var waze=document.getElementById('checkoutTransportWaze');
+            var uber=document.getElementById('checkoutTransportUber');
+            var copy=document.getElementById('checkoutCopyDestination');
+            section.hidden=true;address.textContent='';copy.onclick=null;
+            [map,waze,uber].forEach(function(link){link.removeAttribute('href');});
+            help.textContent='Carregando endereço…';
+            function show(){
+              if(transport.hidden||!transport.open||state.eventId!==id)return;
+              var latest=state.catalog&&state.catalog.evento;
+              var destination=latest&&latest.id===id&&window.CTEventDirections&&window.CTEventDirections.resolve(latest);
+              if(!destination){help.textContent='Endereço completo não disponível. Confira na página do evento.';return;}
+              address.textContent=destination.destination;
+              map.href=destination.mapUrl;
+              waze.href=destination.wazeUrl;
+              uber.href='https://m.uber.com/';
+              section.hidden=false;
+              help.textContent='Para usar o Uber, copie o destino e cole no aplicativo.';
+              copy.onclick=async function(){
+                try{
+                  await navigator.clipboard.writeText(destination.destination);
+                  if(state.eventId===id)help.textContent='Destino copiado. Cole no Uber.';
+                }catch(_){
+                  if(state.eventId===id)help.textContent='Copie o endereço exibido acima e cole no Uber.';
+                }
+              };
+            }
+            if(window.CTEventDirections)show();
+            else{
+              var script=document.getElementById('checkoutAddressResolver');
+              if(!script){
+                script=document.createElement('script');
+                script.id='checkoutAddressResolver';script.src='/assets/event-directions.js?v=20261030-auto1';
+                document.head.appendChild(script);
+              }
+              script.addEventListener('load',show,{once:true});
+              script.addEventListener('error',function(){
+                if(state.eventId===id)help.textContent='Não foi possível abrir as rotas. Confira na página do evento.';
+              },{once:true});
+            }
+          };
+          if(transport.open&&!transport.hidden)transport.ontoggle();
+        }
 
         // Keep the public event cover order and try the poster if an image fails.
         var coverImage=el.checkoutCoverImage;
@@ -908,6 +974,10 @@
 
       function onType(){
         state.type=(state.catalog.tipos||[]).find(function(t){return t.id===el.typeSelect.value;})||null;
+        var comboDescription=document.getElementById('checkoutComboDescription');
+        var description=state.type&&typeof state.type.descricao==='string'?state.type.descricao.trim():'';
+        comboDescription.textContent=description;
+        comboDescription.hidden=!description;
         state.lot=null;
         el.lotSelect.innerHTML='<option value="" data-checkout-text="Selecione">Selecione</option>';
         if(state.type){
