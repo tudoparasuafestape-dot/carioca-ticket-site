@@ -402,52 +402,65 @@
     return { promise: promise, cancel: function () { abort(); } };
   }
   function requestCatalog() {
-    var ticket = lease.begin(), script = null, fallback = null, timer = null, name = null, transport = '', closed = false;
-    var rejectCurrent;
+    var ticket = lease.begin(), rpc = null, script = null, timer = null, name = null;
+    var transport = '', closed = false, finished = false, rpcDone = false, directDone = false;
+    var okCurrent, rejectCurrent, pendingError = null;
+    var directCapable = location.origin === 'https://cariocaticket.com.br' && window.crypto && typeof window.crypto.randomUUID === 'function';
     function retireScript() {
-      clearTimeout(timer);
       if (script) { script.onerror = null; script.onload = null; script.remove(); script = null; }
       if (name) { delete window[name]; name = null; }
     }
-    var promise = new Promise(function (resolve, reject) {
-      rejectCurrent = reject;
-      function recover() {
-        if (closed || fallback) return;
-        retireScript();
-        transport = 'iframe';
-        fallback = loadPublicEvents();
-        fallback.promise.then(resolve, reject);
+    function release() {
+      clearTimeout(timer);
+      retireScript();
+      if (rpc) rpc.cancel();
+    }
+    function finish(result, via) {
+      if (closed || finished) return;
+      finished = true; transport = via;
+      release(); okCurrent(result);
+    }
+    function noResult(via, e) {
+      if (closed || finished) return;
+      if (via === 'iframe') rpcDone = true; else { directDone = true; retireScript(); }
+      pendingError = pendingError || e;
+      if (rpcDone && (!directCapable || directDone)) {
+        finished = true; release(); rejectCurrent(pendingError);
       }
-      // Only the official public storefront uses the new endpoint. Previews keep their existing bridge.
-      if (location.origin !== 'https://cariocaticket.com.br' || !window.crypto || typeof window.crypto.randomUUID !== 'function') { recover(); return; }
+    }
+    function startDirect() {
+      if (closed || finished || script || directDone) return;
+      clearTimeout(timer);
       name = 'ctAgendaPub_' + window.crypto.randomUUID().replace(/-/g, '');
-      if (!/^ctAgendaPub_[a-f0-9]{32}$/.test(name)) { recover(); return; }
-      window[name] = function (result) {
-        if (closed || fallback) return;
-        if (!result || (result.sucesso !== true && result.sucesso !== false)) { recover(); return; }
-        transport = 'direto';
-        retireScript();
-        resolve(result);
+      if (!/^ctAgendaPub_[a-f0-9]{32}$/.test(name)) { noResult('direto', new Error('CATALOG_INVALID')); return; }
+      window[name] = function (r) {
+        if (r && (r.sucesso === true || r.sucesso === false)) finish(r, 'direto');
+        else noResult('direto', new Error('CATALOG_INVALID'));
       };
       script = document.createElement('script');
-      script.async = true;
-      script.referrerPolicy = 'no-referrer';
-      script.onerror = recover;
-      script.onload = function () { if (name) recover(); };
+      script.async = true; script.referrerPolicy = 'no-referrer';
+      script.onerror = function () { noResult('direto', new Error('CATALOG_RPC_FAILED')); };
+      script.onload = function () { if (name) noResult('direto', new Error('CATALOG_RPC_FAILED')); };
       var url = new URL(app);
       url.searchParams.set('ctAgendaPublicaRapida', '1');
       url.searchParams.set('callback', name);
       script.src = url.href;
-      // GET curto, sem o sandbox do HtmlService; o fallback original é acionado apenas uma vez.
-      // O nonce também impede resposta HTTP de uma navegação anterior; a validade continua do servidor.
-      timer = setTimeout(recover, 5000);
       document.head.appendChild(script);
+    }
+    var promise = new Promise(function (resolve, reject) {
+      okCurrent = resolve; rejectCurrent = reject;
+      // Preserve the established path from the first frame. Only slow requests use the second transport.
+      rpc = loadPublicEvents();
+      rpc.promise.then(function(r){ finish(r, 'iframe'); },function(e){
+        noResult('iframe', e);
+        if (directCapable) startDirect();
+      });
+      if (directCapable) timer = setTimeout(startDirect, 2500);
     });
     return {promise:promise,ticket:ticket,transport:function(){return transport;},cancel:function(){
       if (closed) return; closed = true;
-      retireScript();
-      if (fallback) fallback.cancel();
-      rejectCurrent(new Error('CATALOG_CANCELLED'));
+      release();
+      if (!finished) rejectCurrent(new Error('CATALOG_CANCELLED'));
     }};
   }
   // Begin after the shared clock, before optional presentation scripts. Capture

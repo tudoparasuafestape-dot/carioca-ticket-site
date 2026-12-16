@@ -1,6 +1,6 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const ROOT=path.join(__dirname,'..');
-const overlay=path.join(ROOT,'release/agenda-malokas/overlay');
+const overlay=path.join(ROOT,'release/agenda-malokas-transporte/overlay');
 const origin='https://cariocaticket.com.br', eid='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC';
 const foto='/assets/event-covers/1002495545_15_40r2.jpg';
 const fotoHash='a24e5eda4ad12fb7dca8a0ef70757b3923afaa04fbc452b64389647e1a44a685';
@@ -34,7 +34,7 @@ async function capa(p,espera){
   assert.equal(new URL(await img.getAttribute('src'), origin).pathname,foto);
   assert.ok((await card.locator('a[href^="/checkout/"]').count())>=1,'Malokas sem link de compra');
 }
-async function fixture(browser,visual,gap){
+async function fixture(browser,visual,tempoIframe,usarDireto){
   const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
   let gets=0,posts=0;
   try{
@@ -48,17 +48,24 @@ async function fixture(browser,visual,gap){
     if(u.hostname==='script.google.com'&&u.searchParams.get('ctAgendaPublicaRapida')==='1'&&r.request().method()==='GET'){
       gets++;
       assert.match(u.searchParams.get('callback'),/^ctAgendaPub_[a-f0-9]{32}$/);
-      return new Promise(resolve=>setTimeout(resolve,gap)).then(()=>r.fulfill({contentType:'text/javascript',
+      return new Promise(resolve=>setTimeout(resolve,80)).then(()=>r.fulfill({contentType:'text/javascript',
        body:u.searchParams.get('callback')+'('+JSON.stringify(envelope(visual))+');'}));
     }
-    if(r.request().method()==='POST')posts++;
+    if(u.hostname==='script.google.com'&&r.request().method()==='POST'){
+      posts++;
+      const q=new URLSearchParams(r.request().postData()||'');
+      assert.equal(q.get('metodo'),'ctEventosPublicosListarPROD');
+      const payload={ctMinhaCariocaPost:true,id:q.get('ctMinhaCariocaRequestId'),ok:true,resultado:envelope(visual)};
+      return new Promise(resolve=>setTimeout(resolve,tempoIframe)).then(()=>r.fulfill({contentType:'text/html',
+        body:'<script>parent.postMessage('+JSON.stringify(payload)+',"https://cariocaticket.com.br")</script>'})).catch(()=>{});
+    }
     return r.abort();
    });
    const p=await ctx.newPage();p.on('pageerror', e=>console.error('page',e.message));await p.goto(origin+'/?ct-agenda-diagnostico=1',{waitUntil:'domcontentloaded'});
    for(const x of [300,1600])assert.doesNotThrow(()=>checkTempo(x));
    assert.throws(()=>checkTempo(orcamento+1),/fora do limite/);
-   await capa(p,4000).catch(async e=>{console.error({gets,posts},await p.locator('#catalog-status').evaluate(x=>x.outerHTML));throw e;});const d=await diagnostico(p);assert.equal(d.transporte,'direto');
-   assert.equal(gets,1);assert.equal(posts,0);
+   await capa(p,4000).catch(async e=>{console.error({gets,posts},await p.locator('#catalog-status').evaluate(x=>x.outerHTML));throw e;});const d=await diagnostico(p);assert.equal(d.transporte,usarDireto?'direto':'iframe');
+   assert.equal(gets,usarDireto?1:0);assert.equal(posts,1);
   }finally{await ctx.close();}
 }
 async function live(browser){
@@ -78,7 +85,7 @@ async function live(browser){
   await p.waitForFunction(()=>document.querySelector('#catalog-status')?.dataset.ctAgendaDiagnostic==='ready',null,{timeout:orcamento+1000});
   const d=await diagnostico(p);
   assert.ok(Date.now()-t<=12000,'Home não ficou pronta em até 12 s incluindo o documento');
-  assert.equal(d.transporte,'direto','Transporte principal caiu para iframe');
+  assert.ok(['direto','iframe'].includes(d.transporte),'Transporte público não identificado');
   if(Date.now()<abertoAte){
    await capa(p,5000);
    const res=await ctx.request.get(origin+foto);
@@ -93,9 +100,9 @@ async function live(browser){
  try{
   if(process.argv.includes('--live'))await live(b);
   else{
-   await fixture(b,{capaUrl:foto},70);
-   await fixture(b,{capaUrl:'',posterUrl:''},170);
-   await fixture(b,{capaUrl:'https://cdn.example/inexistente.jpg',posterUrl:foto},250);
+   await fixture(b,{capaUrl:foto},310,false);
+   await fixture(b,{capaUrl:'',posterUrl:''},3700,true);
+   await fixture(b,{capaUrl:'https://cdn.example/inexistente.jpg',posterUrl:foto},400,false);
    console.log('OK: capa no payload, recuperação de ausência/erro e orçamento mobile.');
   }
  }finally{await b.close();}
