@@ -48,7 +48,17 @@ def live(mode):
     args={'Cache-Control':'no-cache','Accept-Encoding':'identity'}
     for p,h in ({**(AFTER if mode=='post' else BEFORE), **UNCHANGED}).items():
         path=p.removesuffix('index.html') if p.endswith('index.html') else p
-        data=get('https://cariocaticket.com.br/'+path+'?ct-malokas-editorial-verify='+str(time.time_ns()),args)
+        for attempt, delay in enumerate((0, 2, 5), 1):
+            if delay: time.sleep(delay)
+            try:
+                data=get('https://cariocaticket.com.br/'+path+'?ct-malokas-editorial-verify='+str(time.time_ns()),args)
+                break
+            except urllib.error.HTTPError as exc:
+                print(f'Probe /{path}: HTTP {exc.code}, tentativa {attempt}/3', flush=True)
+                if exc.code not in (502, 503, 504) or attempt==3: raise
+            except (TimeoutError, urllib.error.URLError):
+                print(f'Probe /{path}: transporte indisponível, tentativa {attempt}/3', flush=True)
+                if attempt==3: raise
         require(sha(data)==h,'public bytes: '+path)
     if mode!='post':
         latest=json.loads(api('/deployments?environment=github-pages&per_page=3'))
