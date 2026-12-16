@@ -146,8 +146,6 @@
       if(window.CTAdvanceSales && window.CTAdvanceSales.closed(event.id)){
         body.appendChild(original(node('p', 'catalog-description', window.CTAdvanceSales.message)));
         actions.append(more);
-      }else if(event.editorial && event.editorial.versao===1){
-        actions.append(node('span','event-kicker','Vendas em breve'),more);
       }else actions.append(buy, more);
       body.appendChild(actions);
       article.append(cover, body);
@@ -183,7 +181,7 @@
       status.hidden = false; retry.hidden = false;
       grid.setAttribute('aria-busy', 'false');
       count.textContent = tr('unavailable', 'Agenda temporariamente indisponível.');
-      message.textContent = tr('loadError', 'A agenda não carregou agora. Tente novamente em instantes.');
+      message.textContent = tr('loadError', 'Não foi possível carregar os eventos. Tente novamente.');
     }
     function queueRefresh() {
       if (document.hidden || inFlight || refreshTimer !== null) return;
@@ -232,33 +230,21 @@
         fragment.appendChild(element);
       });
       grid.replaceChildren(fragment);
-      if(filtered.some(function(x){return x.editorial?.versao===1;})) count.textContent=filtered.length+(filtered.length===1?' evento na agenda.':' eventos na agenda.');
-      else count.textContent = tr(filtered.length === 1 ? 'availableOne' : 'availableMany', filtered.length + (filtered.length === 1 ? ' evento disponível para compra.' : ' eventos disponíveis para compra.'), { n: filtered.length });
+      count.textContent = tr(filtered.length === 1 ? 'availableOne' : 'availableMany', filtered.length + (filtered.length === 1 ? ' evento disponível para compra.' : ' eventos disponíveis para compra.'), { n: filtered.length });
       empty.hidden = !events.length || !!filtered.length;
       feedback.textContent = (query || locationQuery || (H && (H.filters.location || H.filters.period !== 'all' || H.filters.category || H.filters.genre || H.filters.shortcut))) && events.length ? (filtered.length ? tr(filtered.length === 1 ? 'foundOne' : 'foundMany', filtered.length + (filtered.length === 1 ? ' evento encontrado.' : ' eventos encontrados.'), { n: filtered.length }) : tr('noMatch', 'Nenhum evento encontrado para essa pesquisa.')) : '';
       status.hidden = !!events.length;
-      if (!events.length) message.textContent = tr('emptyCatalog', 'Nenhum evento no momento. Em breve, novos eventos por aqui!');
+      if (!events.length) message.textContent = tr('emptyCatalog', 'Nenhum evento disponível no momento. Volte em breve para conferir a agenda.');
       if (H) H.updateCategories(events);
       armEvents();
-    }
-    // Explicit diagnostic view only: bounded categories and time, no records, IDs or network.
-    var diagEnabled = false;
-    try { diagEnabled = new URLSearchParams(window.location.search).get('ct-agenda-diagnostico') === '1'; } catch (_) {}
-    function diag(stage, started) {
-      if (!diagEnabled) return;
-      try {
-        status.setAttribute('data-ct-agenda-diagnostic', stage);
-        status.setAttribute('data-ct-agenda-ms', Number.isFinite(started) ?
-          String(Math.max(0, Math.min(60000, Math.round(performance.now() - started)))) : '');
-      } catch (_) {}
     }
     async function load(preserve) {
       clearTimeout(refreshTimer); refreshTimer = null;
       var current = ++requestId;
       if (inFlight) inFlight.cancel();
       inFlight = null;
-      if (!lease) { diag('clock-missing'); unavailable(); return; }
-      if (document.hidden) { diag('hidden-page'); unavailable(); return; }
+      if (!lease) { unavailable(); return; }
+      if (document.hidden) { unavailable(); return; }
       var keepView = preserve === true && ready && lease.isFresh();
       if (!keepView) {
         clearView(); phase = 'loading';
@@ -267,45 +253,17 @@
         message.textContent = tr('loading', 'Carregando eventos…');
       }
       grid.setAttribute('aria-busy', 'true');
-      var timer, slowTimer, request, stage = 'transport';
+      var timer, request;
       try {
         lastAttempt = performance.now();
         request = inFlight = loadCatalog();
-        var started = request.ticket && request.ticket.startedAt;
-        diag('waiting', started);
-        if (!keepView) slowTimer = setTimeout(function () {
-          if (current !== requestId || document.hidden) return;
-          message.textContent = tr('consulting', 'Consultando a agenda…');
-        }, Math.max(0, 18000 - (performance.now() - (Number.isFinite(started) ? started : lastAttempt))));
-        var deadline = new Promise(function (_, reject) {
-          timer = setTimeout(function () { reject(new Error('CATALOG_TIMEOUT')); }, 42000);
-        });
-        var result = await Promise.race([request.promise, deadline]);
-        if (diagEnabled && result) {
-          status.dataset.ctAgendaTransport = request.transport();
-          status.dataset.ctAgendaSource = String(result.agendaFonte || '').slice(0, 40);
-          status.dataset.ctAgendaBackendMs = Number.isFinite(result.duracaoAgendaBackendMs) ? String(result.duracaoAgendaBackendMs) : '';
-        }
+        var result = await Promise.race([
+          request.promise,
+          new Promise(function (_, reject) { timer = setTimeout(function () { reject(new Error('CATALOG_TIMEOUT')); }, 32000); })
+        ]);
         if (current !== requestId) return;
-        if (result && result.codigo === 'REVISAO_MUDOU') {
-          // The old revision is no longer actionable; bounded reload, never reuse it.
-          request.cancel();
-          lease.invalidate('revision-changed');
-          clearView(); phase = 'loading';
-          status.hidden = false; retry.hidden = true;
-          count.textContent = tr('consulting', 'Consultando a agenda…');
-          message.textContent = tr('consulting', 'Consultando a agenda…');
-          grid.setAttribute('aria-busy', 'true');
-          request = inFlight = loadCatalog();
-          // Both attempts share the original 42-second deadline; each RPC keeps its own 40s guard.
-          result = await Promise.race([request.promise, deadline]);
-          if (current !== requestId) return;
-        }
-        stage = 'server-result';
         if (!result || result.sucesso !== true || !Array.isArray(result.eventos)) throw new Error('CATALOG_INVALID');
-        stage = 'clock';
         if (!lease.accept(result, request.ticket)) throw new Error('CATALOG_CLOCK_INVALID');
-        stage = 'event-shape';
         var seen = new Set();
         var nextEvents = result.eventos.map(function (event) {
           if (!event || !text(event.id) || !text(event.nome)) throw new Error('CATALOG_INVALID_EVENT');
@@ -316,31 +274,19 @@
           seen.add(event.id);
           return survives(event);
         });
-        if (!nextEvents.length && result.eventos.some(function (event) {
-          return !hiddenCatalogEventIds.has(event.id) && !validTemporal(event);
-        })) throw new Error('CATALOG_INVALID_EVENT');
-        stage = 'clock';
         if (!lease.isFresh()) throw new Error('CATALOG_EXPIRED');
         // No persisted catalog or legacy fallback can bypass a fresh envelope.
         events = nextEvents; cards.clear(); positions.clear(); searchText.clear();
         events.forEach(function (event, index) { positions.set(event.id, index); });
         inFlight = null;
         ready = true; phase = 'ready'; retry.hidden = true;
-        stage = 'render';
         render();
-        diag('ready', started);
-      } catch (failure) {
+      } catch (_) {
         if (current !== requestId) return;
-        var code = failure && failure.message;
-        diag(stage !== 'transport' ? stage :
-          code === 'CATALOG_RPC_TIMEOUT' || code === 'CATALOG_TIMEOUT' ? 'timeout' :
-          code === 'CATALOG_RPC_FAILED' ? 'rpc-rejected' :
-          code === 'CATALOG_CANCELLED' ? 'cancelled' : 'transport', started);
         lease.invalidate('request-failed');
         unavailable();
       } finally {
         clearTimeout(timer);
-        clearTimeout(slowTimer);
         if (request) request.cancel();
         if (current === requestId) {
           inFlight = null;
@@ -449,14 +395,14 @@
         if (payload.ok === true) resolve(payload.resultado);
         else reject(new Error('CATALOG_RPC_FAILED'));
       }
-      var timer = setTimeout(function () { cleanup(); reject(new Error('CATALOG_RPC_TIMEOUT')); }, 40000);
+      var timer = setTimeout(function () { cleanup(); reject(new Error('CATALOG_RPC_TIMEOUT')); }, 30000);
       window.addEventListener('message', receive);
       document.body.append(frame, form);
       try { form.submit(); } catch (error) { cleanup(); reject(error); }
     });
     return { promise: promise, cancel: function () { abort(); } };
   }
-  function requestCatalog(inicial) {
+  function requestCatalog() {
     var ticket = lease.begin(), rpc = null, script = null, timer = null, name = null;
     var transport = '', closed = false, finished = false, rpcDone = false, directDone = false;
     var okCurrent, rejectCurrent, pendingError = null;
@@ -510,9 +456,7 @@
         noResult('iframe', e);
         if (directCapable) startDirect();
       });
-      // Antecipar só a proteção da primeira visita. Quem já recebeu a resposta
-      // não duplica consulta; recargas automáticas conservam o intervalo anterior.
-      if (directCapable) timer = setTimeout(startDirect, inicial === true ? 1100 : 2500);
+      if (directCapable) timer = setTimeout(startDirect, 2500);
     });
     return {promise:promise,ticket:ticket,transport:function(){return transport;},cancel:function(){
       if (closed) return; closed = true;
@@ -533,7 +477,7 @@
   window.addEventListener('pagehide', function () { resumeHandler('pagehide'); });
   document.addEventListener('visibilitychange', function () { resumeHandler(document.hidden ? 'hidden' : 'visible'); });
   if (lease && !document.hidden) {
-    initialRequest = requestCatalog(true);
+    initialRequest = requestCatalog();
     initialRequest.promise.catch(function () {});
   }
   function initialize() {
