@@ -15,7 +15,21 @@ function remove(){
  $('views').replaceChildren();
  if(pending)pending.cancel(new Error('PREVIA_CANCELADA'));
 }
-function serverRead(token,keys,metodo='ctMasterPreviaDoisCheckoutsPROD'){
+// Read-only courier policy. The server still authenticates both signatures and
+// validates expiry, purpose and Master session. Browser recognition only limits wait and file size.
+function politicaMaloteMaster(texto,agora){
+ try{
+  const e=JSON.parse(texto),m=JSON.parse(e.raw);
+  if(m?.type==='CT_MALOTE_PEDIDO_V1'&&m.op==='ler_contexto_recibo'&&
+     /^[a-f0-9]{64}$/.test(e.mac||'')&&Number.isSafeInteger(m.validUntil)){
+   const restante=m.validUntil-agora;
+   if(restante<=1500||restante>300000)throw Error('MALOTE_LEITURA_VENCIDO_OU_INVALIDO');
+   return {leitura:true,espera:Math.min(150000,restante-1500),maxBytes:4000};
+  }
+ }catch(e){if(e?.message==='MALOTE_LEITURA_VENCIDO_OU_INVALIDO')throw e;}
+ return {leitura:false,espera:65000,maxBytes:3200};
+}
+function serverRead(token,keys,metodo='ctMasterPreviaDoisCheckoutsPROD',esperaMalote=65000){
  if(!['ctMasterPreviaDoisCheckoutsPROD','ctMasterPublicacaoMaloteReciboPROD'].includes(metodo)) throw Error('RPC_FORA_DO_ESCOPO');
  if(pending)pending.cancel(Error('PREVIA_CANCELADA'));
  return new Promise((resolve,reject)=>{
@@ -36,8 +50,8 @@ function serverRead(token,keys,metodo='ctMasterPreviaDoisCheckoutsPROD'){
   pending={cancel:(err)=>{end();reject(err);}};
   window.addEventListener('message',receive);
   // The official read can finish after 65 s; don't abandon a successful read (observed at 81.178 s).
-  // Only the read gets this budget. The signed receipt path keeps the existing deadline.
-  const budgetMs=metodo==='ctMasterPreviaDoisCheckoutsPROD'?120000:65000;
+  // Only official reads may wait longer; writing or confirming receipts keeps the old deadline.
+  const budgetMs=metodo==='ctMasterPreviaDoisCheckoutsPROD'?120000:esperaMalote;
   timer=setTimeout(()=>pending?.cancel(Error('PREVIA_MASTER_TIMEOUT')),budgetMs);
   document.body.append(frame,form);
   try{form.submit();}catch(_){pending.cancel(Error('PREVIA_MASTER_INDISPONIVEL'));}
@@ -135,13 +149,22 @@ function ctMontarMaloteMasterUI_() {
   if(!f||f.size<1||f.size>12000||session()!==token){status.textContent='Confira o arquivo e a sessão Master.';return;}
   input.disabled=true;button.disabled=true;status.textContent='Conferindo assinatura e revisão…';
   try{
-   const out=await serverRead(token,[await f.text()],'ctMasterPublicacaoMaloteReciboPROD');
-   if(session()!==token||document.hidden||!out||typeof out.raw!=='string'||out.raw.length>3200||!validSha(out.mac))
+   const texto=await f.text(), politica=politicaMaloteMaster(texto,Date.now());
+   if(politica.leitura)status.textContent='Lendo a oferta oficial. Nenhuma compra será feita. Aguarde até 2 min 30 s.';
+   const out=await serverRead(token,[texto],'ctMasterPublicacaoMaloteReciboPROD',politica.espera);
+   if(session()!==token||document.hidden||!out||typeof out.raw!=='string'||!validSha(out.mac))
      throw Error('RESPOSTA_NAO_CONFIRMADA');
-   url=URL.createObjectURL(new Blob([JSON.stringify({raw:out.raw,mac:out.mac})],{type:'application/json'}));
+   const resposta=JSON.stringify({raw:out.raw,mac:out.mac});
+   if(politica.leitura?new TextEncoder().encode(resposta).length>politica.maxBytes:out.raw.length>politica.maxBytes)
+     throw Error('RESPOSTA_NAO_CONFIRMADA');
+   url=URL.createObjectURL(new Blob([resposta],{type:'application/json'}));
    download.href=url;download.hidden=false;
    status.textContent='Resposta pronta para verificação. Isso não abre vendas.';
-  }catch(_){status.textContent='O publicador não devolveu uma resposta. Confira a sessão e o prazo do arquivo.';}
+  }catch(err){status.textContent=err?.message==='MALOTE_LEITURA_VENCIDO_OU_INVALIDO'
+    ?'O malote de leitura venceu. Gere um novo no verificador.'
+    :err?.message==='PREVIA_MASTER_TIMEOUT'
+      ?'O publicador excedeu o tempo de espera. Não houve nova tentativa automática.'
+      :'O publicador não devolveu uma resposta válida. Confira a sessão e o prazo do arquivo.';}
   finally{input.disabled=false;button.disabled=false;input.value='';}
  });
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
