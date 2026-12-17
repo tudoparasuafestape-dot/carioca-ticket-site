@@ -133,6 +133,7 @@
   <script src="/assets/advance-sales.js?v=20261016-encerrado1"></script>
   <link rel="stylesheet" href="/assets/ct-event-cover-4x5-v1.css">
   <script src="/assets/ct-event-cover-focus-v1.js" defer></script>
+  <script src="/assets/checkout-commercial-policy.js?v=taxa-autonoma-v1"></script>
 </head>
 <body>
 <div id="checkoutLanguageControl" class="checkout-language" hidden><label for="checkoutLanguage" data-checkout-text="Idioma">Idioma</label><select id="checkoutLanguage"><option value="pt-BR" lang="pt-BR">Português</option><option value="en-US" lang="en-US">English</option><option value="es" lang="es">Español</option><option value="zh-Hans" lang="zh-Hans">简体中文</option></select><p id="checkoutOriginalNotice" hidden data-checkout-text="Os nomes e textos cadastrados pelo produtor permanecem no idioma original.">Os nomes e textos cadastrados pelo produtor permanecem no idioma original.</p></div>
@@ -269,6 +270,17 @@
         <div>
           <h1 id="eventName">Comprar ingressos</h1>
           <div id="eventMeta" class="event-meta"></div>
+          <details id="checkoutTransport" class="event-description" hidden lang="pt-BR">
+            <summary>Como chegar</summary>
+            <p id="checkoutTransportAddress"></p>
+            <div id="checkoutTransportActions" hidden>
+              <a id="checkoutTransportMaps" target="_blank" rel="noopener noreferrer">Google Maps</a>
+              · <a id="checkoutTransportWaze" target="_blank" rel="noopener noreferrer">Waze</a>
+              · <a id="checkoutTransportUber" target="_blank" rel="noopener noreferrer">Abrir Uber</a>
+              <button id="checkoutCopyDestination" type="button">Copiar destino</button>
+            </div>
+            <small class="help" id="checkoutTransportHelp" role="status"></small>
+          </details>
           <p id="eventDescription" class="event-description"></p>
           <div class="checkout-trust">
             <span data-checkout-text="✓ Ambiente seguro">✓ Ambiente seguro</span>
@@ -1099,13 +1111,14 @@
             finishCatalogRequest();
             if(availabilityOnly&&(orderOwnsCheckout()))return;
             var validEnvelope=catalogLease&&catalogLease.accept(res,ticket);
-            if(!res||res.sucesso!==true||!validEnvelope){
+            if(!res||res.sucesso!==true||!validEnvelope||res.evento?.id!==state.eventId||
+               (!(state.privateFlow||state.accessGrant)&&typeof res.politicaComercial?.exigeCotacaoOficial!=='boolean')){
               if(catalogLease)catalogLease.invalidate('unavailable');
               recoveryOrFailure();return;
             }
             ctCatalogNeedsManual=false;
             state.catalog=res;
-            state.politicaComercialAtiva=!!(res.politicaComercial&&res.politicaComercial.ativa===true);
+            state.politicaComercialAtiva=(state.privateFlow||state.accessGrant)?res.politicaComercial?.ativa===true:res.politicaComercial.exigeCotacaoOficial;
             var firstRender=!state.temporalInitialRendered;
             try{
               if(availabilityOnly&&!firstRender){
@@ -1202,6 +1215,62 @@
         if(e.nome){if(window.CTCheckoutLanguage)window.CTCheckoutLanguage.original(el.eventName,e.nome);else el.eventName.textContent=e.nome;}else checkoutUiWrite(el.eventName,'Comprar ingressos');
         el.eventMeta.textContent=[e.data,e.horario,e.local,[e.cidade,e.uf].filter(Boolean).join(' / ')].filter(Boolean).join(' · ');
         if(visual.descricaoCurta){if(window.CTCheckoutLanguage)window.CTCheckoutLanguage.original(el.eventDescription,visual.descricaoCurta);else el.eventDescription.textContent=visual.descricaoCurta;}else checkoutUiWrite(el.eventDescription,'Escolha seu ingresso e finalize sua compra com segurança.');
+        var transport=typeof document.getElementById==='function'?document.getElementById('checkoutTransport'):null;
+        if(transport){
+          var here=e, id=state.eventId;
+          transport.hidden=!!(state.privateFlow||state.accessGrant)||!(here.id===id&&[here.local,here.endereco,here.cidade,here.uf].every(function(part){
+            return typeof part==='string'&&!!part.trim();
+          }));
+          transport.ontoggle=function(){
+            if(!transport.open||transport.hidden)return;
+            var section=document.getElementById('checkoutTransportActions');
+            var address=document.getElementById('checkoutTransportAddress');
+            var help=document.getElementById('checkoutTransportHelp');
+            var map=document.getElementById('checkoutTransportMaps');
+            var waze=document.getElementById('checkoutTransportWaze');
+            var uber=document.getElementById('checkoutTransportUber');
+            var copy=document.getElementById('checkoutCopyDestination');
+            section.hidden=true;address.textContent='';copy.onclick=null;
+            [map,waze,uber].forEach(function(link){link.removeAttribute('href');});
+            help.textContent='Carregando endereço…';
+            function show(){
+              if(transport.hidden||!transport.open||state.eventId!==id)return;
+              var latest=state.catalog&&state.catalog.evento;
+              var destination=latest&&latest.id===id&&window.CTEventDirections&&window.CTEventDirections.resolve(latest);
+              if(!destination){help.textContent='Endereço completo não disponível. Confira na página do evento.';return;}
+              address.textContent=destination.destination;
+              map.href=destination.mapUrl;
+              waze.href=destination.wazeUrl;
+              var dropoff=destination.uberUrl;
+              uber.href=dropoff||'https://m.uber.com/';
+              section.hidden=false;
+              help.textContent=dropoff?'Confira o destino no Uber antes de pedir a viagem.':'Para usar o Uber, copie o destino e cole no aplicativo.';
+              copy.onclick=async function(){
+                try{
+                  await navigator.clipboard.writeText(destination.destination);
+                  if(state.eventId===id)help.textContent='Destino copiado. Cole no Uber.';
+                }catch(_){
+                  if(state.eventId===id)help.textContent='Copie o endereço exibido acima e cole no Uber.';
+                }
+              };
+            }
+            if(window.CTEventDirections)show();
+            else{
+              var script=document.getElementById('checkoutAddressResolver');
+              if(!script){
+                script=document.createElement('script');
+                script.id='checkoutAddressResolver';script.src='/assets/event-directions.js?v=20261216-contrato-publico-v1';
+                document.head.appendChild(script);
+              }
+              script.addEventListener('load',show,{once:true});
+              script.addEventListener('error',function(){
+                if(state.eventId===id)help.textContent='Não foi possível abrir as rotas. Confira na página do evento.';
+              },{once:true});
+            }
+          };
+          if(transport.open&&!transport.hidden)transport.ontoggle();
+        }
+
         if(state.privateFlow&&state.accessGrant){
           var privateReturn='';
           try{
@@ -1597,6 +1666,7 @@
             if(!res||res.sucesso!==true||!resumo||!state.feeRevision||
                typeof resumo.subtotalIngressos!=='number'||
                typeof resumo.totalComprador!=='number'||
+               (!(state.privateFlow||state.accessGrant)&&!window.CTCheckoutCommercialPolicy?.validQuote(res,valorIngressos,Number(quantidadeVendas),true))||
                !Number.isFinite(resumo.subtotalIngressos)||!Number.isFinite(resumo.totalComprador)||
                resumo.subtotalIngressos<0||resumo.totalComprador<0||
                ((state.catalog.politicaComercial||{}).regraGeralAutonoma===true&&
@@ -1640,7 +1710,8 @@
               feeNoteKey='O produtor absorve {amount}.';
               feeNoteValues.amount=money(Math.max(0,taxaCt-taxaComprador));
             }else{
-              checkoutUiWrite(el.feeLabel,'Taxa Carioca Ticket');
+              if(!(state.privateFlow||state.accessGrant))checkoutUiFormat(el.feeLabel,'Taxa Carioca Ticket ({percent})',{percent:window.CTCheckoutCommercialPolicy.percent(resumo.taxaCtPercentual)});
+              else checkoutUiWrite(el.feeLabel,'Taxa Carioca Ticket');
               feeNoteKey=taxaComprador>0?'A taxa está incluída no total a pagar.':'Sem taxa adicional para o comprador.';
             }
             if(adicionais>0){

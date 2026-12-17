@@ -279,7 +279,7 @@
   <link rel="stylesheet" href="/assets/event-accessibility.css?v=20261009-visibility">
   <link rel="stylesheet" href="/assets/event-directions.css?v=20261009-1">
   <link rel="stylesheet" href="/assets/event-i18n.css?v=20261009-1">
-  <script src="/assets/event-directions.js?v=20261030-auto1"></script>
+  <script src="/assets/event-directions.js?v=contrato-publico-v1"></script>
   <link rel="stylesheet" href="/assets/event-uber.css?v=20261010-5">
   <script src="/assets/event-ride-destinations.js?v=20261030-herminho1"></script>
   <script src="/assets/event-uber.js?v=20261030-pin1"></script>
@@ -890,7 +890,7 @@
       function refreshEventLocation(res){
         try{
           var before=state.data&&state.data.evento||{}, next=res.evento||{};
-          if(!refreshEventLocation.failed&&['id','local','endereco','cidade','uf'].every(function(key){return before[key]===next[key];}))return;
+          if(!refreshEventLocation.failed&&['id','local','endereco','cidade','uf'].every(function(key){return before[key]===next[key];})&&JSON.stringify(before.dropoff||null)===JSON.stringify(next.dropoff||null))return;
           // Only an accepted fresh public response can update the canonical destination.
           display('venue',[next.local,next.endereco].filter(Boolean).join(' · '),'A confirmar');
           display('city',[next.cidade,next.uf].filter(Boolean).join(' / '),'A confirmar');
@@ -915,7 +915,7 @@
       function renderCommercial(res){
         refreshEventLocation(res);
         state.data=res;
-        display('startingPrice',res.menorPreco,'Consulte');
+        display('startingPrice',res.menorPreco?String(res.menorPreco)+' · valor-base':null,'Consulte');
         ['buyHero','buySide','buyMobile','buyClosing'].forEach(function(id){$(id).removeAttribute('aria-disabled');});
         var buy='/checkout/?evento='+encodeURIComponent(state.eventoId);
         ['buyHero','buySide','buyMobile','buyClosing'].forEach(function(id){$(id).href=buy;});
@@ -928,13 +928,13 @@
             if(menor===null||p<menor)menor=p;
           });
           var lots=(t.lotes||[]).map(function(l){
-            return '<span class="lot" lang="pt-BR">'+esc(l.nome)+' · '+esc(l.preco)+'</span>';
+            return '<span class="lot" lang="pt-BR">'+esc(l.nome)+' · '+esc(l.preco)+' · valor-base</span>';
           }).join('');
           tickets.push(
             '<div class="ticket">'+
               '<div class="ticket-top">'+
                 '<div><h3 lang="pt-BR">'+esc(t.nome)+'</h3><p lang="'+(t.descricao?'pt-BR':locale())+'">'+esc(t.descricao||tr('Ingresso para este evento.'))+'</p></div>'+
-                '<div class="ticket-price"><small>'+esc(tr('a partir de'))+'</small><strong>'+(menor===null?esc(tr('Consulte')):money(menor))+'</strong></div>'+
+                '<div class="ticket-price"><small>'+esc(tr('valor-base'))+'</small><strong>'+(menor===null?esc(tr('Consulte')):money(menor))+'</strong></div>'+
               '</div>'+
               '<div class="lots">'+lots+'</div>'+
             '</div>'
@@ -1022,10 +1022,9 @@
         var imagem=$('coverImage');
         window.CTEventCoverFocus?.aplicar(imagem,v?.focoCapa);
         var fallback=$('coverFallback');
-        var fixa=state.eventoId==='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC' ? '/assets/event-covers/1002495545_15_40r2.jpg' : '';
-        var imagemUrl=(!usaCapaInline(state.data)&&String(v.capaUrl||v.posterUrl||'').trim())||fixa||'';
+        var imagemUrl=String(v.capaUrl||v.posterUrl||'').trim();
         imagem.onerror=function(){
-          if(fixa&&imagem.getAttribute('src')!==fixa){imagem.src=fixa;return;}
+
           imagem.onerror=null; imagem.removeAttribute('src'); imagem.classList.add('hidden');
           fallback.classList.remove('hidden');
         };
