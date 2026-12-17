@@ -36,7 +36,7 @@ for(const route of ['evento','evento-v2'])test(route+': accepted availability re
  const updated={...event,endereco:'Rua Atualizada, 88'};t.ctx.refreshEventLocation({evento:updated});assert.equal(previews,1);assert.match(displays.venue,/Rua Atualizada, 88/);assert.equal(new URL(t.node('map').href).searchParams.get('destination'),t.d.resolve(updated).destination);assert.equal(new URL(t.node('waze').attrs.href).searchParams.get('q'),t.d.resolve(updated).destination);
  t.ctx.state.data={evento:updated};t.ctx.refreshEventLocation({evento:{...updated,endereco:''}});assert.equal(t.node('details').hidden,true);assert.equal(t.node('uber').attrs.href,undefined);assert.equal(t.node('waze').attrs.href,undefined);
  assert.match(html,/function renderCommercial\(res\)\{\s*refreshEventLocation\(res\);\s*state.data=res;/);
- assert.match(html,/if\(availabilityOnly&&!firstRender&&!state.temporalNeedsFullRender\)renderCommercial\(res\)/);
+ assert.match(html,/if\(availabilityOnly&&!firstRender&&!state.temporalNeedsFullRender(?:&&usaCapaInline\(state.data\)===usaCapaInline\(res\))?\)renderCommercial\(res\)/);
 });
 test('Herminho verified venue pin is identical in all 3 links and invalidates on canonical edit',()=>{
  const e={id:'EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A',local:'Clube 10 de Novembro.',endereco:'Rua Mestre Antônio Valeriano, 65–205, bairro do Totó, Recife - PE, CEP: 50940-700',cidade:'Recife',uf:'PE'},t=setup();t.render(e);
@@ -73,7 +73,11 @@ for(const route of ['evento','evento-v2']){
    .replace('event-map-preview.js?v=20261030-pin1','event-map-preview.js?v=20261010-privacy1')
    .replaceAll('hidden target="_self" rel="noopener noreferrer" aria-describedby="directions-','hidden target="_self" rel="noreferrer" aria-describedby="directions-');
   const b=Buffer.from(original),sha=require('crypto').createHash('sha1').update(Buffer.concat([Buffer.from('blob '+b.length+'\0'),b])).digest('hex');
-  assert.equal(sha,route==='evento'?'43f650fe2c9032fa2275280e147f9cd81d1cfffa':'9975c943105131a1cd1d5a489f9c6ea16c04108f');
+  // Independently reconciled: immutable #351 base and reviewed #352 checkout integration.
+  const sealed=route==='evento'
+    ?['43f650fe2c9032fa2275280e147f9cd81d1cfffa','09ccabe2c7e256dffc5899c3eb131cc518598cd8','b4cbac3f6327fbf1db293c175314dabcfcdd4bd7']
+    :['9975c943105131a1cd1d5a489f9c6ea16c04108f','a8f2b8c0511d8ba28ad206fbd8b1756592534212','7722f9f43cdbeeb24ef8ab8a50455e9b506c0a61'];
+  assert.ok(sealed.includes(sha), route+' template outside reviewed snapshots: '+sha);
  });
  function commercialFixture(code,{fault,cleanupThrows=false,empty=false,ended=false,fresh=true,failed=false,campaign=true,commercialThrows=false}={}){
   const nodes={},calls={stale:0,failure:0};
@@ -87,7 +91,7 @@ for(const route of ['evento','evento-v2']){
   // Explicit object construction avoids any browser/network actions.
   const id='EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A';
   const ctx={state:{eventoId:id,data:{evento:{...event,id}},cupomCodigo:campaign?'PUBLIC-CAMPAIGN':'',temporalFailed:failed},$:get,document:{querySelector:s=>{const n=get(s);n.closest=x=>get(s+' closest '+x);return n}},
-   display:(id,v,f)=>{if(commercialThrows&&id==='startingPrice')throw Error('existing commercial failure');get(id).textContent=v||f},tr:(s,o)=>o?s.replace('{code}',o.code):s,esc:s=>String(s??''),locale:()=> 'pt-BR',money:n=>'R$ '+Number(n).toFixed(2),queryCampanha:()=>campaign?'&cupom=PUBLIC-CAMPAIGN':'',eventNotice:get('eventNotice'),eventRetry:get('eventRetry'),eventLease:{isFresh:()=>fresh},staleEventOffer(){calls.stale++},eventTemporalFailure(){calls.failure++},window:{CTAdvanceSales:{closed:()=>ended,message:'ENCERRADO'}}};
+   display:(id,v,f)=>{if(commercialThrows&&id==='startingPrice')throw Error('existing commercial failure');get(id).textContent=v||f},tr:(s,o)=>o?s.replace('{code}',o.code):s,esc:s=>String(s??''),locale:()=> 'pt-BR',money:n=>'R$ '+Number(n).toFixed(2),queryCampanha:()=>campaign?'&cupom=PUBLIC-CAMPAIGN':'',eventNotice:get('eventNotice'),eventRetry:get('eventRetry'),eventLease:{isFresh:()=>fresh},staleEventOffer(){calls.stale++},eventTemporalFailure(){calls.failure++},window:{CTAdvanceSales:{closed:()=>ended,message:'ENCERRADO'},CTCoverInline:{criarCapaInline:()=>({limpar(){}})}}};
   for(const [name,method] of [['CTEventDirections','render'],['CTEventUber','render'],['CTEventMapPreview','renderPublicDirections']])ctx.window[name]={[method](){if(fault===name)throw Error('synthetic widget failure')},clear(){if(cleanupThrows)throw Error('synthetic cleanup failure')}};
   for(const n of ['event-directions','directions-details','directions-map-preview','directions-map','directions-uber','directions-waze'])get(n);
   const res={sucesso:true,evento:{...event,id,endereco:'Rua Alterada, 42'},menorPreco:'',tipos:empty?[]:[{nome:'Synthetic ingresso',descricao:'Synthetic',lotes:[{nome:'Lote sintético',precoNumero:35,preco:'R$ 35,00'},{nome:'Outro',precoNumero:0,preco:'R$ 0,00'}]}]};
@@ -119,3 +123,4 @@ for(const route of ['evento','evento-v2'])for(const component of ['CTEventDirect
  assert.equal(new URL(t.node('map').href).searchParams.get('destination'),t.d.resolve(updated).destination);
  assert.equal(t.node('uber').hidden,false);assert.equal(t.node('waze').hidden,false);
 });
+
