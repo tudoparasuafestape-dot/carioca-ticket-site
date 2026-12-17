@@ -8,5 +8,20 @@
     "sha": "126094d6e5f2d5f19447c9967f29d19b2759aefe10991f9776cef5703d3002e6",
     "rendererSha": "25b771a5c6d2dc5bfa53f13b6164bf7b646ff06ae88ed13c38b585eb9fdf4528",
     "file": "checkout-v2.gz.b64"
+  },
+  "home": {
+    "sha": "0e6aa2dcdb915816be4c3ef21c40df434c7a20dc85143786b45cab45ce0f8fa4",
+    "rendererSha": "6397a71b075296a662852b7760f242a7684f384ee24aa22ae74233c30fab5de1",
+    "file": "home.gz.b64"
+  },
+  "evento": {
+    "sha": "0bf8777aa15f9e25e5ca9fbeff16736583a83ba69f6080d468b22b5fe5bff24d",
+    "rendererSha": "1f8353843af456825c3b787f56d394480a33753eacd4ee3ec6752b7ed4bf993e",
+    "file": "evento.gz.b64"
+  },
+  "evento-v2": {
+    "sha": "7b3a2c4f94dabc3f23a9968a3cded69d7d80b15c182953507ef8a56e6bdd26f5",
+    "rendererSha": "20d090449190f8ebbb3ab108d019501c3bf5e0ac6354df06df36b278ea21c6ab",
+    "file": "evento-v2.gz.b64"
   }
 }
