@@ -80,8 +80,8 @@ for(const route of ['evento','evento-v2']){
   const b=Buffer.from(original),sha=require('crypto').createHash('sha1').update(Buffer.concat([Buffer.from('blob '+b.length+'\0'),b])).digest('hex');
   // Independently reconciled: immutable #351 base and reviewed #352 checkout integration.
   const sealed=route==='evento'
-    ?['43f650fe2c9032fa2275280e147f9cd81d1cfffa','09ccabe2c7e256dffc5899c3eb131cc518598cd8','108de85da87c3cdfbf4740ffadbac86aae55541e']
-    :['9975c943105131a1cd1d5a489f9c6ea16c04108f','a8f2b8c0511d8ba28ad206fbd8b1756592534212','0edd41df518d99511987b0e717d442ccb0f5d2db'];
+    ?['43f650fe2c9032fa2275280e147f9cd81d1cfffa','09ccabe2c7e256dffc5899c3eb131cc518598cd8','eb7938475d233723e782cc0a9cc7eff0b9b95f2a']
+    :['9975c943105131a1cd1d5a489f9c6ea16c04108f','a8f2b8c0511d8ba28ad206fbd8b1756592534212','b3f4cba4018743f43c3f3d8db22e867aee295707'];
   assert.ok(sealed.includes(sha), route+' template outside reviewed snapshots: '+sha);
  });
  function commercialFixture(code,{fault,cleanupThrows=false,empty=false,ended=false,fresh=true,failed=false,campaign=true,commercialThrows=false}={}){

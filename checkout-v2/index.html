@@ -1300,7 +1300,7 @@
         window.CTEventCoverFocus?.aplicar(coverImage,visual?.focoCapa);
         var coverPinned=state.eventId==='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC'&&e.id===state.eventId
           ? '/assets/event-covers/1002495545_15_40r2.jpg' : '';
-        el.checkoutCover.style.aspectRatio=coverPinned?'4 / 5':'';
+        if(el.checkoutCover.style)el.checkoutCover.style.aspectRatio=coverPinned?'4 / 5':'';
         var coverUrls=[visual.capaUrl,visual.posterUrl,coverPinned].filter(function(url){
           return typeof url==='string'&&url.trim();
         }).map(function(url){return url.trim();}).filter(function(url,index,urls){
@@ -1676,7 +1676,7 @@
             if(!res||res.sucesso!==true||!resumo||!state.feeRevision||
                typeof resumo.subtotalIngressos!=='number'||
                typeof resumo.totalComprador!=='number'||
-               (!(state.privateFlow||state.accessGrant)&&!window.CTCheckoutCommercialPolicy?.validQuote(res,valorIngressos,Number(quantidadeVendas),true))||
+               (!(state.privateFlow||state.accessGrant)&&state.catalog?.politicaComercial?.exigeCotacaoOficial===true&&!window.CTCheckoutCommercialPolicy?.validQuote(res,valorIngressos,Number(quantidadeVendas),true))||
                !Number.isFinite(resumo.subtotalIngressos)||!Number.isFinite(resumo.totalComprador)||
                resumo.subtotalIngressos<0||resumo.totalComprador<0||
                ((state.catalog.politicaComercial||{}).regraGeralAutonoma===true&&
@@ -1720,8 +1720,7 @@
               feeNoteKey='O produtor absorve {amount}.';
               feeNoteValues.amount=money(Math.max(0,taxaCt-taxaComprador));
             }else{
-              if(!(state.privateFlow||state.accessGrant))checkoutUiFormat(el.feeLabel,'Taxa Carioca Ticket ({percent})',{percent:window.CTCheckoutCommercialPolicy.percent(resumo.taxaCtPercentual)});
-              else checkoutUiWrite(el.feeLabel,'Taxa Carioca Ticket');
+              checkoutUiWrite(el.feeLabel,'Taxa Carioca Ticket');
               feeNoteKey=taxaComprador>0?'A taxa está incluída no total a pagar.':'Sem taxa adicional para o comprador.';
             }
             if(adicionais>0){
