@@ -3,7 +3,7 @@ const STORAGE='CT_PORTAL_PRODUTOR_PROD_SESSION_V1';
 const APP='https://script.google.com/macros/s/AKfycbz28keO65PIIElB8dWMBt8nnEBw9CzBxWnc6nOhAKKGNDkMZnYbWjrhTtr_v-lEI2IAJA/exec';
 const $=id=>document.getElementById(id);
 const origin=location.origin;
-const names=['checkout','checkout-v2'];
+const names=['home','evento','evento-v2','checkout','checkout-v2'];
 const ids=/^[A-Za-z0-9][A-Za-z0-9_-]{1,179}$/;
 let generation=0, pending;
 function session(){try{
@@ -81,7 +81,7 @@ async function manifest(){
 }
 function draw(info,payload){
  const frame=document.createElement('iframe');frame.setAttribute('sandbox','allow-scripts');
- frame.setAttribute('referrerpolicy','no-referrer');frame.title=info.n==='checkout'?'Checkout clássico, sem compra':'Checkout v2, sem compra';
+ frame.setAttribute('referrerpolicy','no-referrer');frame.title=({'home':'Home, sem compra','evento':'Evento clássico, sem compra','evento-v2':'Evento v2, sem compra','checkout':'Checkout clássico, sem compra','checkout-v2':'Checkout v2, sem compra'})[info.n];
  const section=document.createElement('section'),h=document.createElement('h2');h.textContent=frame.title;section.append(h,frame);
  const marker='/*__CT_PREVIA_INPUT__*/null';
  if(info.source.split(marker).length!==2)throw Error('PREVIA_RENDERIZADOR_INVALIDO');
@@ -100,10 +100,11 @@ $('form').addEventListener('submit',async ev=>{
   const [v,read]=await Promise.all([manifest(),serverRead(token,codes)]), safe=await data(read,codes);
   if(generation!==check||session()!==token||document.hidden)return;
   const elements=v.map(x=>draw(x,safe));$('views').replaceChildren(...elements);
-  $('status').textContent='Prévia somente leitura. Revise os dois checkouts. Este resultado não libera vendas.';
+  $('status').textContent='Prévia somente leitura. Revise as cinco telas. Este resultado não libera vendas.';
  }catch(e){
   if(generation===check)$('status').textContent='A prévia não abriu: '+(/^(CT_)?PREVIA_[A-Z_]{3,65}$/.test(e.message)?e.message:'PREVIA_INDISPONIVEL')+'.';
  }
 });
 window.addEventListener('pagehide',remove);document.addEventListener('visibilitychange',()=>{if(document.hidden)remove();});
 window.addEventListener('storage',e=>{if(!e.key||e.key===STORAGE)remove();});
+
