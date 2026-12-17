@@ -3,21 +3,21 @@ import copy, hashlib, io, json, os, re, subprocess, sys, tarfile, tempfile, urll
 from pathlib import Path, PurePosixPath
 
 REPO='tudoparasuafestape-dot/carioca-ticket-site'
-BASE='cd4eda875b2c70314790fef7f4e9e37793c62f37'
-RUN=50025317676
-ART=17101983190
-ZIP='fe5de6887dbf4af1423f7601a99736464e2a5b0e3cf10d4a585d1d450e720ae3'
+BASE='099b540bd7e751df8abb0bcccb443775c72c0b54'
+RUN=50028134413
+ART=17104360178
+ZIP='802cad832a4776e2542849d1ec4df261d0a0083a3ff7bd268031f53a47b090d0'
 AFTER={'conferencia/bsw-folia-0952aa61/index.html':'386f5dd37e700a918b98c1f8b1ab591d572df86cbc4cfda28d0f106ec095b5b7','conferencia/bsw-folia-0952aa61/capa-oficial.jpg':'c219045cbc73238efc3c9630550de94c512c37bc0b0b77e3497cb66ddd48e3d7'}
 PRESERVE_PREVIA=AFTER
-AFTER={'conferencia/preflight/index.html':'f7473bb01abf8b957dd4aca7dbcf72d8cc57713f7e3f648e5c29191c594b00a9'}
-BEFORE={'conferencia/preflight/index.html':'eaa14de5ea14987ae4dd5023aa667c36445f839930143cda6cf177be79fc6a48'}
+AFTER={'conferencia/preflight/index.html': '8e06b1618d4180c2814e3b6a465c3e0a7fef24b85f904a18e39bfab6eb1d905c', 'conferencia/preflight/master-preview.js': '99afa6a5773ce98674706b8c7a2d2c3b8566d36f3ecc9b2eb2ad0a8b99091535'}
+BEFORE={'conferencia/preflight/index.html': 'f7473bb01abf8b957dd4aca7dbcf72d8cc57713f7e3f648e5c29191c594b00a9', 'conferencia/preflight/master-preview.js': '61c121152c8123e3aaa679af5354c3b762a89e4cecdea2b59241de24f2dfe4e0'}
 UNCHANGED={'index.html': '6397a71b075296a662852b7760f242a7684f384ee24aa22ae74233c30fab5de1', 'assets/public-event-catalog.js': 'e422df0849b5837da8f4bff6613f2e781bf00b1f96181f51bf77e54c4190bb84', 'evento/index.html': 'eaffaea1196fc483d5c9f5562fb3fbec686401feaaf802ce0f9c5c9811cfedcd', 'checkout/index.html': '631bf56f1bd120f268c96c9bb9d9eb4ff052f269593bc737207e9d20152c0597', 'sw.js': 'c391e6be72803e635a2c8fb5f7ba354e35199cf5a6bcbf84a2235c95bd8341e8', 'assets/event-covers/1002495545_15_40r2.jpg': 'a24e5eda4ad12fb7dca8a0ef70757b3923afaa04fbc452b64389647e1a44a685', 'assets/event-covers/malokas-editorial-v1.webp': 'e6beef7db62aefe46ae0e7c73da72b199738bb71a29c07521342c3b8217ec129', 'checkout-v2/index.html': '25190aa70950717e87fa89dd236c87a088f2d9f8bc4f9113f8dcb4ad37738a75'}
 UNCHANGED['eventos-v2/index.html']='7e67eaa7e6d0a7d35407540d45ed39c77a2cfb1a72ffa0134ddad62c4685ea8a'
 UNCHANGED.update(PRESERVE_PREVIA)
-UNCHANGED.update({"conferencia/preflight/evento-v2.gz.b64":"8523ef36164cbbcd03071529ca73fe28253fab6ee350e51d35bfda71b4b151b7","conferencia/preflight/evento.gz.b64":"5c8073cb2ea578d04b22a3ffbeded826331dbf8ab472571b600c5cf64f299a81","conferencia/preflight/home.gz.b64":"313c82861514a01094d2a96b1a5e201a3f6d50d39cc658f7dec9e30274f9d6aa","conferencia/preflight/master-preview.js":"61c121152c8123e3aaa679af5354c3b762a89e4cecdea2b59241de24f2dfe4e0","conferencia/preflight/renderers.json":"98d09499de08fd977cd0ffaf2837e96c44c4fff17df72a5ac42f17f7ce8f5bda"})
+UNCHANGED.update({"conferencia/preflight/evento-v2.gz.b64":"8523ef36164cbbcd03071529ca73fe28253fab6ee350e51d35bfda71b4b151b7","conferencia/preflight/evento.gz.b64":"5c8073cb2ea578d04b22a3ffbeded826331dbf8ab472571b600c5cf64f299a81","conferencia/preflight/home.gz.b64":"313c82861514a01094d2a96b1a5e201a3f6d50d39cc658f7dec9e30274f9d6aa","conferencia/preflight/renderers.json":"98d09499de08fd977cd0ffaf2837e96c44c4fff17df72a5ac42f17f7ce8f5bda"})
 UNCHANGED.update({'conferencia/preflight/checkout-v2.gz.b64': 'e67d34a8fe17d3893fc7af2874dc2e8876696d9e9602b1ea71b6e0650dda4591', 'conferencia/preflight/checkout.gz.b64': '8fcf7fcb09b7fa4e75c46f93469d8b43aeeea061efaf0ba42600d27598635e0f'})
 UNCHANGED['backoffice/eventos/index.html']='ea2749d3602e5559f5b612fab014fb7e18f1e27572359514c94929507f1fdafd'
-CHANGES=set(AFTER)|{'release/master-malote-cache/guard.py','.github/workflows/ct-master-malote-cache.yml'}
+CHANGES=set(AFTER)|{'release/master-malote-cache/guard.py','.github/workflows/ct-master-malote-cache.yml','release/master-malote-cache/timeout.test.cjs'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
     if not ok: raise SystemExit(msg)
@@ -68,7 +68,7 @@ def live(mode):
                 if attempt==3: raise
         require(sha(data)==h,'public bytes: '+path)
     if mode=='post':
-        require(sha(get('https://cariocaticket.com.br/conferencia/preflight/master-preview.js?v=61c121152c81'))==UNCHANGED['conferencia/preflight/master-preview.js'],'published versioned script')
+        require(sha(get('https://cariocaticket.com.br/conferencia/preflight/master-preview.js?v=99afa6a5773c'))==AFTER['conferencia/preflight/master-preview.js'],'published versioned script')
     if mode!='post':
         latest=json.loads(api('/deployments?environment=github-pages&per_page=3'))
         while latest and latest[0].get('sha')!=BASE:
@@ -139,6 +139,6 @@ def main():
                 if attempt==7:raise
                 time.sleep(6)
     else:raise SystemExit('invalid phase')
-    print('OK: apenas o HTML da prévia passou a fixar a revisão do JavaScript na prévia sem compra; checkouts oficiais intactos.')
+    print('OK: somente a prévia Master recebeu a espera revisada; Home, checkouts e pagamentos intactos.')
 if __name__=='__main__':main()
 

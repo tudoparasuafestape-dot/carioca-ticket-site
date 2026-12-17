@@ -35,7 +35,10 @@ function serverRead(token,keys,metodo='ctMasterPreviaDoisCheckoutsPROD'){
   }
   pending={cancel:(err)=>{end();reject(err);}};
   window.addEventListener('message',receive);
-  timer=setTimeout(()=>pending?.cancel(Error('PREVIA_MASTER_TIMEOUT')),65000);
+  // The official read can finish after 65 s; don't abandon a successful read (observed at 81.178 s).
+  // Only the read gets this budget. The signed receipt path keeps the existing deadline.
+  const budgetMs=metodo==='ctMasterPreviaDoisCheckoutsPROD'?120000:65000;
+  timer=setTimeout(()=>pending?.cancel(Error('PREVIA_MASTER_TIMEOUT')),budgetMs);
   document.body.append(frame,form);
   try{form.submit();}catch(_){pending.cancel(Error('PREVIA_MASTER_INDISPONIVEL'));}
  });

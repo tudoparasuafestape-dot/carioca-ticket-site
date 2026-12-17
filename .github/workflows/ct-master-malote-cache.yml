@@ -1,4 +1,4 @@
-name: CT - Fixar versão da tela Master sem abrir vendas
+name: CT - Corrigir prazo de leitura da prévia Master sem abrir vendas
 on:
   workflow_dispatch:
     inputs:
@@ -31,6 +31,7 @@ jobs:
       - run: |
           npm install --prefix "$RUNNER_TEMP/ct-preview-test" --ignore-scripts --no-audit --no-fund playwright@1.62.1
           "$RUNNER_TEMP/ct-preview-test/node_modules/.bin/playwright" install chromium --only-shell
+          node --test release/master-malote-cache/timeout.test.cjs
           NODE_PATH="$RUNNER_TEMP/ct-preview-test/node_modules" node release/master-cinco-telas/test.cjs
       - name: Seal and revalidate the exact published baseline
         env:
