@@ -15,18 +15,19 @@ function remove(){
  $('views').replaceChildren();
  if(pending)pending.cancel(new Error('PREVIA_CANCELADA'));
 }
-// Read-only courier policy. The server still authenticates both signatures and
+// Bounded Master courier transport policy. The server still authenticates both signatures and
 // validates expiry, purpose and Master session. Browser recognition only limits wait and file size.
 function politicaMaloteMaster(texto,agora){
  try{
   const e=JSON.parse(texto),m=JSON.parse(e.raw);
-  if(m?.type==='CT_MALOTE_PEDIDO_V1'&&m.op==='ler_contexto_recibo'&&
+  if(m?.type==='CT_MALOTE_PEDIDO_V1'&&['ler_contexto_recibo','registrar_recibo','confirmar_recibo'].includes(m.op)&&
      /^[a-f0-9]{64}$/.test(e.mac||'')&&Number.isSafeInteger(m.validUntil)){
    const restante=m.validUntil-agora;
-   if(restante<=1500||restante>300000)throw Error('MALOTE_LEITURA_VENCIDO_OU_INVALIDO');
-   return {leitura:true,espera:Math.min(150000,restante-1500),maxBytes:4000};
+   if(restante<=1500||restante>300000)throw Error('MALOTE_VENCIDO_OU_INVALIDO');
+   const leitura=m.op==='ler_contexto_recibo';
+   return {leitura,espera:Math.min(150000,restante-1500),maxBytes:leitura?4000:3200};
   }
- }catch(e){if(e?.message==='MALOTE_LEITURA_VENCIDO_OU_INVALIDO')throw e;}
+ }catch(e){if(e?.message==='MALOTE_VENCIDO_OU_INVALIDO')throw e;}
  return {leitura:false,espera:65000,maxBytes:3200};
 }
 function serverRead(token,keys,metodo='ctMasterPreviaDoisCheckoutsPROD',esperaMalote=65000){
@@ -50,7 +51,7 @@ function serverRead(token,keys,metodo='ctMasterPreviaDoisCheckoutsPROD',esperaMa
   pending={cancel:(err)=>{end();reject(err);}};
   window.addEventListener('message',receive);
   // The official read can finish after 65 s; don't abandon a successful read (observed at 81.178 s).
-  // Only official reads may wait longer; writing or confirming receipts keeps the old deadline.
+  // The private receipt channel also gets the bounded wait; no retry or expiry extension.
   const budgetMs=metodo==='ctMasterPreviaDoisCheckoutsPROD'?120000:esperaMalote;
   timer=setTimeout(()=>pending?.cancel(Error('PREVIA_MASTER_TIMEOUT')),budgetMs);
   document.body.append(frame,form);
@@ -151,6 +152,7 @@ function ctMontarMaloteMasterUI_() {
   try{
    const texto=await f.text(), politica=politicaMaloteMaster(texto,Date.now());
    if(politica.leitura)status.textContent='Lendo a oferta oficial. Nenhuma compra será feita. Aguarde até 2 min 30 s.';
+   else if(politica.espera>65000)status.textContent='Aguardando o registro ou a confirmação do Master. Nenhuma compra será feita.';
    const out=await serverRead(token,[texto],'ctMasterPublicacaoMaloteReciboPROD',politica.espera);
    if(session()!==token||document.hidden||!out||typeof out.raw!=='string'||!validSha(out.mac))
      throw Error('RESPOSTA_NAO_CONFIRMADA');
@@ -160,8 +162,8 @@ function ctMontarMaloteMasterUI_() {
    url=URL.createObjectURL(new Blob([resposta],{type:'application/json'}));
    download.href=url;download.hidden=false;
    status.textContent='Resposta pronta para verificação. Isso não abre vendas.';
-  }catch(err){status.textContent=err?.message==='MALOTE_LEITURA_VENCIDO_OU_INVALIDO'
-    ?'O malote de leitura venceu. Gere um novo no verificador.'
+  }catch(err){status.textContent=err?.message==='MALOTE_VENCIDO_OU_INVALIDO'
+    ?'O malote venceu. Gere um novo no verificador.'
     :err?.message==='PREVIA_MASTER_TIMEOUT'
       ?'O publicador excedeu o tempo de espera. Não houve nova tentativa automática.'
       :'O publicador não devolveu uma resposta válida. Confira a sessão e o prazo do arquivo.';}

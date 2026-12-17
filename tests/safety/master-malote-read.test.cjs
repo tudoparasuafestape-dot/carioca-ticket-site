@@ -11,15 +11,20 @@ test('a leitura real observada em 114 s está dentro do limite sem estender vali
  a.equal(r.leitura,true);a.equal(r.espera,150000);a.equal(r.maxBytes,4000);
  a.equal(rule(malote('ler_contexto_recibo',now+125000),now).espera,123500);
 });
-test('recibo, registro, confirmação e selo ficam com o mesmo prazo e tamanho',()=>{
- for(const o of ['registrar_recibo','confirmar_recibo','registrar_manifesto','registrar_verificador','ler_identidade_implantacao']){
+test('registro e confirmação esperam 150 s sem mudar limites de bytes; outras ações mantêm o prazo',()=>{
+ for(const o of ['registrar_recibo','confirmar_recibo']){
+  const r=rule(malote(o),now);a.equal(r.leitura,false);a.equal(r.espera,150000);a.equal(r.maxBytes,3200);
+  a.equal(rule(malote(o,now+93000),now).espera,91500);
+  a.throws(()=>rule(malote(o,now+1000),now),/MALOTE_VENCIDO_OU_INVALIDO/);
+ }
+ for(const o of ['registrar_manifesto','registrar_verificador','ler_identidade_implantacao','desconhecido']){
   const r=rule(malote(o),now);a.equal(r.leitura,false);a.equal(r.espera,65000);a.equal(r.maxBytes,3200);
  }
  a.equal(rule('não é JSON',now).espera,65000);
 });
 test('não envia leitura vencida nem espera além da janela criptográfica',()=>{
- a.throws(()=>rule(malote('ler_contexto_recibo',now-1),now),/MALOTE_LEITURA_VENCIDO_OU_INVALIDO/);
- a.throws(()=>rule(malote('ler_contexto_recibo',now+300001),now),/MALOTE_LEITURA_VENCIDO_OU_INVALIDO/);
+ a.throws(()=>rule(malote('ler_contexto_recibo',now-1),now),/MALOTE_VENCIDO_OU_INVALIDO/);
+ a.throws(()=>rule(malote('ler_contexto_recibo',now+300001),now),/MALOTE_VENCIDO_OU_INVALIDO/);
  a.match(source,/Document|docum|createObjectURL/);
  a.match(source,/d\.\?id|d\?\.id/);
  a.match(source,/ctMinhaCariocaPost!==true/);
