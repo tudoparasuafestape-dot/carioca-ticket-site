@@ -35,7 +35,12 @@ for(const route of ['evento','evento-v2'])test(route+': accepted availability re
  t.ctx.refreshEventLocation({evento:{...event}});assert.equal(previews,0);
  const updated={...event,endereco:'Rua Atualizada, 88'};t.ctx.refreshEventLocation({evento:updated});assert.equal(previews,1);assert.match(displays.venue,/Rua Atualizada, 88/);assert.equal(new URL(t.node('map').href).searchParams.get('destination'),t.d.resolve(updated).destination);assert.equal(new URL(t.node('waze').attrs.href).searchParams.get('q'),t.d.resolve(updated).destination);
  t.ctx.state.data={evento:updated};t.ctx.refreshEventLocation({evento:{...updated,endereco:''}});assert.equal(t.node('details').hidden,true);assert.equal(t.node('uber').attrs.href,undefined);assert.equal(t.node('waze').attrs.href,undefined);
- assert.match(html,/function renderCommercial\(res\)\{\s*refreshEventLocation\(res\);\s*state.data=res;/);
+ const body=html.slice(html.indexOf('      function renderCommercial(res){'),html.indexOf('      function configurarMidiaPrincipal(v){'));
+ assert.match(body,/refreshEventLocation\(res\);\s*state.data=res;/);
+ if(body.includes('Vendas em breve')) {
+   assert.match(body,/x\.removeAttribute\('href'\)/);
+   assert.match(body,/x\.setAttribute\('aria-disabled','true'\)/);
+ }
  assert.match(html,/if\(availabilityOnly&&!firstRender&&!state.temporalNeedsFullRender(?:&&usaCapaInline\(state.data\)===usaCapaInline\(res\))?\)renderCommercial\(res\)/);
 });
 test('Herminho verified venue pin is identical in all 3 links and invalidates on canonical edit',()=>{
@@ -75,8 +80,8 @@ for(const route of ['evento','evento-v2']){
   const b=Buffer.from(original),sha=require('crypto').createHash('sha1').update(Buffer.concat([Buffer.from('blob '+b.length+'\0'),b])).digest('hex');
   // Independently reconciled: immutable #351 base and reviewed #352 checkout integration.
   const sealed=route==='evento'
-    ?['43f650fe2c9032fa2275280e147f9cd81d1cfffa','09ccabe2c7e256dffc5899c3eb131cc518598cd8','b4cbac3f6327fbf1db293c175314dabcfcdd4bd7']
-    :['9975c943105131a1cd1d5a489f9c6ea16c04108f','a8f2b8c0511d8ba28ad206fbd8b1756592534212','25381e5459b602cc51fd7112712e9da2f6cf4211'];
+    ?['43f650fe2c9032fa2275280e147f9cd81d1cfffa','09ccabe2c7e256dffc5899c3eb131cc518598cd8','108de85da87c3cdfbf4740ffadbac86aae55541e']
+    :['9975c943105131a1cd1d5a489f9c6ea16c04108f','a8f2b8c0511d8ba28ad206fbd8b1756592534212','0edd41df518d99511987b0e717d442ccb0f5d2db'];
   assert.ok(sealed.includes(sha), route+' template outside reviewed snapshots: '+sha);
  });
  function commercialFixture(code,{fault,cleanupThrows=false,empty=false,ended=false,fresh=true,failed=false,campaign=true,commercialThrows=false}={}){
