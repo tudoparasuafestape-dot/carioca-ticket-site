@@ -15,11 +15,13 @@ function remove(){
  $('views').replaceChildren();
  if(pending)pending.cancel(new Error('PREVIA_CANCELADA'));
 }
-function serverRead(token,keys){
+function serverRead(token,keys,metodo='ctMasterPreviaDoisCheckoutsPROD'){
+ if(!['ctMasterPreviaDoisCheckoutsPROD','ctMasterPublicacaoMaloteReciboPROD'].includes(metodo)) throw Error('RPC_FORA_DO_ESCOPO');
+ if(pending)pending.cancel(Error('PREVIA_CANCELADA'));
  return new Promise((resolve,reject)=>{
   const id='MASTER-PREVIA-'+crypto.randomUUID(), frame=document.createElement('iframe'), form=document.createElement('form');
   frame.name='rpc_'+id;frame.hidden=true;form.hidden=true;form.action=APP;form.target=frame.name;form.method='POST';
-  for(const [name,value] of Object.entries({ctMinhaCariocaAction:'portalRpc',ctMinhaCariocaRequestId:id,metodo:'ctMasterPreviaDoisCheckoutsPROD',argsJson:JSON.stringify([token,...keys])})){
+  for(const [name,value] of Object.entries({ctMinhaCariocaAction:'portalRpc',ctMinhaCariocaRequestId:id,metodo,argsJson:JSON.stringify([token,...keys])})){
    const f=document.createElement('input');f.type='hidden';f.name=name;f.value=value;form.append(f);
   }
   let timer;
@@ -108,3 +110,41 @@ $('form').addEventListener('submit',async ev=>{
 window.addEventListener('pagehide',remove);document.addEventListener('visibilitychange',()=>{if(document.hidden)remove();});
 window.addEventListener('storage',e=>{if(!e.key||e.key===STORAGE)remove();});
 
+
+/* Load only in the official Master preview, with its existing private RPC
+ * adapter. Signed files are passed as text, never rendered or logged. */
+function ctMontarMaloteMasterUI_() {
+ const token=session();
+ if(!token)return;
+ const wrap=document.createElement('section');
+ const heading=document.createElement('h2');heading.textContent='Comprovante técnico de publicação';
+ const form=document.createElement('form');
+ const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.required=true;
+ input.setAttribute('aria-label','Arquivo assinado do verificador');
+ const button=document.createElement('button');button.type='submit';button.textContent='Conferir arquivo assinado';
+ const status=document.createElement('output');status.setAttribute('role','status');
+ const download=document.createElement('a');download.hidden=true;download.download='resposta-publicador.json';
+ download.textContent='Baixar confirmação assinada';
+ let url='';
+ function clear(){if(url)URL.revokeObjectURL(url);url='';download.hidden=true;download.removeAttribute('href');}
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();clear();const f=input.files?.[0];
+  if(!f||f.size<1||f.size>12000||session()!==token){status.textContent='Confira o arquivo e a sessão Master.';return;}
+  input.disabled=true;button.disabled=true;status.textContent='Conferindo assinatura e revisão…';
+  try{
+   const out=await serverRead(token,[await f.text()],'ctMasterPublicacaoMaloteReciboPROD');
+   if(session()!==token||document.hidden||!out||typeof out.raw!=='string'||out.raw.length>3200||!validSha(out.mac))
+     throw Error('RESPOSTA_NAO_CONFIRMADA');
+   url=URL.createObjectURL(new Blob([JSON.stringify({raw:out.raw,mac:out.mac})],{type:'application/json'}));
+   download.href=url;download.hidden=false;
+   status.textContent='Resposta pronta para verificação. Isso não abre vendas.';
+  }catch(_){status.textContent='O publicador não devolveu uma resposta. Confira a sessão e o prazo do arquivo.';}
+  finally{input.disabled=false;button.disabled=false;input.value='';}
+ });
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
+ window.addEventListener('pagehide',clear);
+ window.addEventListener('storage',e=>{if(!e.key||e.key===STORAGE)clear();});
+ form.append(input,button);wrap.append(heading,form,status,download);
+ document.body.insertBefore(wrap,$('views'));
+}
+ctMontarMaloteMasterUI_();
