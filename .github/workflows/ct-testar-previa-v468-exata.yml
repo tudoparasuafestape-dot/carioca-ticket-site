@@ -1,0 +1,19 @@
+name: CT - Validar kit Master exato da v468
+on:
+  pull_request:
+    paths:
+      - 'conferencia/preflight/**'
+      - 'release/site-previa-v468/**'
+      - '.github/workflows/ct-site-previa-v468-exata.yml'
+      - '.github/workflows/ct-testar-previa-v468-exata.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 release/site-previa-v468/test_guard.py
