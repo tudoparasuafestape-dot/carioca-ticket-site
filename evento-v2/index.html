@@ -256,7 +256,7 @@
   <link rel="stylesheet" href="/assets/event-accessibility.css?v=20261009-visibility">
   <link rel="stylesheet" href="/assets/event-directions.css?v=20261009-1">
   <link rel="stylesheet" href="/assets/event-i18n.css?v=20261009-1">
-  <script src="/assets/event-directions.js?v=contrato-publico-v1"></script>
+  <script src="/assets/event-directions.js?v=20261030-auto1&amp;rev=contrato-publico-v1"></script>
   <link rel="stylesheet" href="/assets/event-uber.css?v=20261010-5">
   <script src="/assets/event-ride-destinations.js?v=20261030-herminho1"></script>
   <script src="/assets/event-uber.js?v=20261030-pin1"></script>
@@ -1026,7 +1026,7 @@
             .ctEventoCapaInlineV2(eventoId,somenteStatus===true);
         });
       }
-      var capaInline=window.CTCoverInline.criarCapaInline({
+      var capaInline=window.CTCoverInline?.criarCapaInline?.({
         ler:function(id){return criarLeituraCapaInline(id,false);},
         conferir:function(id){return criarLeituraCapaInline(id,true);},
         visivel:function(){return document.visibilityState!=='hidden'&&(!eventLease||eventLease.isFresh());},
@@ -1047,7 +1047,7 @@
         liberar:function(url){URL.revokeObjectURL(url);}
       });
       function usaCapaInline(data){return !!data&&data.capaInlineV2===true;}
-      function limparCapaInline(){capaInline.limpar();}
+      function limparCapaInline(){capaInline?.limpar();}
       async function resolverCompartilhamentoDoEvento(){
         if(usaCapaInline(state.data)){
           return await capaInline.compartilhar(state.eventoId)||'https://cariocaticket.com.br/';
@@ -1296,7 +1296,7 @@
               try{
                 if(availabilityOnly&&!firstRender&&!state.temporalNeedsFullRender&&usaCapaInline(state.data)===usaCapaInline(res))renderCommercial(res);
                 else render(res);
-                if(usaCapaInline(res))capaInline.atualizar(state.eventoId).catch(limparCapaInline);else limparCapaInline();
+                if(usaCapaInline(res))capaInline?.atualizar(state.eventoId).catch(limparCapaInline);else limparCapaInline();
               }catch(error){
                 if(eventLease)eventLease.invalidate('render-failed');
                 if(availabilityOnly)eventTemporalFailure();

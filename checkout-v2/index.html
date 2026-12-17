@@ -1111,14 +1111,19 @@
             finishCatalogRequest();
             if(availabilityOnly&&(orderOwnsCheckout()))return;
             var validEnvelope=catalogLease&&catalogLease.accept(res,ticket);
+            var policy=res&&res.politicaComercial, privateOffer=state.privateFlow||state.accessGrant;
+            var hasQuoteContract=!privateOffer&&!!policy&&Object.prototype.hasOwnProperty.call(policy,'exigeCotacaoOficial');
+            var sealedCover=!privateOffer&&[res?.visual?.capaUrl,res?.visual?.posterUrl].some(function(url){
+              return typeof url==='string'&&/^https:\/\/cariocaticket\.com\.br\/assets\/event-covers\/sha256-[a-f0-9]{64}\.png$/.test(url);
+            });
             if(!res||res.sucesso!==true||!validEnvelope||res.evento?.id!==state.eventId||
-               (!(state.privateFlow||state.accessGrant)&&typeof res.politicaComercial?.exigeCotacaoOficial!=='boolean')){
+               ((hasQuoteContract||sealedCover)&&typeof policy?.exigeCotacaoOficial!=='boolean')){
               if(catalogLease)catalogLease.invalidate('unavailable');
               recoveryOrFailure();return;
             }
             ctCatalogNeedsManual=false;
             state.catalog=res;
-            state.politicaComercialAtiva=(state.privateFlow||state.accessGrant)?res.politicaComercial?.ativa===true:res.politicaComercial.exigeCotacaoOficial;
+            state.politicaComercialAtiva=hasQuoteContract?policy.exigeCotacaoOficial:policy?.ativa===true;
             var firstRender=!state.temporalInitialRendered;
             try{
               if(availabilityOnly&&!firstRender){
