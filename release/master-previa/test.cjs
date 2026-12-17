@@ -22,7 +22,7 @@ const success={sucesso:true,modo:'MASTER_SOMENTE_LEITURA_V1',eventoId:ids[0],com
    },{root,token});
    await cx.route('**/*',async route=>{
     const req=route.request(), addr=req.url();
-    if(addr===url)return route.fulfill({status:200,contentType:'text/html',body:src});
+    if(addr===url)return route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:src});
     if(addr.startsWith(root+'/')&&req.method()==='GET')return route.fulfill({status:200,body:''});
     const path=new URL(addr);
     if(path.origin!=='https://script.google.com'||!path.pathname.endsWith('/exec')||req.method()!=='POST'){
@@ -41,7 +41,7 @@ const success={sucesso:true,modo:'MASTER_SOMENTE_LEITURA_V1',eventoId:ids[0],com
      if(opts.delayed)await new Promise(r=>setTimeout(r,300));
     }else{unexpected.push(method);return route.abort();}
     const env={ctMinhaCariocaPost:true,id,ok:!erro,resultado,erro};
-    return route.fulfill({contentType:'text/html',body:'<script>window.top.postMessage('+JSON.stringify(env)+','+JSON.stringify(root)+')</script>'});
+    return route.fulfill({contentType:'text/html; charset=utf-8',body:'<script>window.top.postMessage('+JSON.stringify(env)+','+JSON.stringify(root)+')</script>'});
    });
    const page=await cx.newPage();
    await page.goto(url);
