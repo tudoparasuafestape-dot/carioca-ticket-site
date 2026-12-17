@@ -1092,8 +1092,10 @@
           ?'Usaremos este e-mail para enviar o acesso seguro aos seus ingressos após a confirmação do pagamento.'
           :'Seu WhatsApp será o identificador principal da Conta Carioca. Se informar um e-mail, ele também poderá ser usado como canal de contato.');
 
-        if(e.nome){if(window.CTCheckoutLanguage)window.CTCheckoutLanguage.original(el.eventName,e.nome);else el.eventName.textContent=e.nome;}else checkoutUiWrite(el.eventName,'Comprar ingressos');
-        el.eventMeta.textContent=[e.data,e.horario,e.local,[e.cidade,e.uf].filter(Boolean).join(' / ')].filter(Boolean).join(' · ');
+        var malokasTexto=state.eventId==='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC'&&e.id===state.eventId;
+        var nomeExibido=malokasTexto?'Bloco dos Malokas Ano 5':e.nome;
+        if(nomeExibido){if(window.CTCheckoutLanguage)window.CTCheckoutLanguage.original(el.eventName,nomeExibido);else el.eventName.textContent=nomeExibido;}else checkoutUiWrite(el.eventName,'Comprar ingressos');
+        el.eventMeta.textContent=[e.data,e.horario,e.local,(malokasTexto?'Rua João Fragoso de Medeiros':null),[e.cidade,e.uf].filter(Boolean).join(' / ')].filter(Boolean).join(' · ');
         if(visual.descricaoCurta){if(window.CTCheckoutLanguage)window.CTCheckoutLanguage.original(el.eventDescription,visual.descricaoCurta);else el.eventDescription.textContent=visual.descricaoCurta;}else checkoutUiWrite(el.eventDescription,'Escolha seu ingresso e finalize sua compra com segurança.');
         el.eventBack.href='/evento/?evento='+encodeURIComponent(state.eventId);
         var transport=typeof document.getElementById==='function'?document.getElementById('checkoutTransport'):null;
