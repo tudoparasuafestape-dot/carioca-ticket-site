@@ -26,6 +26,7 @@ catch { ({ chromium } = require('playwright-core')); }
 const sourcePath = path.resolve(__dirname, '../../evento-v2/index.html');
 const original = fs.readFileSync(sourcePath, 'utf8');
 const clockSource = fs.readFileSync(path.resolve(__dirname, '../../assets/public-catalog-clock.js'), 'utf8');
+const coverSource = fs.readFileSync(path.resolve(__dirname, '../../assets/ct-cover-inline.js'), 'utf8');
 const localUrl = 'http://127.0.0.1/evento-v2/?evento=EVT-HARNESS';
 const mark = name => `window.__loadingHarness.mark('${name}');`;
 
@@ -56,9 +57,10 @@ function observedHtml() {
   const policy = "default-src 'none'; script-src 'unsafe-inline'; " +
     "style-src 'unsafe-inline'; img-src data:; connect-src 'none'; " +
     "form-action 'none'; frame-src 'none'; base-uri 'none'";
-  // Inline the exact local clock before the app. CSP continues to deny every external asset.
+  // Inline the exact local clock and cover dependency. CSP still denies every external asset.
   assert.equal(/<\/script/i.test(clockSource), false, 'Clock source cannot terminate the inline fixture script');
-  insertAfter('<head>', `<meta http-equiv="Content-Security-Policy" content="${policy}"><script>${clockSource}</script>`);
+  assert.equal(/<\/script/i.test(coverSource), false, 'Cover source cannot terminate the inline fixture script');
+  insertAfter('<head>', `<meta http-equiv="Content-Security-Policy" content="${policy}"><script>${clockSource}</script><script>${coverSource}</script>`);
   return html;
 }
 
