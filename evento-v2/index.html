@@ -944,7 +944,11 @@
           });
           if(menorPrecoCatalogo!==null)precoInicial=money(menorPrecoCatalogo);
         }
-        display('startingPrice',precoInicial?String(precoInicial)+' · valor-base':null,'Consulte');
+        var avisoTaxaLegado=state.eventoId==='EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A';
+        if(avisoTaxaLegado&&precoInicial){
+          precoInicial=String(precoInicial)+' + taxas';
+        }
+        display('startingPrice',precoInicial?(avisoTaxaLegado?precoInicial:String(precoInicial)+' · valor-base'):null,'Consulte');
         ['buyHero','buySide','buyMobile','buyClosing'].forEach(function(id){$(id).removeAttribute('aria-disabled');});
         var buy='/checkout-v2/?evento='+encodeURIComponent(state.eventoId)+queryCampanha();
         ['buyHero','buySide','buyMobile','buyClosing'].forEach(function(id){$(id).href=buy;});
