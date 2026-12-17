@@ -1,0 +1,12 @@
+{
+  "checkout": {
+    "sha": "223fdb5224ed6f844034b89bc2f97924dfbaacee40ac76bc16fb3ee8b0127db9",
+    "rendererSha": "a15f8f8efe466db9c4b2ad8518b0a59f9c5e86d308ed16ebd6e9b579e8b95278",
+    "file": "checkout.gz.b64"
+  },
+  "checkout-v2": {
+    "sha": "126094d6e5f2d5f19447c9967f29d19b2759aefe10991f9776cef5703d3002e6",
+    "rendererSha": "25b771a5c6d2dc5bfa53f13b6164bf7b646ff06ae88ed13c38b585eb9fdf4528",
+    "file": "checkout-v2.gz.b64"
+  }
+}
