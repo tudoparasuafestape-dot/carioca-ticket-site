@@ -26,13 +26,20 @@
     event = event || {};
     var venue = clean(event.local), address = clean(event.endereco);
     var city = clean(event.cidade), state = clean(event.uf);
+    var ride=window.CTRideLocation, id=clean(event.id);
+    var pin=ride&&ride.resolve(event,id,event.dropoff);
     var valid = usable(venue) && usable(address) && usable(city) &&
       /[A-Za-zÀ-ž]{2}/.test(address) &&
-      /(?:\d|\bs\s*\/\s*n\b|\bsem n[uú]mero\b)/i.test(address) &&
+      (pin || /(?:\d|\bs\s*\/\s*n\b|\bsem n[uú]mero\b)/i.test(address)) &&
       /^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/i.test(state);
     if (!valid) return null;
     var destination = [venue, address, city, state.toUpperCase(), 'Brasil'].join(', ');
     try {
+      if (pin) {
+        var coordinates=encodeURIComponent(pin.latitude+','+pin.longitude);
+        return {destination:destination,mapUrl:'https://www.google.com/maps/dir/?api=1&destination='+coordinates,
+          wazeUrl:'https://waze.com/ul?ll='+coordinates+'&navigate=yes',uberUrl:ride.uberUrl(event,id,event.dropoff)};
+      }
       var encoded = encodeURIComponent(destination);
       var mapUrl = 'https://www.google.com/maps/dir/?api=1&destination=' + encoded;
       if (mapUrl.length > 2048) return null;
