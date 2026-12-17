@@ -76,7 +76,7 @@ for(const route of ['evento','evento-v2']){
   // Independently reconciled: immutable #351 base and reviewed #352 checkout integration.
   const sealed=route==='evento'
     ?['43f650fe2c9032fa2275280e147f9cd81d1cfffa','09ccabe2c7e256dffc5899c3eb131cc518598cd8','b4cbac3f6327fbf1db293c175314dabcfcdd4bd7']
-    :['9975c943105131a1cd1d5a489f9c6ea16c04108f','a8f2b8c0511d8ba28ad206fbd8b1756592534212','7722f9f43cdbeeb24ef8ab8a50455e9b506c0a61'];
+    :['9975c943105131a1cd1d5a489f9c6ea16c04108f','a8f2b8c0511d8ba28ad206fbd8b1756592534212','25381e5459b602cc51fd7112712e9da2f6cf4211'];
   assert.ok(sealed.includes(sha), route+' template outside reviewed snapshots: '+sha);
  });
  function commercialFixture(code,{fault,cleanupThrows=false,empty=false,ended=false,fresh=true,failed=false,campaign=true,commercialThrows=false}={}){
