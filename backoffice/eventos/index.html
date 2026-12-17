@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<section id="gate" class="gate"><div class="gatebox"><h1>Governança de Eventos</h1><p id="gateText" role="status" aria-live="polite">Validando acesso Master…</p><button class="btn hidden" id="gateRetry" type="button">Tentar novamente</button><a class="btn" href="/backoffice/">Voltar ao Backoffice</a></div></section>
+<section id="gate" class="gate"><div class="gatebox"><h1>Governança de Eventos</h1><p id="gateText" role="status" aria-live="polite">Validando acesso Master…</p><button class="btn hidden" id="gateRetry" type="button">Tentar novamente</button><a class="btn" href="/eventos-v2/">Consultar situação de vendas</a><a class="btn" href="/backoffice/">Voltar ao Backoffice</a></div></section>
 <div id="app" class="hidden">
 <header class="top"><div class="topin"><a class="brand" href="/backoffice/"><img src="/assets/carioca-ticket-icon-192.png" alt="Carioca Ticket"><div><b>Governança de Eventos</b><small>Backoffice Master</small></div></a><a class="btn" href="/backoffice/">Voltar ao Backoffice</a></div></header>
 <main class="wrap">
@@ -77,7 +77,7 @@ function $(id){return document.getElementById(id)}
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function readSession(){try{var raw=sessionStorage.getItem(STORAGE)||localStorage.getItem(STORAGE),d=raw?JSON.parse(raw):null;if(!d||!d.token)return null;if(d.expiraEm&&Date.parse(d.expiraEm)<=Date.now())return null;return d}catch(_){return null}}
 function cleanup(id){var p=pending[id];if(!p)return null;delete pending[id];clearTimeout(p.timer);try{p.frame.remove();p.form.remove()}catch(_){}return p}
-function rpc(method,args){return new Promise(function(resolve,reject){var id='GOVEVT-'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random()),name='govevt_'+id.replace(/[^A-Za-z0-9_]/g,''),frame=document.createElement('iframe'),form=document.createElement('form');frame.name=name;frame.style.display='none';form.method='POST';form.action=APP;form.target=name;form.style.display='none';function add(k,v){var x=document.createElement('input');x.type='hidden';x.name=k;x.value=String(v==null?'':v);form.appendChild(x)}add('ctMinhaCariocaAction','portalRpc');add('ctMinhaCariocaRequestId',id);add('metodo',method);add('argsJson',JSON.stringify(args||[]));document.body.append(frame,form);pending[id]={frame:frame,form:form,financeiro:(method==='ctMasterPreviaOfertaLeituraPROD'||method==='ctFinPortalV2MasterLerConferenciaPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'||method==='ctMasterTotaisProdutorPROD'),resolve:resolve,reject:reject,timer:setTimeout(function(){var p=cleanup(id);if(p)p.reject(Object.assign(new Error('A operação demorou mais do que o esperado.'),{code:'CT_MASTER_TIMEOUT'}))},method==='ctEventoGovernancaMasterListarPROD'?30000:(method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'||method==='ctMasterTotaisProdutorPROD')?120000:45000)};try{form.submit()}catch(_){var p=cleanup(id);if(p)p.reject(new Error('Não foi possível conectar ao Apps Script.'))}})}
+function rpc(method,args){return new Promise(function(resolve,reject){var id='GOVEVT-'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random()),name='govevt_'+id.replace(/[^A-Za-z0-9_]/g,''),frame=document.createElement('iframe'),form=document.createElement('form');frame.name=name;frame.style.display='none';form.method='POST';form.action=APP;form.target=name;form.style.display='none';function add(k,v){var x=document.createElement('input');x.type='hidden';x.name=k;x.value=String(v==null?'':v);form.appendChild(x)}add('ctMinhaCariocaAction','portalRpc');add('ctMinhaCariocaRequestId',id);add('metodo',method);add('argsJson',JSON.stringify(args||[]));document.body.append(frame,form);pending[id]={frame:frame,form:form,financeiro:(method==='ctMasterPreviaOfertaLeituraPROD'||method==='ctFinPortalV2MasterLerConferenciaPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'||method==='ctMasterTotaisProdutorPROD'),resolve:resolve,reject:reject,timer:setTimeout(function(){var p=cleanup(id);if(p)p.reject(Object.assign(new Error('A operação demorou mais do que o esperado.'),{code:'CT_MASTER_TIMEOUT'}))},method==='ctEventoGovernancaMasterListarPROD'?150000:(method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'||method==='ctMasterTotaisProdutorPROD')?120000:45000)};try{form.submit()}catch(_){var p=cleanup(id);if(p)p.reject(new Error('Não foi possível conectar ao Apps Script.'))}})}
 window.addEventListener('message',function(ev){if(ev.origin!=='https://script.google.com'&&!/\.googleusercontent\.com$/.test(ev.origin||''))return;var x=ev.data;if(!x||x.ctMinhaCariocaPost!==true||!x.id||!pending[x.id])return;
  var current=pending[x.id];
  if(current.financeiro){
@@ -337,7 +337,7 @@ async function load(){
  if(!sessao||state.session?.token!==sessao.token){ctMasterSessaoMudou();return;}
  const token=sessao.token;
  state.busy=true;$('refresh').disabled=true;$('gateRetry').disabled=true;
- if(!$('gate').classList.contains('hidden'))$('gateText').textContent='Validando acesso e carregando a lista Master…';
+ if(!$('gate').classList.contains('hidden'))$('gateText').textContent='Validando acesso e carregando a lista Master. A consulta pode levar até 2 min 30 s.';
  try{
   var r=await rpc('ctEventoGovernancaMasterListarPROD',[token,{termo:$('search').value,status:$('statusFilter').value}]);
   if(readSession()?.token!==token||state.session?.token!==token){ctMasterSessaoMudou();return;}
@@ -354,7 +354,7 @@ async function load(){
  }catch(e){
   if(readSession()?.token!==token||state.session?.token!==token){ctMasterSessaoMudou();return;}
   var msg=e?.code==='CT_MASTER_TIMEOUT'
-    ? 'A lista do Master não respondeu em 30 segundos. Tente novamente ou use a prévia abaixo; ela valida o acesso diretamente.'
+    ? 'A lista do Master não respondeu em 2 min 30 s. Tente novamente ou consulte a situação do evento no publicador oficial.'
     : 'Não foi possível carregar a lista do Master. Confira sua sessão ou tente novamente.';
   if($('app').classList.contains('hidden'))$('gateText').textContent=msg;else toast(msg);
  }
