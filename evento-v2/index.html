@@ -990,7 +990,7 @@
         if(avisoTaxaLegado&&precoInicial){
           precoInicial=String(precoInicial)+' + taxas';
         }
-        display('startingPrice',precoInicial?(avisoTaxaLegado?precoInicial:String(precoInicial)+' · valor-base'):null,'Consulte');
+        display('startingPrice',precoInicial,'Consulte');
         ['buyHero','buySide','buyMobile','buyClosing'].forEach(function(id){$(id).removeAttribute('aria-disabled');});
         var buy='/checkout-v2/?evento='+encodeURIComponent(state.eventoId)+queryCampanha();
         ['buyHero','buySide','buyMobile','buyClosing'].forEach(function(id){$(id).href=buy;});
@@ -1009,14 +1009,14 @@
             if(menor===null||p<menor)menor=p;
           });
           var lots=(t.lotes||[]).map(function(l){
-            var avisoTaxa=' · valor-base';
+            var avisoTaxa=avisoTaxaLegado?' + taxas':'';
             return '<span class="lot" lang="pt-BR">'+esc(l.nome)+' · '+esc(l.preco)+avisoTaxa+'</span>';
           }).join('');
           tickets.push(
             '<div class="ticket">'+
               '<div class="ticket-top">'+
                 '<div><h3 lang="pt-BR">'+esc(t.nome)+'</h3><p lang="'+(t.descricao?'pt-BR':locale())+'">'+esc(t.descricao||tr('Ingresso para este evento.'))+'</p></div>'+
-                '<div class="ticket-price"><small>'+esc(tr('valor-base'))+'</small><strong>'+(menor===null?esc(tr('Consulte')):money(menor)+(state.eventoId==='EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A'?' + taxas':''))+'</strong></div>'+
+                '<div class="ticket-price"><small>'+esc(tr('a partir de'))+'</small><strong>'+(menor===null?esc(tr('Consulte')):money(menor)+(state.eventoId==='EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A'?' + taxas':''))+'</strong></div>'+
               '</div>'+
               '<div class="lots">'+lots+'</div>'+
             '</div>'
