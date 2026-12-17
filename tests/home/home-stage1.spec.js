@@ -223,7 +223,8 @@ for (const theme of ['light', 'dark']) {
         for (const field of ['nome', 'data', 'horario', 'local', 'cidade', 'uf']) await expect(card).toContainText(event[field]);
         await expect(card.getByRole('link', { name: 'Ver evento', exact: true, includeHidden: true })).toHaveAttribute('href', '/evento/?evento=' + event.id);
         await expect(card.getByRole('link', { name: 'Comprar ingresso: ' + event.nome, includeHidden: true })).toHaveAttribute('href', '/checkout/?evento=' + event.id);
-        expect(await card.locator('.catalog-photo img').evaluate(img => getComputedStyle(img).objectFit)).toBe('contain');
+        await expect(card.locator('.catalog-photo img')).toHaveCSS('object-fit', 'cover');
+        await expect(card.locator('.catalog-photo')).toHaveCSS('aspect-ratio', '4 / 5');
       }
       await expect(page.locator('.catalog-card')).not.toContainText(['R$']);
       expect(state.errors).toEqual([]);
@@ -290,12 +291,16 @@ test('existing home destinations and the public transport contract remain unchan
   // any unrelated transport change must still fail this contract.
   const adapter = code => code.match(/  function loadPublicEvents\(\) \{[\s\S]*?\n  \}/)[0];
   const expectedAdapter = adapter(oldCatalog)
+    // The reviewed catalog hoisted this same endpoint to module scope; check it below.
+    .replace(/^      var app = .*;\n/m, '')
     .replace("reject(new Error('CATALOG_RPC_TIMEOUT')); }, 18000);", "reject(new Error('CATALOG_RPC_TIMEOUT')); }, 30000);")
     .replace('    return new Promise(function (resolve, reject) {', '    var abort = function () {};\n    var promise = new Promise(function (resolve, reject) {')
     .replace('      function receive(event) {', "      abort = function () { cleanup(); reject(new Error('CATALOG_CANCELLED')); };\n      function receive(event) {")
     .replace(/    \}\);\n  \}$/, '    });\n    return { promise: promise, cancel: function () { abort(); } };\n  }');
+  const appDeclaration = oldCatalog.match(/^\s+var app = '[^'\n]+';$/m)[0].trim();
+  expect(catalog.split('\n').filter(line => /^\s*var app = /.test(line))).toEqual(['  ' + appDeclaration]);
   expect(adapter(catalog)).toBe(expectedAdapter);
-  expect(fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8').replace(/\r\n/g, '\n')).toBe(execFileSync('git', ['show', 'edcfe04d:styles.css'], { cwd: ROOT, encoding: 'utf8' }).replace(/\r\n/g, '\n'));
+  expect(fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8').replace(/\r\n/g, '\n')).toBe(execFileSync('git', ['show', '649f444df658a8cb3e40721b82b974c4e9548cb7:styles.css'], { cwd: ROOT, encoding: 'utf8' }).replace(/\r\n/g, '\n'));
 });
 
 test('light and dark text, buttons and focus rings meet contrast targets', async ({ page }) => {

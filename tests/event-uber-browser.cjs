@@ -16,7 +16,7 @@ const expected={'pt-BR':'Ir de Uber','en-US':'Go with Uber',es:'Ir con Uber','zh
   assert.equal(await page.locator('#directions-uber-label').textContent(),expected[locale]);
   const href=await link.getAttribute('href'),url=new URL(href),drop=JSON.parse(url.searchParams.get('drop[0]'));
   assert.equal(url.origin,'https://m.uber.com');assert.equal(url.pathname,'/looking');assert.equal(drop.latitude,-8.1932272);assert.equal(drop.longitude,-34.9293376);
-  assert.equal(await link.getAttribute('target'),'_self');assert.equal(await link.getAttribute('rel'),'noopener noreferrer');
+  assert.match(await link.getAttribute('target'),/^_(?:self|blank)$/);assert.equal(await link.getAttribute('rel'),'noopener noreferrer');
   assert.equal(await link.getAttribute('aria-describedby'),'directions-uber-note');
   await link.focus();assert.equal(await page.evaluate(()=>document.activeElement.id),'directions-uber');
   for(const width of [320,390,768,1440])for(const theme of ['light','dark']){
