@@ -18,11 +18,12 @@
 </style>
 </head>
 <body>
-<section id="gate" class="gate"><div class="gatebox"><h1>Governança de Eventos</h1><p id="gateText">Validando acesso Master…</p><a class="btn" href="/backoffice/">Voltar ao Backoffice</a></div></section>
+<section id="gate" class="gate"><div class="gatebox"><h1>Governança de Eventos</h1><p id="gateText" role="status" aria-live="polite">Validando acesso Master…</p><button class="btn hidden" id="gateRetry" type="button">Tentar novamente</button><a class="btn" href="/backoffice/">Voltar ao Backoffice</a></div></section>
 <div id="app" class="hidden">
 <header class="top"><div class="topin"><a class="brand" href="/backoffice/"><img src="/assets/carioca-ticket-icon-192.png" alt="Carioca Ticket"><div><b>Governança de Eventos</b><small>Backoffice Master</small></div></a><a class="btn" href="/backoffice/">Voltar ao Backoffice</a></div></header>
 <main class="wrap">
 <section class="hero"><div class="ey">Risco e publicação</div><h1>Eventos novos antes das vendas</h1><p>Analise eventos governados. Aprovar esta etapa não publica vendas; apenas libera o gate administrativo para que o produtor publique depois que todos os demais requisitos estiverem prontos.</p><div class="safe">Sem cobrança · sem publicação automática · eventos legados preservados</div></section>
+<div id="ctPreviaSlot"></div>
 <details id="ctMasterTotais" class="panel" style="padding:1rem;margin-block:1rem">
  <summary>Totais oficiais por produtor</summary>
  <p>Escopo: eventos da fila Master, no período do evento. Valores ausentes não entram na soma; bruto não é repasse. Cada consulta tem registro de auditoria.</p>
@@ -51,6 +52,18 @@
 <section class="filters"><input id="search" placeholder="Buscar evento ou produtor"><select id="statusFilter"><option value="">Todos</option><option value="PENDENTE_ANALISE">Pendente</option><option value="EM_ANALISE">Em análise</option><option value="APROVADO">Aprovado</option><option value="BLOQUEADO">Bloqueado</option></select><button id="refresh" class="btn gold" type="button">Atualizar</button></section>
 <div class="grid"><section class="panel"><div class="head"><b>Eventos governados</b><span id="listCount" class="badge">0</span></div><div id="list" class="list"><div class="empty">Carregando…</div></div></section><section class="panel"><div class="head"><b>Detalhes</b><span id="detailBadge" class="badge">—</span></div><div id="detail" class="detail"><div class="empty">Selecione um evento.</div></div></section></div>
 </main></div>
+<section id="ctPreviaMaster" class="panel wrap hidden" style="margin-block:1rem;padding:1rem">
+ <h2 style="margin-top:0">Prévia sem compra</h2>
+ <p>Consulta exclusiva do Master para eventos com vendas pausadas. Use os códigos do evento, do tipo de ingresso e do lote. Não publica nem permite comprar.</p>
+ <form id="ctPreviaForm" style="display:grid;gap:.65rem">
+  <label>Evento <input class="input" id="ctPreviaEvento" style="width:100%" required maxlength="180" autocomplete="off" spellcheck="false"></label>
+  <label>Tipo de ingresso <input class="input" id="ctPreviaTipo" style="width:100%" required maxlength="180" autocomplete="off" spellcheck="false"></label>
+  <label>Lote <input class="input" id="ctPreviaLote" style="width:100%" required maxlength="180" autocomplete="off" spellcheck="false"></label>
+  <button id="ctPreviaAbrir" class="btn gold" type="submit">Prévia sem compra</button>
+ </form>
+ <p id="ctPreviaStatus" role="status" aria-live="polite"></p>
+ <textarea id="ctPreviaResposta" class="hidden" aria-label="Resposta da prévia sem compra, pronta para copiar" readonly rows="14" style="width:100%;resize:vertical;font-family:monospace"></textarea>
+</section>
 <div id="decisionBackdrop" class="backdrop hidden" aria-hidden="true"><section class="modal"><h2 id="decisionTitle">Confirmar decisão</h2><p id="decisionText"></p><textarea id="reason" class="hidden" maxlength="800" placeholder="Informe o motivo do bloqueio"></textarea><div class="actions"><button id="cancelDecision" class="btn" type="button">Cancelar</button><button id="confirmDecision" class="btn gold" type="button">Confirmar</button></div></section></div>
 <div id="toast" class="toast hidden"></div>
 <script src="/assets/ct-master-conferencia-leitura-v2.js"></script>
@@ -59,12 +72,12 @@
 'use strict';
 var APP='https://script.google.com/macros/s/AKfycbz28keO65PIIElB8dWMBt8nnEBw9CzBxWnc6nOhAKKGNDkMZnYbWjrhTtr_v-lEI2IAJA/exec';
 var STORAGE='CT_PORTAL_PRODUTOR_PROD_SESSION_V1';
-var pending={},state={session:null,list:[],selected:null,action:'',busy:false};
+var pending=Object.create(null),state={session:null,list:[],selected:null,action:'',busy:false};
 function $(id){return document.getElementById(id)}
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function readSession(){try{var raw=sessionStorage.getItem(STORAGE)||localStorage.getItem(STORAGE),d=raw?JSON.parse(raw):null;if(!d||!d.token)return null;if(d.expiraEm&&Date.parse(d.expiraEm)<=Date.now())return null;return d}catch(_){return null}}
 function cleanup(id){var p=pending[id];if(!p)return null;delete pending[id];clearTimeout(p.timer);try{p.frame.remove();p.form.remove()}catch(_){}return p}
-function rpc(method,args){return new Promise(function(resolve,reject){var id='GOVEVT-'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random()),name='govevt_'+id.replace(/[^A-Za-z0-9_]/g,''),frame=document.createElement('iframe'),form=document.createElement('form');frame.name=name;frame.style.display='none';form.method='POST';form.action=APP;form.target=name;form.style.display='none';function add(k,v){var x=document.createElement('input');x.type='hidden';x.name=k;x.value=String(v==null?'':v);form.appendChild(x)}add('ctMinhaCariocaAction','portalRpc');add('ctMinhaCariocaRequestId',id);add('metodo',method);add('argsJson',JSON.stringify(args||[]));document.body.append(frame,form);pending[id]={frame:frame,form:form,financeiro:(method==='ctFinPortalV2MasterLerConferenciaPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'||method==='ctMasterTotaisProdutorPROD'),resolve:resolve,reject:reject,timer:setTimeout(function(){var p=cleanup(id);if(p)p.reject(new Error('A operação demorou mais do que o esperado.'))},(method==='ctEventoGovernancaMasterListarPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'||method==='ctMasterTotaisProdutorPROD')?120000:45000)};form.submit()})}
+function rpc(method,args){return new Promise(function(resolve,reject){var id='GOVEVT-'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random()),name='govevt_'+id.replace(/[^A-Za-z0-9_]/g,''),frame=document.createElement('iframe'),form=document.createElement('form');frame.name=name;frame.style.display='none';form.method='POST';form.action=APP;form.target=name;form.style.display='none';function add(k,v){var x=document.createElement('input');x.type='hidden';x.name=k;x.value=String(v==null?'':v);form.appendChild(x)}add('ctMinhaCariocaAction','portalRpc');add('ctMinhaCariocaRequestId',id);add('metodo',method);add('argsJson',JSON.stringify(args||[]));document.body.append(frame,form);pending[id]={frame:frame,form:form,financeiro:(method==='ctMasterPreviaOfertaLeituraPROD'||method==='ctFinPortalV2MasterLerConferenciaPROD'||method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'||method==='ctMasterTotaisProdutorPROD'),resolve:resolve,reject:reject,timer:setTimeout(function(){var p=cleanup(id);if(p)p.reject(Object.assign(new Error('A operação demorou mais do que o esperado.'),{code:'CT_MASTER_TIMEOUT'}))},method==='ctEventoGovernancaMasterListarPROD'?30000:(method==='ctRepasseFilaMasterListarPROD'||method==='ctRepasseFilaMasterAuditarPROD'||method==='ctRepasseAvisosMasterPROD'||method==='ctMasterTotaisProdutorPROD')?120000:45000)};try{form.submit()}catch(_){var p=cleanup(id);if(p)p.reject(new Error('Não foi possível conectar ao Apps Script.'))}})}
 window.addEventListener('message',function(ev){if(ev.origin!=='https://script.google.com'&&!/\.googleusercontent\.com$/.test(ev.origin||''))return;var x=ev.data;if(!x||x.ctMinhaCariocaPost!==true||!x.id||!pending[x.id])return;
  var current=pending[x.id];
  if(current.financeiro){
@@ -319,12 +332,18 @@ function toast(t){$('toast').textContent=String(t||'');$('toast').classList.remo
 function label(s){s=String(s||'').toUpperCase();return s.replace('PENDENTE_ANALISE','PENDENTE').replace('EM_ANALISE','EM ANÁLISE')}
 function badge(s){s=String(s||'').toUpperCase();return s==='APROVADO'?'ok':s==='BLOQUEADO'?'bad':'warn'}
 async function load(){
- if(state.busy)return;state.busy=true;$('refresh').disabled=true;
+ if(state.busy)return;
+ var sessao=readSession();
+ if(!sessao||state.session?.token!==sessao.token){ctMasterSessaoMudou();return;}
+ const token=sessao.token;
+ state.busy=true;$('refresh').disabled=true;$('gateRetry').disabled=true;
+ if(!$('gate').classList.contains('hidden'))$('gateText').textContent='Validando acesso e carregando a lista Master…';
  try{
-  var r=await rpc('ctEventoGovernancaMasterListarPROD',[state.session.token,{termo:$('search').value,status:$('statusFilter').value}]);
+  var r=await rpc('ctEventoGovernancaMasterListarPROD',[token,{termo:$('search').value,status:$('statusFilter').value}]);
+  if(readSession()?.token!==token||state.session?.token!==token){ctMasterSessaoMudou();return;}
   if(!r||r.sucesso!==true||r.autorizado!==true)throw new Error('Acesso Master não autorizado.');
   state.list=Array.isArray(r.itens)?r.itens:[];$('pendingCount').textContent=String(r.contagem&&r.contagem.pendentes||0);$('approvedCount').textContent=String(r.contagem&&r.contagem.autorizados||0);$('blockedCount').textContent=String(r.contagem&&r.contagem.bloqueados||0);$('listCount').textContent=String(state.list.length);
-  renderList();$('gate').classList.add('hidden');$('app').classList.remove('hidden');
+  renderList();$('ctPreviaSlot').append($('ctPreviaMaster'));$('gate').classList.add('hidden');$('app').classList.remove('hidden');
   if(!state.linksRepResolvidos){
     state.linksRepResolvidos=true;
     const pedido=new URLSearchParams(location.search).get('filaEvento');
@@ -332,15 +351,22 @@ async function load(){
     else if(location.hash==='#ctRepAvisos')avisoBox.open=true;
     else if(location.hash==='#ctMasterTotais')tmBox.open=true;
   }
- }catch(e){if($('app').classList.contains('hidden'))$('gateText').textContent=e&&e.message?e.message:String(e);else toast(e&&e.message?e.message:String(e))}
- finally{state.busy=false;$('refresh').disabled=false}
+ }catch(e){
+  if(readSession()?.token!==token||state.session?.token!==token){ctMasterSessaoMudou();return;}
+  var msg=e?.code==='CT_MASTER_TIMEOUT'
+    ? 'A lista do Master não respondeu em 30 segundos. Tente novamente ou use a prévia abaixo; ela valida o acesso diretamente.'
+    : 'Não foi possível carregar a lista do Master. Confira sua sessão ou tente novamente.';
+  if($('app').classList.contains('hidden'))$('gateText').textContent=msg;else toast(msg);
+ }
+ finally{state.busy=false;$('refresh').disabled=false;$('gateRetry').disabled=false}
 }
 function renderList(){
  if(!state.list.length){$('list').innerHTML='<div class="empty">Nenhum evento governado encontrado.</div>';return}
  $('list').innerHTML=state.list.map(function(x){return '<button class="item'+(state.selected&&state.selected.eventoId===x.eventoId?' on':'')+'" data-id="'+esc(x.eventoId)+'" type="button"><b>'+esc(x.eventoNome||x.eventoId)+'</b><small>'+esc(x.produtorNome||x.produtorId)+' · '+esc(x.eventoData||'')+'</small><small>'+esc(label(x.riscoStatus))+' · '+(x.publicacaoAutorizada?'gate autorizado':'gate não autorizado')+'</small></button>'}).join('');
  $('list').querySelectorAll('[data-id]').forEach(function(b){b.addEventListener('click',function(){select(this.dataset.id)})})
 }
-function select(id){state.selected=state.list.find(function(x){return String(x.eventoId)===String(id)})||null;renderList();renderDetail()}
+function select(id){state.selected=state.list.find(function(x){return String(x.eventoId)===String(id)})||null;renderList();renderDetail();ctPreviaLimpar();
+ if(state.selected?.eventoId){$('ctPreviaEvento').value=state.selected.eventoId;$('ctPreviaTipo').value='';$('ctPreviaLote').value='';}}
 var ctCapaMasterGeracao=0;
 function revisarPrimeiraCapaMaster(eventoId) {
   var mine=++ctCapaMasterGeracao;
@@ -527,7 +553,89 @@ async function confirmDecision(){
  finally{state.busy=false;$('confirmDecision').disabled=false}
 }
 $('refresh').addEventListener('click',load);$('statusFilter').addEventListener('change',load);$('search').addEventListener('keydown',function(e){if(e.key==='Enter')load()});$('cancelDecision').addEventListener('click',closeDecision);$('confirmDecision').addEventListener('click',confirmDecision);$('decisionBackdrop').addEventListener('click',function(e){if(e.target===this)closeDecision()});
-state.session=readSession();if(!state.session){$('gateText').textContent='Entre no Portal do Produtor com uma conta administradora antes de abrir esta página.'}else load();
+const previa=$('ctPreviaMaster'), previaForm=$('ctPreviaForm'), previaOut=$('ctPreviaResposta'),
+  previaStatus=$('ctPreviaStatus'), previaBtn=$('ctPreviaAbrir');
+let previaSeq=0;
+const idOferta=/^[A-Za-z0-9][A-Za-z0-9_-]{1,179}$/;
+function ctPreviaLimpar(){
+  ++previaSeq;
+  previaOut.value='';previaOut.classList.add('hidden');
+  previaStatus.textContent='';previaBtn.disabled=false;previaForm.removeAttribute('aria-busy');
+}
+function ctMasterSessaoMudou(){
+  ctPreviaLimpar();state.session=null;state.selected=null;state.list=[];
+  $('list').replaceChildren();$('detail').replaceChildren();
+  previaForm.reset();previa.classList.add('hidden');
+  $('gateRetry').classList.add('hidden');
+  $('app').classList.add('hidden');$('gate').classList.remove('hidden');
+  $('gateText').textContent='Entre no Portal do Produtor com uma conta administradora e recarregue esta página.';
+}
+function ctPreviaRespostaSegura(r, ids){
+  const [eventoId,tipoId,loteId]=ids;
+  const obj=r?.grade, tipos=['camisa','abada'];
+  const texto=(v,n)=>typeof v==='string'&&v.length>0&&v.length<=n;
+  if(r?.sucesso!==true||r.modo!=='MASTER_SOMENTE_LEITURA_V1'||r.eventoId!==eventoId||
+     r.compraHabilitada!==false||r.vendasAbertas!==false||r.tipo?.id!==tipoId||r.lote?.id!==loteId||
+     !texto(r.tipo.nome,240)||!texto(r.lote.nome,240)||
+     !Number.isSafeInteger(r.lote.precoBaseCentavos)||r.lote.precoBaseCentavos<0||
+     !texto(obj?.revisao,250)||typeof obj.obrigatoria!=='boolean'||!Array.isArray(obj.tamanhos)||
+     obj.tamanhos.length>12||
+     (obj.obrigatoria ? !tipos.includes(obj.tipoVestuario)||obj.tamanhos.length===0
+       : obj.tipoVestuario!==''||obj.tamanhos.length!==0))
+    throw new Error('CT_PREVIA_RESPOSTA_INVALIDA');
+  const vistos=new Set();
+  const tamanhos=obj.tamanhos.map(({tamanho,limite})=>{
+    if(typeof tamanho!=='string'||!/^[A-Z0-9][A-Z0-9_-]{0,11}$/.test(tamanho)||vistos.has(tamanho)||
+       (limite!==null&&(!Number.isSafeInteger(limite)||limite<0||limite>100000000)))
+      throw new Error('CT_PREVIA_RESPOSTA_INVALIDA');
+    vistos.add(tamanho);
+    return {tamanho,limite};
+  });
+  return {sucesso:true,modo:r.modo,eventoId,compraHabilitada:false,vendasAbertas:false,
+    tipo:{id:tipoId,nome:r.tipo.nome},lote:{id:loteId,nome:r.lote.nome,precoBaseCentavos:r.lote.precoBaseCentavos},
+    grade:{revisao:obj.revisao,obrigatoria:obj.obrigatoria,tipoVestuario:obj.tipoVestuario,tamanhos}};
+}
+previaForm.addEventListener('input',ctPreviaLimpar);
+previaForm.addEventListener('submit',async function(e){
+  e.preventDefault();
+  const token=state.session?.token;
+  if(!token||readSession()?.token!==token){ctMasterSessaoMudou();return;}
+  if(previaBtn.disabled)return;
+  const ids=['ctPreviaEvento','ctPreviaTipo','ctPreviaLote'].map(id=>$(id).value.trim());
+  ctPreviaLimpar();const seq=previaSeq;
+  if(!ids[0].startsWith('EVT-')||!ids.every(v=>idOferta.test(v))){
+    previaStatus.textContent='Confira os códigos do evento, tipo de ingresso e lote.';return;
+  }
+  const atual=()=>previaSeq===seq&&state.session?.token===token&&readSession()?.token===token&&!document.hidden;
+  previaBtn.disabled=true;previaForm.setAttribute('aria-busy','true');
+  previaStatus.textContent='Consultando oferta e grade na versão ativa…';
+  try {
+    const out=await rpc('ctMasterPreviaOfertaLeituraPROD',[token,...ids]);
+    if(!atual())return;
+    const segura=ctPreviaRespostaSegura(out,ids);
+    previaOut.value=JSON.stringify(segura,null,2);previaOut.classList.remove('hidden');
+    previaStatus.textContent='Leitura concluída. Compra desabilitada; o valor retornado é o preço-base, sem taxa. Copie a resposta abaixo.';
+  } catch(err) {
+    if(!atual())return;
+    const code=String(err?.message||'').match(/^CT_PREVIA_[A-Z_]{3,50}$/)?.[0];
+    previaStatus.textContent=err?.code==='CT_MASTER_TIMEOUT'
+      ? 'A prévia não respondeu. Tente novamente.'
+      : 'A prévia não pôde ser confirmada. Confira seu acesso, os códigos e se as vendas estão pausadas.'+(code?' ('+code+')':'');
+  } finally {
+    if(atual()){previaBtn.disabled=false;previaForm.removeAttribute('aria-busy');}
+  }
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)ctPreviaLimpar();});
+window.addEventListener('pagehide',ctPreviaLimpar);
+window.addEventListener('storage',e=>{
+  if((!e.key||e.key===STORAGE)&&readSession()?.token!==state.session?.token)ctMasterSessaoMudou();
+});
+$('gateRetry').addEventListener('click',load);
+state.session=readSession();
+if(!state.session)ctMasterSessaoMudou();
+else {
+  previa.classList.remove('hidden');$('gateRetry').classList.remove('hidden');load();
+}
 }());
 </script>
 </body>
