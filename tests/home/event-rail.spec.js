@@ -37,7 +37,8 @@ for(const width of [320,412,1440]) for(const theme of ['light','dark']) for(cons
       for(const field of ['nome','local','cidade','uf','data','horario']) await expect(card).toContainText(row[field]);
       await expect(card.locator('.btn-primary')).toHaveAttribute('href','/checkout/?evento='+row.id);
       await expect(card.locator('.catalog-title a')).toHaveAttribute('href','/evento/?evento='+row.id);
-      expect(await card.locator('.catalog-photo img').evaluate(img=>getComputedStyle(img).objectFit)).toBe('contain');
+      await expect(card.locator('.catalog-photo img')).toHaveCSS('object-fit', 'cover');
+        await expect(card.locator('.catalog-photo')).toHaveCSS('aspect-ratio', '4 / 5');
       if(count>1 && i<count-1) await page.locator('#event-rail-next').click();
     }
     expect(await page.evaluate(()=>document.documentElement.scrollHeight)).toBe(initialHeight);

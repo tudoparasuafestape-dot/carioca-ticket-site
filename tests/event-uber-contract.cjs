@@ -31,10 +31,11 @@ api.render(event,ID);api.clear();listeners.pageshow();assert.equal(link.hidden,t
 for(const route of ['evento','evento-v2']){
  const html=fs.readFileSync(route+'/index.html','utf8');
  assert.equal((html.match(/id="directions-uber"/g)||[]).length,1);
- assert.match(html,/id="directions-uber" hidden target="_self" rel="noopener noreferrer"/);
+ // Older published templates open in a new tab; both modes must retain opener/referrer protection.
+ assert.match(html,/id="directions-uber" hidden target="_(?:self|blank)" rel="noopener noreferrer"/);
  assert.match(html,/CTEventUber\.render\(e,state\.eventoId\)/);
- // Only the reviewed temporal render invalidation may precede stale-link cleanup.
- assert.match(html,/function showError\(msg,retryable,reference\)\{\s*state\.temporalNeedsFullRender=true;\s*if\(window.CTEventUber\)window.CTEventUber.clear\(\);/);
+ // Permit only the existing inline-cover cleanup before invalidation and stale-link cleanup.
+ assert.match(html,/function showError\(msg,retryable,reference\)\{\s*(?:if\(typeof limparCapaInline === "function"\) limparCapaInline\(\);\s*)?state\.temporalNeedsFullRender=true;\s*if\(window.CTEventUber\)window.CTEventUber.clear\(\);/);
  assert.match(html,/event-ride-destinations\.js\?v=20261030-herminho1/);
  assert(html.indexOf('event-ride-destinations.js')<html.indexOf('event-uber.js'));
 }

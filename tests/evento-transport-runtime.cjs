@@ -45,6 +45,9 @@ async function isolated(routeName, run, {analytics=false, submitThrows=false, ev
       return route.fulfill({contentType:'text/html; charset=utf-8',body:bridgeReplies.get(request.url())});
     if(request.method()==='GET' && u.origin===pageOrigin && u.pathname==='/assets/public-catalog-clock.js' && u.search==='?v=20261021-eligibility-exclusive1')
       return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(root,'assets/public-catalog-clock.js'),'utf8')});
+    // Serve the real synchronous cover dependency; leave other unmatched traffic blocked.
+    if (request.method()==='GET' && u.origin===pageOrigin && u.pathname==='/assets/ct-cover-inline.js')
+      return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(root,'assets/ct-cover-inline.js'),'utf8')});
     if(i18n && request.method()==='GET' && u.origin===pageOrigin && ['/assets/public-i18n.js','/assets/event-i18n.js'].includes(u.pathname))
       return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(root,u.pathname),'utf8')});
     if(request.method()==='GET' && u.origin===host && u.pathname==='/blank-test')
