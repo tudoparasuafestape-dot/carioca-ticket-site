@@ -256,7 +256,7 @@
   <link rel="stylesheet" href="/assets/event-accessibility.css?v=20261009-visibility">
   <link rel="stylesheet" href="/assets/event-directions.css?v=20261009-1">
   <link rel="stylesheet" href="/assets/event-i18n.css?v=20261009-1">
-  <script src="/assets/event-directions.js?v=20261030-auto1"></script>
+  <script src="/assets/event-directions.js?v=20261030-auto1&amp;rev=contrato-publico-v1"></script>
   <link rel="stylesheet" href="/assets/event-uber.css?v=20261010-5">
   <script src="/assets/event-ride-destinations.js?v=20261030-herminho1"></script>
   <script src="/assets/event-uber.js?v=20261030-pin1"></script>
@@ -686,6 +686,31 @@
         return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
       }
 
+      function ctEditorialURLAtual(){
+        var d=state.data;
+        if(d?.editorial?.versao!==1||d.editorial.compartilhavel!==true||!eventLease?.isFresh()||
+            d.evento?.id!==state.eventoId||!/^EVT-[A-Za-z0-9_-]{2,215}$/.test(state.eventoId))return '';
+        return window.location.origin+'/evento/?evento='+encodeURIComponent(state.eventoId);
+      }
+      function ctEditorialCopiarAgora(){
+        var url=ctEditorialURLAtual();
+        if(!url){mostrarShareToast('Atualize a ficha antes de copiar o link.');return;}
+        function selecionar(){
+          if(ctEditorialURLAtual()!==url)return;
+          var field=$('ctEditorialLinkManual');
+          if(!field){
+            field=document.createElement('input');field.id='ctEditorialLinkManual';field.type='url';
+            field.readOnly=true;field.setAttribute('aria-label','Link do evento para copiar');
+            $('copyLinkAction').insertAdjacentElement('afterend',field);
+          }
+          field.value=url;field.hidden=false;field.focus();field.select();
+          mostrarShareToast('Selecione e copie o endereço exibido.');
+        }
+        if(!navigator.clipboard||typeof navigator.clipboard.writeText!=='function'){selecionar();return;}
+        navigator.clipboard.writeText(url).then(function(){
+          fecharMenuCompartilhamento();mostrarShareToast('Link do evento copiado!');
+        },selecionar);
+      }
       function linkCanonicoEvento(){
         var base=window.location.origin+window.location.pathname;
         return base+'?evento='+encodeURIComponent(state.eventoId);
@@ -808,14 +833,15 @@
       function configurarCompartilhamento(){
         var shareEvent=state.data&&state.data.evento;
         if(shareEvent&&window.CTAdvanceSales&&window.CTAdvanceSales.closed(state.eventoId))shareEvent=Object.assign({},shareEvent,{nome:shareEvent.nome+' — Evento encerrado'});
-        if(window.CTPublicShare)window.CTPublicShare.eventWhatsApp($('shareWhatsAppAction'),shareEvent,state.eventoId,fecharMenuCompartilhamento,usaCapaInline(state.data)?resolverCompartilhamentoDoEvento:null);
-        var url=linkCanonicoEvento();
+        if(window.CTPublicShare)window.CTPublicShare.eventWhatsApp($('shareWhatsAppAction'),shareEvent,state.eventoId,fecharMenuCompartilhamento,(usaCapaInline(state.data)||state.data?.editorial?.versao===1)?resolverCompartilhamentoDoEvento:null);
+        var url=state.data?.editorial?.versao===1?ctEditorialURLAtual():linkCanonicoEvento();
 
         ['shareHero','shareMobile'].forEach(function(id){
           var btn=$(id);
           if(!btn)return;
           btn.dataset.shareUrl=url;
           btn.onclick=abrirMenuCompartilhamento;
+          btn.hidden=state.data?.editorial?.versao===1&&state.data.editorial.compartilhavel!==true;
         });
 
         var nativeAction=$('shareNativeAction');
@@ -826,10 +852,13 @@
         if(nativeAction){
           nativeAction.dataset.shareUrl=url;
           nativeAction.onclick=compartilharNativo;
+          nativeAction.hidden=state.data?.editorial?.versao===1&&state.data.editorial.compartilhavel!==true;
         }
         if(copyAction){
           copyAction.dataset.shareUrl=url;
-          copyAction.onclick=copiarLinkDireto;
+          copyAction.onclick=state.data?.editorial?.versao===1?ctEditorialCopiarAgora:copiarLinkDireto;
+          copyAction.hidden=state.data?.editorial?.versao===1&&state.data.editorial.compartilhavel!==true;
+          var manual=$('ctEditorialLinkManual');if(manual){manual.hidden=true;manual.value='';}
         }
         if(closeAction)closeAction.onclick=fecharMenuCompartilhamento;
         if(backdrop)backdrop.onclick=fecharMenuCompartilhamento;
@@ -860,12 +889,13 @@
         var e=res.evento||{};
         var v=res.visual||{};
 
-        display('eventName',e.nome,'Evento');
-        display('fallbackEventName',e.nome,'Evento');
-        display('fallbackEventHighlight',v.destaque,'Ingresso oficial e compra segura');
+        var malokasTexto=state.eventoId==='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC'&&e.id===state.eventoId;
+        display('eventName',(malokasTexto?'Bloco dos Malokas Ano 5':e.nome),'Evento');
+        display('fallbackEventName',(malokasTexto?'Bloco dos Malokas Ano 5':e.nome),'Evento');
+        display('fallbackEventHighlight',v.destaque,res?.editorial?.versao===1?'Vendas em breve':'Ingresso oficial e compra segura');
         display('shortDescription',v.descricaoCurta,'Garanta seu ingresso pela Carioca Ticket.');
         display('dateTime',[e.data,e.horario].filter(Boolean).join(' · '),'A confirmar');
-        display('venue',[e.local,e.endereco].filter(Boolean).join(' · '),'A confirmar');
+        display('venue',[e.local,(malokasTexto?'Rua João Fragoso de Medeiros':e.endereco)].filter(Boolean).join(' · '),'A confirmar');
         display('city',[e.cidade,e.uf].filter(Boolean).join(' / '),'A confirmar');
         // Language-only updates must not recreate a loaded map or reset direction state.
         // These components translate themselves via ct:public-language.
@@ -880,7 +910,7 @@
         if(genresElement){genresElement.textContent=selectedGenres.join(' · ');genresElement.hidden=!selectedGenres.length;}
         display('highlight',v.destaque,'Uma experiência para viver.');
         display('longDescription',v.descricaoCompleta||v.descricaoCurta,'Confira as informações do evento e garanta seu ingresso.');
-        display('notes',v.observacoes,'Apresente o QR Code do ingresso digital na entrada.');
+        display('notes',v.observacoes,res?.editorial?.versao===1?'Vendas em breve.':'Apresente o QR Code do ingresso digital na entrada.');
 
 
         configurarMidiaPrincipal(v);
@@ -900,15 +930,17 @@
         $('app').classList.remove('hidden');
         $('mobileBuy').classList.remove('hidden');
         state.temporalInitialRendered=true;state.temporalNeedsFullRender=false;
+        if(res?.editorial?.versao===1&&!eventLease?.isFresh())staleEventOffer();
       }
 
 
       function refreshEventLocation(res){
         try{
           var before=state.data&&state.data.evento||{}, next=res.evento||{};
-          if(!refreshEventLocation.failed&&['id','local','endereco','cidade','uf'].every(function(key){return before[key]===next[key];}))return;
+          if(!refreshEventLocation.failed&&['id','local','endereco','cidade','uf'].every(function(key){return before[key]===next[key];})&&JSON.stringify(before.dropoff||null)===JSON.stringify(next.dropoff||null))return;
           // Only an accepted fresh public response can update the canonical destination.
-          display('venue',[next.local,next.endereco].filter(Boolean).join(' · '),'A confirmar');
+          var malokasTexto=state.eventoId==='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC'&&next.id===state.eventoId;
+          display('venue',[next.local,(malokasTexto?'Rua João Fragoso de Medeiros':next.endereco)].filter(Boolean).join(' · '),'A confirmar');
           display('city',[next.cidade,next.uf].filter(Boolean).join(' / '),'A confirmar');
           if(window.CTEventDirections)window.CTEventDirections.render(next);
           if(window.CTEventUber)window.CTEventUber.render(next,state.eventoId);
@@ -929,6 +961,16 @@
       }
 
       function renderCommercial(res){
+        if(res?.editorial?.versao===1){
+          state.data=res;
+          display('startingPrice','Vendas em breve','Vendas em breve');
+          ['buyHero','buySide','buyMobile','buyClosing'].forEach(function(id){
+            var x=$(id);if(!x)return;x.removeAttribute('href');x.removeAttribute('data-public-i18n');
+            x.setAttribute('aria-disabled','true');x.textContent='Vendas em breve';
+          });
+          $('tickets').replaceChildren(document.createTextNode('Vendas em breve.'));
+          return;
+        }
         refreshEventLocation(res);
         state.data=res;
         // Exceção temporária e isolada: o catálogo comercial já validado pelo checkout
@@ -944,8 +986,8 @@
           });
           if(menorPrecoCatalogo!==null)precoInicial=money(menorPrecoCatalogo);
         }
-        // O ingresso exibido é o valor-base; a taxa é calculada pelo backend no checkout.
-        if(state.eventoId==='EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A'&&precoInicial){
+        var avisoTaxaLegado=state.eventoId==='EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A';
+        if(avisoTaxaLegado&&precoInicial){
           precoInicial=String(precoInicial)+' + taxas';
         }
         display('startingPrice',precoInicial,'Consulte');
@@ -967,7 +1009,7 @@
             if(menor===null||p<menor)menor=p;
           });
           var lots=(t.lotes||[]).map(function(l){
-            var avisoTaxa=state.eventoId==='EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A'?' + taxas':'';
+            var avisoTaxa=avisoTaxaLegado?' + taxas':'';
             return '<span class="lot" lang="pt-BR">'+esc(l.nome)+' · '+esc(l.preco)+avisoTaxa+'</span>';
           }).join('');
           tickets.push(
@@ -1030,7 +1072,7 @@
             .ctEventoCapaInlineV2(eventoId,somenteStatus===true);
         });
       }
-      var capaInline=window.CTCoverInline.criarCapaInline({
+      var capaInline=window.CTCoverInline?.criarCapaInline?.({
         ler:function(id){return criarLeituraCapaInline(id,false);},
         conferir:function(id){return criarLeituraCapaInline(id,true);},
         visivel:function(){return document.visibilityState!=='hidden'&&(!eventLease||eventLease.isFresh());},
@@ -1051,8 +1093,9 @@
         liberar:function(url){URL.revokeObjectURL(url);}
       });
       function usaCapaInline(data){return !!data&&data.capaInlineV2===true;}
-      function limparCapaInline(){capaInline.limpar();}
+      function limparCapaInline(){capaInline?.limpar();}
       async function resolverCompartilhamentoDoEvento(){
+        if(state.data?.editorial?.versao===1)return ctEditorialURLAtual()||'https://cariocaticket.com.br/';
         if(usaCapaInline(state.data)){
           return await capaInline.compartilhar(state.eventoId)||'https://cariocaticket.com.br/';
         }
@@ -1063,7 +1106,7 @@
         var imagem=$('coverImage');
         window.CTEventCoverFocus?.aplicar(imagem,v?.focoCapa);
         var fallback=$('coverFallback');
-        var imagemUrl=usaCapaInline(state.data)?'':String(
+        var imagemUrl=String(
           v.capaUrl||
           v.posterUrl||
           ''
@@ -1140,6 +1183,12 @@
           !(window.CTAdvanceSales&&window.CTAdvanceSales.closed(state.eventoId));
       }
       function staleEventOffer(){
+        if(state.data?.editorial?.versao===1){
+          var manual=$('ctEditorialLinkManual');if(manual){manual.hidden=true;manual.value='';}
+          fecharMenuCompartilhamento();limparCapaInline();
+          $('app').classList.add('hidden');$('mobileBuy').classList.add('hidden');
+          state.temporalNeedsFullRender=true;
+        }
         // O encerramento explícito continua sendo a prioridade absoluta.
         if(state.temporalInitialRendered&&window.CTAdvanceSales&&window.CTAdvanceSales.closed(state.eventoId)){
           ['buyHero','buySide','buyMobile','buyClosing'].forEach(function(id){
@@ -1300,7 +1349,7 @@
               try{
                 if(availabilityOnly&&!firstRender&&!state.temporalNeedsFullRender&&usaCapaInline(state.data)===usaCapaInline(res))renderCommercial(res);
                 else render(res);
-                if(usaCapaInline(res))capaInline.atualizar(state.eventoId).catch(limparCapaInline);else limparCapaInline();
+                if(usaCapaInline(res))capaInline?.atualizar(state.eventoId).catch(limparCapaInline);else limparCapaInline();
               }catch(error){
                 if(eventLease)eventLease.invalidate('render-failed');
                 if(availabilityOnly)eventTemporalFailure();
