@@ -20,7 +20,7 @@ function remove(){
 function politicaMaloteMaster(texto,agora){
  try{
   const e=JSON.parse(texto),m=JSON.parse(e.raw);
-  if(m?.type==='CT_MALOTE_PEDIDO_V1'&&['ler_contexto_recibo','registrar_recibo','confirmar_recibo'].includes(m.op)&&
+  if(m?.type==='CT_MALOTE_PEDIDO_V1'&&['ler_contexto_recibo','registrar_recibo','confirmar_recibo','ensaiar_abertura'].includes(m.op)&&
      /^[a-f0-9]{64}$/.test(e.mac||'')&&Number.isSafeInteger(m.validUntil)){
    const restante=m.validUntil-agora;
    if(restante<=1500||restante>300000)throw Error('MALOTE_VENCIDO_OU_INVALIDO');
