@@ -183,9 +183,7 @@
       border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.055);color:#fff;font-weight:900;cursor:pointer;text-align:left
     }
     #event-genres[hidden]{display:none}
-    #ct-purchase-note{display:none}
-    #app:has(#buyHero:is([href^="/checkout/"],[href^="/checkout-v2/"])) #ct-purchase-note{display:block}
-    #shortDescription[data-ct-purchase-duplicate]{display:none}
+    #shortDescription[hidden]{display:none}
     .share-option[hidden]{display:none}
     a.share-option{text-decoration:none}
     .share-option:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
@@ -652,6 +650,11 @@
       var tr=function(source,values){return window.CTEventI18n ? window.CTEventI18n.text(source,values) : source;};
       var locale=function(){return window.CTPublicI18n ? window.CTPublicI18n.getLocale() : 'pt-BR';};
       var errorSource='';
+      function withoutPurchaseNote(value) {
+        return (typeof value === 'string' ? value : '')
+          .replace(/(?<![\p{L}\p{N}_])Garanta\s+seu\s+ingresso\s+com\s+segurança\s+pela\s+Carioca\s+Ticket(?![\p{L}\p{N}_])[.!?…]*/giu, '')
+          .trim();
+      }
       function display(id,value,fallback){
         var node=$(id);
         node.textContent=value||tr(fallback);
@@ -882,11 +885,9 @@
         display('eventName',(malokasTexto?'Bloco dos Malokas Ano 5':e.nome),'Evento');
         display('fallbackEventName',(malokasTexto?'Bloco dos Malokas Ano 5':e.nome),'Evento');
         display('fallbackEventHighlight',v.destaque,res?.editorial?.versao===1?'Vendas em breve':'Ingresso oficial e compra segura');
-        var descricaoCurta=String(v.descricaoCurta||'').trim();
-        var fraseCompra=$('ct-purchase-note').textContent.trim();
-        $('shortDescription').toggleAttribute('data-ct-purchase-duplicate',
-          descricaoCurta.replace(/[.!?]+$/, '')===fraseCompra.slice(0,-1));
-        display('shortDescription',v.descricaoCurta,'Garanta seu ingresso pela Carioca Ticket.');
+        var descricaoCurta=withoutPurchaseNote(v.descricaoCurta);
+        $('shortDescription').hidden=!descricaoCurta;
+        display('shortDescription',descricaoCurta,'');
         display('dateTime',[e.data,e.horario].filter(Boolean).join(' · '),'A confirmar');
         display('venue',(window.CTEventDirections?.venueLabel?.(e.local,malokasTexto?'Rua João Fragoso de Medeiros':e.endereco)??[e.local,e.endereco].filter(Boolean).join(' · ')),'A confirmar');
         display('city',[e.cidade,e.uf].filter(Boolean).join(' / '),'A confirmar');
@@ -902,7 +903,7 @@
         var genresElement=document.getElementById('event-genres'),selectedGenres=window.CTTaxonomia ? CTTaxonomia.list(v) : [];
         if(genresElement){genresElement.textContent=selectedGenres.join(' · ');genresElement.hidden=!selectedGenres.length;}
         display('highlight',v.destaque,'Uma experiência para viver.');
-        display('longDescription',v.descricaoCompleta||v.descricaoCurta,'Confira as informações do evento e garanta seu ingresso.');
+        display('longDescription',withoutPurchaseNote(v.descricaoCompleta)||descricaoCurta,'Confira as informações do evento e garanta seu ingresso.');
         display('notes',v.observacoes,res?.editorial?.versao===1?'Vendas em breve.':'Apresente o QR Code do ingresso digital na entrada.');
 
 
@@ -1018,7 +1019,7 @@
             node.removeAttribute('data-public-i18n');node.lang='pt-BR';node.textContent=value;
           }
           endedText($('startingPrice').previousElementSibling,'Status do evento');
-          $('shortDescription').removeAttribute('data-ct-purchase-duplicate');
+          $('shortDescription').hidden=false;
           endedText($('shortDescription'),'Evento encerrado em 11/10/2026.');
           endedText($('fallbackEventHighlight'),'Evento encerrado');
           endedText($('longDescription'),'A edição de 11/10/2026 da Roda de Samba Estilo Carioca foi encerrada. Esta página mantém informações de referência do evento.');
