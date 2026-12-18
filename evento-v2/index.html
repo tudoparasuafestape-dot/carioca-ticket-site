@@ -961,6 +961,16 @@
         }
       }
 
+      function precoInicialDosLotes(res){
+        // Show the price from the saleable lot returned in this same offer.
+        // Do not reuse a textual summary that may refer to another lot.
+        var menor=null;
+        (res.tipos||[]).forEach(function(t){(t.lotes||[]).forEach(function(l){
+          var p=l.precoNumero;
+          if(typeof p==='number'&&Number.isFinite(p)&&p>=0&&(menor===null||p<menor))menor=p;
+        });});
+        return menor===null?'':money(menor).replace(/\u00a0/g,' ');
+      }
       function renderCommercial(res){
         if(res?.editorial?.versao===1){
           state.data=res;
@@ -974,19 +984,7 @@
         }
         refreshEventLocation(res);
         state.data=res;
-        // Exceção temporária e isolada: o catálogo comercial já validado pelo checkout
-        // não informa menorPreco, mas fornece os lotes e seus preços oficiais.
-        var precoInicial=res.menorPreco;
-        if(state.eventoId==='EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A'&&!precoInicial){
-          var menorPrecoCatalogo=null;
-          (res.tipos||[]).forEach(function(tipo){
-            (tipo.lotes||[]).forEach(function(lote){
-              var preco=Number(lote.precoNumero);
-              if(Number.isFinite(preco)&&preco>=0&&(menorPrecoCatalogo===null||preco<menorPrecoCatalogo))menorPrecoCatalogo=preco;
-            });
-          });
-          if(menorPrecoCatalogo!==null)precoInicial=money(menorPrecoCatalogo);
-        }
+        var precoInicial=precoInicialDosLotes(res);
         var avisoTaxaLegado=state.eventoId==='EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A';
         if(avisoTaxaLegado&&precoInicial){
           precoInicial=String(precoInicial)+' + taxas';
@@ -1219,9 +1217,9 @@
           eventRetry.hidden=true;
           return;
         }
-        $('startingPrice').textContent=tr('Consulte');
-        $('tickets').textContent=tr('Consulte');
-        eventNotice.textContent=tr('Consulte');
+        $('startingPrice').textContent='—';
+        $('tickets').textContent='';
+        eventNotice.textContent=tr('Validando disponibilidade e lotes.');
       }
       function eventTemporalFailure(){
         if(typeof limparCapaInline === "function") limparCapaInline();
@@ -1251,7 +1249,10 @@
         if(eventRefreshWanted){eventRefreshWanted=false;scheduleEventRefresh();}
       }
       var herminhoOfferSuspended=false;
+      var eventOfferWasSuspended=false;
       function suspendEventOffer(){
+        if(eventOfferWasSuspended)return;
+        eventOfferWasSuspended=true;
         if(typeof limparCapaInline === "function") limparCapaInline();
         if(state.eventoId==='EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A'){
           if(herminhoOfferSuspended)return;
@@ -1261,36 +1262,21 @@
         if(state.eventoId)staleEventOffer();
       }
       function resumeEventOffer(){
-        if(document.visibilityState==='hidden')return;
-        if(state.eventoId==='EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A'){
-          var precisaRetomar=herminhoOfferSuspended||!eventLease||!eventLease.isFresh();
-          herminhoOfferSuspended=false;
-          if(precisaRetomar&&state.eventoId)scheduleEventRefresh();
-          return;
-        }
-        suspendEventOffer();
-        if(state.eventoId)scheduleEventRefresh();
+        if(document.visibilityState==='hidden'||!state.eventoId)return;
+        if(!eventOfferWasSuspended&&(loadRunning||eventLease?.isFresh()))return;
+        eventOfferWasSuspended=false;
+        herminhoOfferSuspended=false;
+        scheduleEventRefresh();
       }
       window.addEventListener('pagehide',suspendEventOffer);
-      function refreshEventOnFocus(){
-        // Browser chrome and dialog interactions can focus a still-visible page.
-        // Keep its current official lease; real background/restore still revokes it.
-        var loaded=state.data;
-        if(document.visibilityState==='visible'&&state.temporalInitialRendered&&
-           loaded?.sucesso===true&&loaded.evento?.id===state.eventoId&&!loaded.editorial&&
-           (loaded.tipos||[]).some(function(t){return (t.lotes||[]).length>0;})&&
-           eventLease&&eventLease.isFresh())return;
-        resumeEventOffer();
-      }
-      window.addEventListener('focus',refreshEventOnFocus);
-      window.addEventListener('pageshow',function(event){if(event.persisted)resumeEventOffer();});
+      window.addEventListener('focus',resumeEventOffer);
+      window.addEventListener('pageshow',function(event){
+        if(event.persisted){suspendEventOffer();resumeEventOffer();}
+      });
       window.addEventListener('online',resumeEventOffer);
       document.addEventListener('visibilitychange',function(){
-        if(state.eventoId==='EVT-07112026-TBT-DO-ASTRO-ANIVERSARIO-DE-HERMINHO-F103E26A'&&document.visibilityState==='hidden'){
-          suspendEventOffer();
-        }else{
-          resumeEventOffer();
-        }
+        if(document.visibilityState==='hidden')suspendEventOffer();
+        else resumeEventOffer();
       });
 
       function load(availabilityOnly){
