@@ -1,0 +1,95 @@
+name: CT - Publicar somente correção de oferta nas fichas
+on:
+  pull_request:
+    paths:
+      - 'evento/index.html'
+      - 'evento-v2/index.html'
+      - 'tests/event-offer-lifecycle.cjs'
+  workflow_dispatch:
+    inputs:
+      main_revisado:
+        description: SHA exato do merge de publicação seletiva
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+  pages: read
+concurrency:
+  group: ct-pages-production
+  cancel-in-progress: false
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validar ciclo da oferta e preço do lote sem rede comercial
+        run: node --test tests/event-offer-lifecycle.cjs
+  inspect:
+    needs: regression
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'tudoparasuafestape-dot/carioca-ticket-site' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirmar SHA exato antes de ler as permissões de Pages
+        env:
+          CT_MAIN_REVISADO: ${{ inputs.main_revisado }}
+        run: test "$GITHUB_SHA" = "$CT_MAIN_REVISADO"
+      - name: Seal and revalidate the exact published baseline
+        env:
+          CT_MAIN_REVISADO: ${{ inputs.main_revisado }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 release/ficha-oferta/guard.py prepare "$RUNNER_TEMP/artifact.tar"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+  publish:
+    needs: inspect
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/ficha-oferta
+      - name: Recheck baseline and exact uploaded TAR
+        env:
+          CT_MAIN_REVISADO: ${{ inputs.main_revisado }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release/ficha-oferta/guard.py recheck "$RUNNER_TEMP/ficha-oferta/artifact.tar"
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+        with:
+          artifact_name: github-pages
+      - name: Check the published bytes
+        env:
+          CT_MAIN_REVISADO: ${{ inputs.main_revisado }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release/ficha-oferta/guard.py post
+
