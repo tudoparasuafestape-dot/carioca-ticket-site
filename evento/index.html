@@ -1173,7 +1173,13 @@
         if(document.visibilityState!=='hidden'&&state.eventoId)scheduleEventRefresh();
       }
       window.addEventListener('pagehide',suspendEventOffer);
-      window.addEventListener('focus',resumeEventOffer);
+      function refreshEventOnFocus(){
+        // Browser chrome and dialog interactions can focus a still-visible page.
+        // Keep its current official lease; real background/restore still revokes it.
+        if(document.visibilityState==='visible'&&eventLease&&eventLease.isFresh())return;
+        resumeEventOffer();
+      }
+      window.addEventListener('focus',refreshEventOnFocus);
       window.addEventListener('pageshow',function(event){if(event.persisted)resumeEventOffer();});
       window.addEventListener('online',resumeEventOffer);
       document.addEventListener('visibilitychange',resumeEventOffer);
