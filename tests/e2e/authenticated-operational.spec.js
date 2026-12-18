@@ -168,8 +168,11 @@ function painelFixture() {
     sucesso: true,
     autenticado: true,
     autorizado: true,
+    produtorId: 'PROD-E2E',
+    eventoId: EVENT_ID,
     painel: {
       evento: {
+        id: EVENT_ID,
         nome: 'Roda de Samba Estilo Carioca',
         data: '11/10/2026',
         horario: '15h às 22h',

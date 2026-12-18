@@ -4709,6 +4709,9 @@ function ctTpsfAtualizarCarteira(){
 function ctTpsfCarteiraSegura(){try{ctTpsfAtualizarCarteira();}catch(_){ctTpsfOcultar();}}
 
 function preencherEventos(){
+ctPainelSequencia++;
+el.dashboard.classList.add('hidden');
+definirLoading(false);
 ctFinLimpar(true);
 ctTpsfCarteiraSegura();
 
@@ -4826,7 +4829,12 @@ o
 
 }
 
+var ctPainelSequencia=0;
+
 function trocarEvento(){
+ctPainelSequencia++;
+el.dashboard.classList.add('hidden');
+definirLoading(false);
 ctFinLimpar(true);
 
 if(
@@ -4900,6 +4908,10 @@ return;
 }
 
 var ctFinPainelReq=ctFinSelecionado();
+var painelSequencia=++ctPainelSequencia;
+function painelAtual(){
+  return painelSequencia===ctPainelSequencia && ctFinMesmo(ctFinPainelReq,ctFinSelecionado());
+}
 limparMensagem(
 el.portalMessage
 );
@@ -4917,6 +4929,7 @@ true,
 google.script.run
 .withSuccessHandler(
 function(r){
+if(!painelAtual())return;
 
 if(
 show
@@ -4951,7 +4964,7 @@ r.autorizado !==
 true
 ){
 
-if(ctFinMesmo(ctFinPainelReq,ctFinSelecionado()))ctFinLimpar(true);
+ctFinLimpar(true);
 el.dashboard
 .classList
 .add(
@@ -4983,7 +4996,12 @@ r.mensagem ||
 return;
 }
 
-if(!ctFinMesmo(ctFinPainelReq,ctFinSelecionado()))return;
+if(!r.painel.evento || String(r.painel.evento.id||'')!==String(ctFinPainelReq.eventoId)){
+  el.dashboard.classList.add('hidden');
+  ctFinLimpar(true);
+  mostrarMensagem(el.portalMessage,'Não foi possível confirmar os dados do evento selecionado. Atualize o painel.','error');
+  return;
+}
 renderizarPainel(
 r.painel
 );
@@ -4992,6 +5010,7 @@ ctFinAutorizarPainel(ctFinPainelReq);
 )
 .withFailureHandler(
 function(){
+if(!painelAtual())return;
 
 if(
 show
