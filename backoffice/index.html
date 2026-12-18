@@ -42,12 +42,12 @@ a{color:inherit}.hidden{display:none!important}.shell{width:min(1440px,calc(100%
     <nav class="nav">
       <a class="btn" href="/parceiro/admin/">Parceiros</a>
       <a class="btn" href="/cupons/admin/">Cupons</a>
-      <a id="producerRequestsLink" class="btn" href="/produtor/solicitacoes/">Produtores <span id="producerPendingBadge"></span></a>
-      <a id="payRequestsLink" class="btn" href="/backoffice/carioca-pay/">Carioca Pay <span id="payPendingBadge"></span></a>
+      <a id="producerRequestsLink" class="btn" href="/produtor/solicitacoes/">Produtores <span id="producerPendingBadge" aria-live="polite"></span></a>
+      <a id="payRequestsLink" class="btn" href="/backoffice/carioca-pay/">Carioca Pay <span id="payPendingBadge" aria-live="polite"></span></a>
       <a class="btn" href="/backoffice/carioca-pay/produtores/">Financeiro Produtores</a>
       <a class="btn" href="/backoffice/politicas-comerciais/">Políticas Comerciais</a>
       <a class="btn" href="/backoffice/modalidades/">Modalidades & Convites</a>
-      <a id="eventGovernanceLink" class="btn" href="/backoffice/eventos/">Governança Eventos <span id="eventGovernanceBadge"></span></a>
+      <a id="eventGovernanceLink" class="btn" href="/backoffice/eventos/">Governança Eventos <span id="eventGovernanceBadge" aria-live="polite"></span></a>
     </nav>
   </header>
 
@@ -217,25 +217,32 @@ function render(r){
   $('paymentMethods').innerHTML=methodTable(fin.vendasPorForma);
   $('sources').innerHTML=kvList(an.porOrigem);$('devices').innerHTML=kvList(an.porDispositivo);
 }
+var badgeSeq=0;
+function clearPendingBadges(){
+  ++badgeSeq;
+  ['producerPendingBadge','payPendingBadge','eventGovernanceBadge'].forEach(function(id){$(id).textContent='';});
+}
 async function loadPendingBadges(){
-  try{
-    var results=await Promise.all([
-      rpc('ctProdutorOnboardingAdminContarPendentesPROD',[String(state.session.token)]),
-      rpc('ctContaCariocaPayMasterContarPendentesPROD',[String(state.session.token)]),
-      rpc('ctEventoGovernancaMasterListarPROD',[String(state.session.token),{}])
-    ]);
-    var p=results[0]||{},f=results[1]||{},e=results[2]||{};
-    var produtores=Number(p.total||0);
-    var financeiro=Number(f.contagem&&f.contagem.abertas||0);
-    var eventos=Number(e.contagem&&e.contagem.pendentes||0);
-    $('producerPendingBadge').textContent=produtores>0?'('+produtores+')':'';
-    $('payPendingBadge').textContent=financeiro>0?'('+financeiro+')':'';
-    $('eventGovernanceBadge').textContent=eventos>0?'('+eventos+')':'';
-  }catch(_){
-    $('producerPendingBadge').textContent='';
-    $('payPendingBadge').textContent='';
-    $('eventGovernanceBadge').textContent='';
-  }
+  if(!state.session?.token||readSession()?.token!==state.session.token){clearPendingBadges();return;}
+  var token=state.session.token, seq=++badgeSeq;
+  var fontes=[
+    ['producerPendingBadge','ctProdutorOnboardingAdminContarPendentesPROD',[token],function(r){return r.total;}],
+    ['payPendingBadge','ctContaCariocaPayMasterContarPendentesPROD',[token],function(r){return r.contagem?.abertas;}],
+    ['eventGovernanceBadge','ctEventoGovernancaMasterListarPROD',[token,{}],function(r){return r.contagem?.pendentes;}]
+  ];
+  return Promise.all(fontes.map(async function(f){
+    var el=$(f[0]); el.textContent='(…)'; el.title='Consultando pendências';
+    try{
+      var r=await rpc(f[1],f[2]);
+      if(seq!==badgeSeq||readSession()?.token!==token||state.session?.token!==token)return;
+      var n=r?.sucesso===true&&r.autorizado===true?f[3](r):undefined;
+      if(!Number.isSafeInteger(n)||n<0)throw new Error('Contagem não confirmada');
+      el.textContent='('+n+')';
+      el.title=n+' pendentes';
+    }catch(_){
+      if(seq===badgeSeq&&readSession()?.token===token&&state.session?.token===token){el.textContent='(—)';el.title='Contagem indisponível';}
+    }
+  }));
 }
 
 async function load(filters){
@@ -251,6 +258,8 @@ async function load(filters){
 document.querySelectorAll('[data-preset]').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('[data-preset]').forEach(function(x){x.classList.remove('on')});b.classList.add('on');state.preset=String(b.dataset.preset||'7D');load({preset:state.preset})})});
 $('applyCustom').addEventListener('click',function(){document.querySelectorAll('[data-preset]').forEach(function(x){x.classList.remove('on')});load({inicio:$('dateStart').value,fim:$('dateEnd').value})});
 $('refresh').addEventListener('click',function(){var a=$('dateStart').value,b=$('dateEnd').value;if(a&&b)load({inicio:a,fim:b});else load({preset:state.preset})});
+window.addEventListener('storage',function(e){if(!e.key||e.key===STORAGE){if(readSession()?.token!==state.session?.token)clearPendingBadges();}});
+window.addEventListener('pageshow',function(e){if(e.persisted&&state.session)loadPendingBadges();});
 state.session=readSession();if(!state.session)deny('Entre no Portal do Produtor antes de abrir o Backoffice Master.');else load({preset:'7D'});
 }());
 </script>
