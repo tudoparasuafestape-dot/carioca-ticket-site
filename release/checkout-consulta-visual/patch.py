@@ -7,10 +7,16 @@ def patch(s):
     s=replace_once(s,title,'      <div data-ct-loading-cover hidden></div>\n'+title)
     mark='        function recoveryOrFailure(){'
     s=replace_once(s,mark,'''        // This is public art only. It never supplies an offer, a price, or purchase eligibility.
-        if(retryInitialPublic)window.CTCheckoutLoadingCover?.show(el.loading,state.eventId,function(){
-          return catalogLoading&&!el.loading.classList.contains('hidden')&&!state.temporalInitialRendered&&
-            !state.privateFlow&&!state.accessGrant&&!orderOwnsCheckout()&&!unknownPaymentAttempt();
-        });
+        if(retryInitialPublic){
+          var ctShowLoadingCover=function(){
+            window.CTCheckoutLoadingCover?.show(el.loading,state.eventId,function(){
+              return catalogLoading&&!el.loading.classList.contains('hidden')&&!state.temporalInitialRendered&&
+                !state.privateFlow&&!state.accessGrant&&!orderOwnsCheckout()&&!unknownPaymentAttempt();
+            });
+          };
+          if(window.CTCheckoutLoadingCover)ctShowLoadingCover();
+          else if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ctShowLoadingCover,{once:true});
+        }
 '''+mark)
     return s
 if __name__=='__main__':
