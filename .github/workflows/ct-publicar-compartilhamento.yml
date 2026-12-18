@@ -70,7 +70,7 @@ jobs:
       - name: Recheck baseline and exact uploaded TAR
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 release/compartilhamento-bsw/guard.py recheck "$RUNNER_TEMP/frase-unica/artifact.tar"
+        run: python3 release/compartilhamento-bsw/guard.py recheck "$RUNNER_TEMP/compartilhamento-bsw/artifact.tar"
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
         with:
