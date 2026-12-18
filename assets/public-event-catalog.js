@@ -92,12 +92,6 @@
       cover.appendChild(fallback);
       var sources = [...new Set([visual.capaUrl, visual.posterUrl, event.id === coverOfficial.id && !event.editorial ? coverOfficial.url : '']
         .map(imageUrl).filter(Boolean))];
-      var common=window.CTPublicEventCover?.urls(event.id,event,visual,{
-        editorial:!!event.editorial,publicationMatch:ready && lease.isFresh() && event.modoAcesso==='PUBLICO'
-      });
-      if(common?.length && !event.editorial){
-        sources=[...new Set(common.concat(sources))];
-      }
       var src = sources.shift();
       if (src) {
         var image = node('img', '');

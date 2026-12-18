@@ -11,9 +11,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#050607">
   <title data-public-i18n="event.Evento | Carioca Ticket">Evento | Carioca Ticket</title>
-  <link rel="stylesheet" href="/assets/event-cover-contract.css?v=1">
-  <script src="/assets/event-cover-contract.js?v=1"></script>
-
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/carioca-ticket-icon-192.png">
 <meta name="description" content="Confira os detalhes do evento na Carioca Ticket." data-event-i18n-content="Confira os detalhes do evento na Carioca Ticket.">
   <link rel="canonical" href="https://cariocaticket.com.br/evento/">
@@ -1080,12 +1077,7 @@
         },
         liberar:function(url){URL.revokeObjectURL(url);}
       });
-      function capaPublicaConfirmada(data){
-        return window.CTPublicEventCover?.approved(state.eventoId,data?.evento,data?.visual,{
-          editorial:data?.editorial?.versao===1,publicationMatch:eventLease?.isFresh()===true
-        });
-      }
-      function usaCapaInline(data){return !!data&&data.capaInlineV2===true&&!capaPublicaConfirmada(data);}
+      function usaCapaInline(data){return !!data&&data.capaInlineV2===true;}
       function limparCapaInline(){capaInline?.limpar();}
       async function resolverCompartilhamentoDoEvento(){
         if(state.data?.editorial?.versao===1)return ctEditorialURLAtual()||'https://cariocaticket.com.br/';
@@ -1099,18 +1091,6 @@
         var imagem=$('coverImage');
         window.CTEventCoverFocus?.aplicar(imagem,v?.focoCapa);
         var fallback=$('coverFallback');
-        if(window.CTPublicEventCover && !usaCapaInline(state.data)){
-          var sources=window.CTPublicEventCover.urls(state.eventoId,state.data?.evento,v,{
-            editorial:state.data?.editorial?.versao===1,publicationMatch:eventLease?.isFresh()===true
-          });
-          imagem.parentElement.classList.add('ct-cover-fit');
-          window.CTPublicEventCover.paint(imagem,sources,function(){
-            imagem.classList.remove('hidden');fallback.classList.add('hidden');
-          },function(){
-            imagem.classList.add('hidden');fallback.classList.remove('hidden');
-          });
-          return;
-        }
         var imagemUrl=String(v.capaUrl||v.posterUrl||'').trim();
         imagem.onerror=function(){
 

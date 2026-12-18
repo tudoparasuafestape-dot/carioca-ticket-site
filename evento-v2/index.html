@@ -6,9 +6,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#050607">
   <title data-public-i18n="event.Evento | Carioca Ticket">Evento | Carioca Ticket</title>
-  <link rel="stylesheet" href="/assets/event-cover-contract.css?v=1">
-  <script src="/assets/event-cover-contract.js?v=1"></script>
-
   <script src="/assets/public-i18n.js?v=20261009-event"></script>
   <script src="/assets/event-i18n.js?v=20261012-support1"></script>
   <script src="/assets/home-theme.js?v=20261009-dark-default" ></script>
@@ -1109,12 +1106,7 @@
         },
         liberar:function(url){URL.revokeObjectURL(url);}
       });
-      function capaPublicaConfirmada(data){
-        return window.CTPublicEventCover?.approved(state.eventoId,data?.evento,data?.visual,{
-          editorial:data?.editorial?.versao===1,publicationMatch:eventLease?.isFresh()===true
-        });
-      }
-      function usaCapaInline(data){return !!data&&data.capaInlineV2===true&&!capaPublicaConfirmada(data);}
+      function usaCapaInline(data){return !!data&&data.capaInlineV2===true;}
       function limparCapaInline(){capaInline?.limpar();}
       async function resolverCompartilhamentoDoEvento(){
         if(state.data?.editorial?.versao===1)return ctEditorialURLAtual()||'https://cariocaticket.com.br/';
@@ -1128,18 +1120,6 @@
         var imagem=$('coverImage');
         window.CTEventCoverFocus?.aplicar(imagem,v?.focoCapa);
         var fallback=$('coverFallback');
-        if(window.CTPublicEventCover && !usaCapaInline(state.data)){
-          var sources=window.CTPublicEventCover.urls(state.eventoId,state.data?.evento,v,{
-            editorial:state.data?.editorial?.versao===1,publicationMatch:eventLease?.isFresh()===true
-          });
-          imagem.parentElement.classList.add('ct-cover-fit');
-          window.CTPublicEventCover.paint(imagem,sources,function(){
-            imagem.classList.remove('hidden');fallback.classList.add('hidden');
-          },function(){
-            imagem.classList.add('hidden');fallback.classList.remove('hidden');
-          });
-          return;
-        }
         var imagemUrl=String(
           v.capaUrl||
           v.posterUrl||

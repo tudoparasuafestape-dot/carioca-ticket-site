@@ -8,9 +8,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080D12">
   <title data-checkout-text="Comprar Ingressos | Carioca Ticket">Comprar Ingressos | Carioca Ticket</title>
-  <link rel="stylesheet" href="/assets/event-cover-contract.css?v=1">
-  <script src="/assets/event-cover-contract.js?v=1"></script>
-
   <style>
     :root{
       --black:#080D12;--black2:#111922;--gold:#DFA324;--gold2:#F6C94C;
@@ -1342,6 +1339,9 @@
         }).map(function(url){return url.trim();}).filter(function(url,index,urls){
           return urls.indexOf(url)===index;
         });
+        coverImage.onerror=null;
+        coverImage.removeAttribute('src');
+        el.checkoutCover.classList.add('hidden');
         function loadNextCover(){
           if(coverImage.onerror!==loadNextCover)return;
           if(coverUrls.length){
@@ -1353,20 +1353,8 @@
             el.checkoutCover.classList.add('hidden');
           }
         }
-        var ctCoverOptions={editorial:state.catalog?.editorial?.versao===1,publicationMatch:catalogLease?.isFresh()===true};
-        var ctCoverRegistered=window.CTPublicEventCover?.approved(state.eventId,e,visual,ctCoverOptions);
-        var ctInlineOnly=state.catalog.capaInlineV2===true&&!visual.capaUrl&&!visual.posterUrl&&!ctCoverRegistered;
-        if(window.CTPublicEventCover&&!ctInlineOnly){
-          window.CTPublicEventCover.paint(coverImage,window.CTPublicEventCover.urls(state.eventId,e,visual,ctCoverOptions),
-            function(){el.checkoutCover.classList.remove('hidden');},
-            function(){el.checkoutCover.classList.add('hidden');});
-        }else{
-          coverImage.onerror=null;
-          coverImage.removeAttribute('src');
-          el.checkoutCover.classList.add('hidden');
-          coverImage.onerror=loadNextCover;
-          loadNextCover();
-        }
+        coverImage.onerror=loadNextCover;
+        loadNextCover();
 
         el.typeSelect.innerHTML='<option value="" data-checkout-text="Selecione">Selecione</option>';
         (state.catalog.tipos||[]).forEach(function(t){
