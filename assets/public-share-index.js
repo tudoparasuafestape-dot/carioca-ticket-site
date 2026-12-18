@@ -13,17 +13,19 @@
   function select(index, id, now) {
     if (!Number.isFinite(now) || !validId(id) || !index || index.schema !== 'CT_PUBLISHED_SHARE_INDEX_V1' ||
         !/^[a-f0-9]{64}$/.test(index.revision || '') || !Number.isFinite(Date.parse(index.generatedAt)) ||
-        !Array.isArray(index.entries) || !Array.isArray(index.fallbacks)) return HOME;
+        !Array.isArray(index.entries) || !Array.isArray(index.fallbacks) ||
+        (index.direct !== undefined && !Array.isArray(index.direct))) return HOME;
     var seen = new Set(), result = HOME;
-    for (var row of index.entries.concat(index.fallbacks)) {
+    for (var row of index.entries.concat(index.fallbacks, index.direct || [])) {
       if (!row || !validId(row.eventId) || seen.has(row.eventId) || !detail(row.detailUrl, row.eventId)) return HOME;
       seen.add(row.eventId);
-      if (index.entries.indexOf(row) !== -1) {
-        if (row.sharePath !== '/compartilhar/' + encodeURIComponent(row.eventId) + '/' ||
+      if (index.entries.indexOf(row) !== -1 || (index.direct || []).indexOf(row) !== -1) {
+        var directOnly = (index.direct || []).indexOf(row) !== -1;
+        if ((directOnly ? row.sharePath !== undefined : row.sharePath !== '/compartilhar/' + encodeURIComponent(row.eventId) + '/') ||
             typeof row.endsAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(row.endsAt) ||
             !Number.isFinite(Date.parse(row.endsAt)) ||
             new Date(row.endsAt).toISOString() !== row.endsAt.replace(/Z$/, '.000Z').replace(/\.([0-9]{3})\.000Z$/, '.$1Z')) return HOME;
-        if (row.eventId === id && now < Date.parse(row.endsAt)) result = HOME.slice(0, -1) + row.sharePath;
+        if (row.eventId === id && now < Date.parse(row.endsAt)) result = directOnly ? row.detailUrl : HOME.slice(0, -1) + row.sharePath;
       } else {
         if (row.reason !== 'NO_VERIFIABLE_END') return HOME;
         if (row.eventId === id) result = row.detailUrl;
