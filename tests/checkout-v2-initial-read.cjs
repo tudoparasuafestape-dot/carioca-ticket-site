@@ -138,3 +138,29 @@ test('checkout: focus while the one recovery read is pending does not schedule a
   await f.wait(2);
   await f.unlocked();
 }));
+
+test('checkout: actual backend transient code retries a read; no order or payment',()=>fixture('checkout',async f=>{
+  const body={sucesso:false,codigo:'CATALOGO_PUBLICO_TEMPORARIAMENTE_INDISPONIVEL',temporario:true};
+  await f.reply(0,{body});await f.wait(2);await f.locked();await f.reply(1);await f.unlocked();
+}));
+
+test('checkout: a cache hit that cannot survive the measured delivery is reread, never used',()=>fixture('checkout',async f=>{
+  await f.page.clock.runFor(9000);
+  const body=await f.positive();
+  body.cacheHit=true;
+  body.temporalEvaluatedAt=new Date(Date.parse(body.serverNow)-113000).toISOString();
+  body.validUntil=new Date(Date.parse(body.serverNow)+7000).toISOString();
+  body.nextTransitionAt=new Date(Date.parse(body.serverNow)+10000000).toISOString();
+  await f.reply(0,{body});await f.wait(2);await f.locked();
+  assert.equal(await f.page.getByRole('option',{name:'Individual',exact:true}).count(),0);
+  await f.reply(1);await f.unlocked();
+}));
+
+test('checkout: a genuine lot boundary is not mistaken for cache expiry',()=>fixture('checkout',async f=>{
+  await f.page.clock.runFor(9000);
+  const body=await f.positive();
+  body.cacheHit=true;
+  body.validUntil=new Date(Date.parse(body.serverNow)+7000).toISOString();
+  body.nextTransitionAt=body.validUntil;
+  await f.reply(0,{body});await f.failed();await f.wait(1);await f.locked();
+}));

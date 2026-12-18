@@ -986,6 +986,21 @@
           if(!availabilityOnly&&!orderOwnsCheckout())setLoading(false);
           temporalFailure();
         }
+        function cacheWindowSpentInTransit(res){
+          // The official client clock deliberately counts the entire trip.
+          // A healthy HTTP response can therefore arrive too late to use.
+          var clock=window.CTPublicCatalogClock;
+          if(!clock||res?.sucesso!==true||res.evento?.id!==state.eventId||res.cacheHit!==true||
+             res.cacheStale===true||res.temporalVersion!==1||
+             res.eligibilityContract!==clock.eligibilityContract)return false;
+          var evaluated=clock.instant(res.temporalEvaluatedAt),server=clock.instant(res.serverNow),
+              end=clock.instant(res.validUntil),transition=res.nextTransitionAt===null?Infinity:clock.instant(res.nextTransitionAt),
+              elapsed=performance.now()-catalogRequestStarted;
+          // Retry only cache aging, never an actual change of lot/event or
+          // a malformed clock envelope. No offer is accepted by this check.
+          return evaluated<=server&&server<end&&end<transition&&end-evaluated<=120000&&
+            end-server<=elapsed;
+        }
         function retryInitialRead(reason){
           if(request!==catalogRequest||!retryInitialPublic||orderOwnsCheckout()||
              retryDeadline-performance.now()<1000)return false;
@@ -1009,8 +1024,10 @@
         try{google.script.run
           .withSuccessHandler(function(res){
             if(request!==catalogRequest)return;
-            if((res==null||(res.sucesso===false&&res.codigo==='CT_CHECKOUT_PUBLICO_INDISPONIVEL'))&&
-               retryInitialRead('unavailable'))return;
+            var temporary=res?.sucesso===false&&(res.codigo==='CT_CHECKOUT_PUBLICO_INDISPONIVEL'||
+              (res.codigo==='CATALOGO_PUBLICO_TEMPORARIAMENTE_INDISPONIVEL'&&res.temporario===true));
+            if((res==null||temporary)&&retryInitialRead('unavailable'))return;
+            if(retryInitialPublic&&cacheWindowSpentInTransit(res)&&retryInitialRead('cache-window-spent'))return;
             finishCatalogRequest();
             if(availabilityOnly&&(orderOwnsCheckout()))return;
             var validEnvelope=catalogLease&&catalogLease.accept(res,ticket);
