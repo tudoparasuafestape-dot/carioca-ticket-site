@@ -1176,7 +1176,11 @@
       function refreshEventOnFocus(){
         // Browser chrome and dialog interactions can focus a still-visible page.
         // Keep its current official lease; real background/restore still revokes it.
-        if(document.visibilityState==='visible'&&eventLease&&eventLease.isFresh())return;
+        var loaded=state.data;
+        if(document.visibilityState==='visible'&&state.temporalInitialRendered&&
+           loaded?.sucesso===true&&loaded.evento?.id===state.eventoId&&!loaded.editorial&&
+           (loaded.tipos||[]).some(function(t){return (t.lotes||[]).length>0;})&&
+           eventLease&&eventLease.isFresh())return;
         resumeEventOffer();
       }
       window.addEventListener('focus',refreshEventOnFocus);
