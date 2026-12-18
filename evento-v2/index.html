@@ -969,7 +969,7 @@
           var p=l.precoNumero;
           if(typeof p==='number'&&Number.isFinite(p)&&p>=0&&(menor===null||p<menor))menor=p;
         });});
-        return menor===null?'':money(menor);
+        return menor===null?'':money(menor).replace(/\u00a0/g,' ');
       }
       function renderCommercial(res){
         if(res?.editorial?.versao===1){
