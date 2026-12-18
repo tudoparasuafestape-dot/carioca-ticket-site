@@ -20,11 +20,12 @@ const fixture = (id, nowMs) => ({sucesso:true, ...temporalEnvelope('detail', now
 let browser;
 before(async () => {
   browser = await pw[engine].launch({headless:true,
+    ...(engine==='chromium'&&process.env.CT_TEST_CHROMIUM_EXECUTABLE?{executablePath:process.env.CT_TEST_CHROMIUM_EXECUTABLE}:{}),
     proxy:{server:'http://127.0.0.1:9',bypass:'<-loopback>'}});
 });
 after(async () => { if(browser) await browser.close(); });
 
-async function isolated(routeName, run, {analytics=false, submitThrows=false, event='EVT-TEST-A',pageOrigin=host,userAgent,embedded=false,i18n=false}={}) {
+async function isolated(routeName, run, {analytics=false, submitThrows=false, event='EVT-TEST-A',pageOrigin=host,userAgent,embedded=false,i18n=false,taxonomia=false}={}) {
   // Windows WebKit fails before route interception with offline:true, even for
   // an empty fixture. Its unreachable proxy and deny-all routing still isolate it.
   const context = await browser.newContext({offline:engine!=='webkit',serviceWorkers:'block',acceptDownloads:false,
@@ -48,6 +49,8 @@ async function isolated(routeName, run, {analytics=false, submitThrows=false, ev
     // Serve the real synchronous cover dependency; leave other unmatched traffic blocked.
     if (request.method()==='GET' && u.origin===pageOrigin && u.pathname==='/assets/ct-cover-inline.js')
       return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(root,'assets/ct-cover-inline.js'),'utf8')});
+    if(request.method()==='GET' && u.origin===pageOrigin && u.pathname==='/assets/ct-taxonomia.js')
+      return route.fulfill({contentType:'application/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,'assets/ct-taxonomia.js'),'utf8')});
     if(i18n && request.method()==='GET' && u.origin===pageOrigin && ['/assets/public-i18n.js','/assets/event-i18n.js'].includes(u.pathname))
       return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(root,u.pathname),'utf8')});
     if(request.method()==='GET' && u.origin===host && u.pathname==='/blank-test')
@@ -65,6 +68,8 @@ async function isolated(routeName, run, {analytics=false, submitThrows=false, ev
   });
   await context.routeWebSocket('**/*',socket=>socket.close());
   const page=await context.newPage();
+  // Load the real first-party taxonomy even when WebKit blocks intercepted subresources.
+  if(taxonomia)await page.addInitScript({content:fs.readFileSync(path.join(root,'assets/ct-taxonomia.js'),'utf8')});
   if(submitThrows) await page.addInitScript(()=>{
     HTMLFormElement.prototype.submit=function(){throw new Error('Synthetic submit failure');};
   });
@@ -122,6 +127,19 @@ async function isolated(routeName, run, {analytics=false, submitThrows=false, ev
 }
 
 for (const route of ['evento','evento-v2']) {
+  for(const generos of [[],['Drama']])test(`${engine} ${route}: optional genre badge ${generos.length?'visible with text':'takes no space when empty'}`,()=>isolated(route,async ({page,reply,event})=>{
+    const res=fixture(event,await page.evaluate(()=>Date.now()));
+    res.visual={...res.visual,categoria:'Carnaval',generos};
+    await reply(0,{resultado:res});
+    await page.locator('#app').waitFor({state:'visible'});
+    assert.equal(await page.locator('#category').textContent(),'Carnaval');
+    const badge=await page.locator('#event-genres').evaluate(el=>({
+      text:el.textContent, hidden:el.hidden, display:getComputedStyle(el).display,
+      boxes:el.getClientRects().length
+    }));
+    assert.deepEqual(badge,{text:generos.join(' · '),hidden:!generos.length,display:generos.length?'inline-flex':'none',boxes:generos.length?1:0});
+  },{taxonomia:true}));
+
   if(!baseline) {
   test(`${engine} ${route}: support reference is localized without changing its code`,()=>isolated(route,async ({page,timeout})=>{
     await timeout();
