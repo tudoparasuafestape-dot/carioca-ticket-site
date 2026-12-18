@@ -294,7 +294,7 @@ function fixture(route, options = {}) {
     click(id) { element(id).click(); clock.tick(0); },
     change(id, value) { element(id).value = value; this.dispatch(id, 'change'); clock.tick(0); },
     select(lot = 'A') { this.change('typeSelect', 'TYPE'); this.change('lotSelect', lot); },
-    fill() { this.select(); element('buyerName').value = 'Local synthetic buyer'; element('buyerCpf').value = '00000000000'; element('buyerWhatsapp').value = '81999999999'; },
+    fill() { this.select(); element('buyerName').value = 'Local synthetic buyer'; element('buyerCpf').value = '52998224725'; element('buyerWhatsapp').value = '81999999999'; },
     visible(id) { return !element(id).classList.contains('hidden') && !element(id).hidden; },
     delay(ms) { clock.elapsed += ms; clock.now += ms; for (const j of clock.jobs.values()) if (j.at < clock.now) j.at = clock.now; },
     finish() { assert.deepEqual(state.unexpected, []); } };
