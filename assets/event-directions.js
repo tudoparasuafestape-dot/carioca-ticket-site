@@ -33,7 +33,8 @@
       (pin || /(?:\d|\bs\s*\/\s*n\b|\bsem n[uú]mero\b)/i.test(address)) &&
       /^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/i.test(state);
     if (!valid) return null;
-    var destination = [venue, address, city, state.toUpperCase(), 'Brasil'].join(', ');
+    var venueKey=function(value){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();};
+    var destination = [venueKey(venue)===venueKey(address)?'':venue, address, city, state.toUpperCase(), 'Brasil'].filter(Boolean).join(', ');
     try {
       if (pin) {
         var coordinates=encodeURIComponent(pin.latitude+','+pin.longitude);
