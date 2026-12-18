@@ -364,8 +364,9 @@
           <input id="buyerName" autocomplete="name" maxlength="220">
         </div>
         <div>
-          <label for="buyerCpf">CPF *</label>
-          <input id="buyerCpf" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="Somente para pagamento" data-checkout-placeholder="Somente para pagamento">
+          <label for="buyerCpf">CPF ou CNPJ *</label>
+          <input id="buyerCpf" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="Somente para pagamento" data-checkout-placeholder="Somente para pagamento" aria-describedby="buyerCpfError">
+            <div id="buyerCpfError" class="help" role="alert" hidden></div>
           <div class="help" data-checkout-text="O CPF é enviado ao provedor de pagamento e não fica armazenado em claro no pedido.">O CPF é enviado ao provedor de pagamento e não fica armazenado em claro no pedido.</div>
         </div>
         <div>
@@ -515,6 +516,7 @@
       }
 
       function onlyDigits(v){return String(v||'').replace(/\D/g,'');}
+      el.buyerCpf.addEventListener('input',function(){if(el.buyerCpf.getAttribute('aria-invalid')==='true')ctDocumentoCompradorErro(false);});
 
       function modal(title,text){
         checkoutUiWrite(el.modalTitle,title||'Atenção');
@@ -1590,6 +1592,26 @@
         }
       }
 
+
+      // Same digit rules as the server. Run locally before creating an attempt.
+      function ctDocumentoCompradorValido(value){
+        var d=onlyDigits(value);
+        if(!/^(?:\d{11}|\d{14})$/.test(d)||/^(\d)\1+$/.test(d))return false;
+        function digit(weights){
+          var rem=weights.reduce(function(sum,w,i){return sum+Number(d.charAt(i))*w;},0)%11;
+          return rem<2?0:11-rem;
+        }
+        var a=d.length===11?[10,9,8,7,6,5,4,3,2]:[5,4,3,2,9,8,7,6,5,4,3,2];
+        var b=d.length===11?[11,10,9,8,7,6,5,4,3,2]:[6,5,4,3,2,9,8,7,6,5,4,3,2];
+        return digit(a)===Number(d.charAt(a.length))&&digit(b)===Number(d.charAt(b.length));
+      }
+      function ctDocumentoCompradorErro(show){
+        el.buyerCpf.setAttribute('aria-invalid',show?'true':'false');
+        var status=document.getElementById('buyerCpfError');
+        status.hidden=!show;
+        if(show)checkoutUiWrite(status,'Confira os dígitos do CPF ou CNPJ do comprador.');
+        else status.textContent='';
+      }
       function validate(){
         if(!state.type||!state.lot)return 'Selecione o tipo de ingresso e o lote.';
         var erroGrade=ctGradeValidar();if(erroGrade)return erroGrade;
@@ -1597,7 +1619,10 @@
         var accesses=q*Math.max(1,Number(state.type.capacidadePorVenda||1));
         if(state.lot.quantidadeLimitada && accesses>Number(state.lot.disponiveis||0))return 'A quantidade escolhida não está mais disponível neste lote.';
         if(String(el.buyerName.value||'').trim().length<3)return 'Informe o nome completo do comprador.';
-        if(onlyDigits(el.buyerCpf.value).length!==11 && onlyDigits(el.buyerCpf.value).length!==14)return 'Informe um CPF ou CNPJ válido.';
+        if(!ctDocumentoCompradorValido(el.buyerCpf.value)){
+          ctDocumentoCompradorErro(true);
+          return 'Confira os dígitos do CPF ou CNPJ do comprador.';
+        }
         var w=onlyDigits(el.buyerWhatsapp.value); if(w.length<10||w.length>13)return 'Informe um WhatsApp válido.';
         var email=String(el.buyerEmail.value||'').trim();
         if(state.emailRequired&&!email)return 'Informe um e-mail válido para receber seus ingressos.';
@@ -1660,7 +1685,11 @@
           modal('Evento encerrado',window.CTAdvanceSales.message);return;
         }
         var err=validate();
-        if(err){modal('Revise seus dados',err);return;}
+        if(err){
+          if(el.buyerCpf.getAttribute('aria-invalid')==='true')el.buyerCpf.focus();
+          else modal('Revise seus dados',err);
+          return;
+        }
         state.paymentMethod=el.paymentCard.checked?'CREDIT_CARD':'PIX';
         if(state.politicaComercialAtiva&&!officiallyFree()&&(
           state.couponBusy||state.feeBusy||state.feeReady!==true||!state.feeRevision||
@@ -1693,6 +1722,7 @@
         // A pre-order rejection proves only the preceding call, never this new submission.
         state.temporalRejectedAttempt=null;
         var attemptMethod=state.paymentMethod;
+        var brandNewDocumentAttempt=!pinnedKey&&!savedIdempotency(attemptMethod)&&!readRecovery();
         var payload={
           eventoId:state.eventId,
           tipoId:state.type.id,
@@ -1742,8 +1772,19 @@
           .withFailureHandler(function(error){
             ctPaymentFinishWait();
             state.busy=false;el.payButton.disabled=false;setLoading(false);
-            modal('Não foi possível iniciar o pagamento',friendlyError(error));
             var message=String(error&&error.message?error.message:error||'');
+            // This exact server code comes from input normalization, before any order lookup or write.
+            // Never infer safety for a previous order, another tab's key, or a transport/provider error.
+            if(brandNewDocumentAttempt&&message.trim().replace(/^Error:\s*/,'')==='CT_CHECKOUT_PIX_PUBLICO_DOCUMENTO_INVALIDO'&&
+               !state.temporalRecoveryPending&&!readRecovery()&&savedIdempotency(attemptMethod)===payload.idempotenciaChave){
+              ctInFlightAttempt=null;
+              state.temporalRejectedAttempt={method:attemptMethod,key:payload.idempotenciaChave};
+              ctDocumentoCompradorErro(true);
+              el.buyerCpf.focus();
+              ctUxSoon();
+              return;
+            }
+            modal('Não foi possível iniciar o pagamento',friendlyError(error));
             var rejectedBeforeOrder=message.trim().replace(/^Error:\s*/,'')==='CT_POLITICA_COMERCIAL_PRECO_ATUALIZADO';
             if(rejectedBeforeOrder&&!state.temporalRecoveryPending&&
               savedIdempotency(attemptMethod)===payload.idempotenciaChave){
