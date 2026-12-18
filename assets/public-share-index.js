@@ -31,7 +31,7 @@
     }
     return result;
   }
-  async function resolve(id) {
+  async function resolveIndex(id) {
     // No retained index/destination: every user action rechecks published evidence.
     if (!validId(id)) return HOME;
     var controller = new AbortController();
@@ -47,6 +47,59 @@
     } catch (_) { return HOME; }
     finally { clearTimeout(timer); }
   }
+  var CATALOG = 'https://script.google.com/macros/s/AKfycbz28keO65PIIElB8dWMBt8nnEBw9CzBxWnc6nOhAKKGNDkMZnYbWjrhTtr_v-lEI2IAJA/exec';
+  function directFromPublicCatalog(result, id, clock, lease, ticket) {
+    if (!validId(id) || !result || result.sucesso !== true || result.cacheStale === true ||
+        !Array.isArray(result.eventos) || result.total !== result.eventos.length ||
+        !lease.accept(result, ticket) || !lease.isFresh()) return HOME;
+    var rows = result.eventos.filter(function (row) { return row && row.id === id; });
+    if (rows.length !== 1) return HOME;
+    var row = rows[0], temporal = row.temporal;
+    if (row.modoAcesso !== 'PUBLICO' || row.editorial || row.capaInlineV2 === true || !temporal) return HOME;
+    // Only explicitly dated, currently admitted events can create a new link.
+    // No name, query string, cache, customer data or link supplied by the visitor.
+    if (temporal.state !== 'TEMPORAL_V1' || temporal.temporalVersion !== 1 ||
+        !(clock.instant(temporal.fimEm) > clock.instant(temporal.inicioEm)) ||
+        !(lease.remainingUntil(temporal.fimEm) > 0) || !detail(row.links && row.links.evento, id)) return HOME;
+    return HOME + 'evento/?evento=' + encodeURIComponent(id);
+  }
+  function resolvePublicCatalog(id) {
+    var doc = root.document, clock = root.CTPublicCatalogClock;
+    if (!validId(id) || !doc || doc.hidden || root.location.origin !== HOME.slice(0, -1) ||
+        !root.crypto || typeof root.crypto.randomUUID !== 'function' || !clock ||
+        clock.eligibilityContract !== 'CT_PUBLIC_ELIGIBILITY_EXCLUSIVE_V1') return Promise.resolve(HOME);
+    return new Promise(function (done) {
+      var name = 'ctAgendaPub_' + root.crypto.randomUUID().replace(/-/g, '');
+      if (!/^ctAgendaPub_[a-f0-9]{32}$/.test(name) || name in root) { done(HOME); return; }
+      var script = doc.createElement('script'), settled = false;
+      var lease = clock.create({maxAgeMs:300000}), ticket = lease.begin();
+      var timeout = setTimeout(function () { finish(HOME); }, 8000);
+      function hidden() { if (doc.hidden) finish(HOME); }
+      function revoked() { finish(HOME); }
+      function finish(value) {
+        if (settled) return;
+        settled = true; clearTimeout(timeout); delete root[name]; lease.dispose();
+        doc.removeEventListener('visibilitychange', hidden);
+        root.removeEventListener('pagehide', revoked);
+        script.remove(); done(value);
+      }
+      root[name] = function (result) {
+        try { finish(doc.hidden ? HOME : directFromPublicCatalog(result, id, clock, lease, ticket)); }
+        catch (_) { finish(HOME); }
+      };
+      var url = new URL(CATALOG);
+      url.searchParams.set('ctAgendaPublicaRapida', '1'); url.searchParams.set('callback', name);
+      script.async = true; script.referrerPolicy = 'no-referrer';
+      script.onerror = script.onload = revoked; script.src = url.href;
+      doc.addEventListener('visibilitychange', hidden);
+      root.addEventListener('pagehide', revoked);
+      try { doc.head.appendChild(script); } catch (_) { finish(HOME); }
+    });
+  }
+  async function resolve(id) {
+    var published = await resolveIndex(id);
+    return published === HOME ? await resolvePublicCatalog(id) : published;
+  }
   root.CTPublishedShareIndex = { resolve:resolve };
-  if (typeof module !== 'undefined' && module.exports) module.exports = { select:select, resolve:resolve, HOME:HOME };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { select:select, directFromPublicCatalog:directFromPublicCatalog, resolve:resolve, HOME:HOME };
 }(typeof window !== 'undefined' ? window : globalThis));
