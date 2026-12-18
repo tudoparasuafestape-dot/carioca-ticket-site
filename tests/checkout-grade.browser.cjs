@@ -77,7 +77,7 @@ async function fixture(browser, routePath, mobile, options = {}) {
   return { page, state, context,
     async fill() {
       await page.locator('#typeSelect').selectOption('LOCAL-TYPE0'); await page.locator('#lotSelect').selectOption('LOCAL-LOT0');
-      await page.locator('#buyerName').fill('Comprador Sintético'); await page.locator('#buyerCpf').fill('00000000000'); await page.locator('#buyerWhatsapp').fill('81999999999');
+      await page.locator('#buyerName').fill('Comprador Sintético'); await page.locator('#buyerCpf').fill('52998224725'); await page.locator('#buyerWhatsapp').fill('81999999999');
       if (options.method === 'CREDIT_CARD') await page.locator('#paymentCard').check();
     },
     async open() { await page.locator('#checkoutHome').click(); await page.locator('#checkoutLeaveDialog').waitFor({ state: 'visible' }); },
@@ -106,7 +106,7 @@ async function fixture(browser, routePath, mobile, options = {}) {
     assert.match(await p.locator('#lotSelect option:checked').textContent(), /2º lote/);
     assert.equal(await p.locator('#ctGradeUnidade-1').inputValue(),'GG','escolha mantida entre lotes do mesmo tipo');
    }
-   await p.locator('#buyerName').fill('Comprador Sintético'); await p.locator('#buyerCpf').fill('00000000000'); await p.locator('#buyerWhatsapp').fill('81999999999');
+   await p.locator('#buyerName').fill('Comprador Sintético'); await p.locator('#buyerCpf').fill('52998224725'); await p.locator('#buyerWhatsapp').fill('81999999999');
    await p.locator('#payButton').click();
    await until(()=>f.state.payments.length===1,'RPC interceptado exclusivamente pela fixture');
    assert.deepEqual(f.state.payments[0].tamanhosVestuario,['GG']);
