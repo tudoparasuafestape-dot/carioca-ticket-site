@@ -279,7 +279,7 @@
   <link rel="stylesheet" href="/assets/event-accessibility.css?v=20261009-visibility">
   <link rel="stylesheet" href="/assets/event-directions.css?v=20261009-1">
   <link rel="stylesheet" href="/assets/event-i18n.css?v=20261009-1">
-  <script src="/assets/event-directions.js?v=20261030-auto1&amp;rev=contrato-publico-v1"></script>
+  <script src="/assets/event-directions.js?v=ct-public-address-dedupe-1&amp;rev=contrato-publico-v1"></script>
   <link rel="stylesheet" href="/assets/event-uber.css?v=20261010-5">
   <script src="/assets/event-ride-destinations.js?v=20261030-herminho1"></script>
   <script src="/assets/event-uber.js?v=20261030-pin1"></script>
@@ -879,7 +879,7 @@
         display('fallbackEventHighlight',v.destaque,res?.editorial?.versao===1?'Vendas em breve':'Ingresso oficial e compra segura');
         display('shortDescription',v.descricaoCurta,'Garanta seu ingresso pela Carioca Ticket.');
         display('dateTime',[e.data,e.horario].filter(Boolean).join(' · '),'A confirmar');
-        display('venue',[e.local,(malokasTexto?'Rua João Fragoso de Medeiros':e.endereco)].filter(Boolean).join(' · '),'A confirmar');
+        display('venue',(window.CTEventDirections?.venueLabel?.(e.local,malokasTexto?'Rua João Fragoso de Medeiros':e.endereco)??[e.local,e.endereco].filter(Boolean).join(' · ')),'A confirmar');
         display('city',[e.cidade,e.uf].filter(Boolean).join(' / '),'A confirmar');
         // Language-only updates must not recreate a loaded map or reset direction state.
         // These components translate themselves via ct:public-language.
@@ -924,7 +924,7 @@
           if(!refreshEventLocation.failed&&['id','local','endereco','cidade','uf'].every(function(key){return before[key]===next[key];})&&JSON.stringify(before.dropoff||null)===JSON.stringify(next.dropoff||null))return;
           // Only an accepted fresh public response can update the canonical destination.
           var malokasTexto=state.eventoId==='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC'&&next.id===state.eventoId;
-          display('venue',[next.local,(malokasTexto?'Rua João Fragoso de Medeiros':next.endereco)].filter(Boolean).join(' · '),'A confirmar');
+          display('venue',(window.CTEventDirections?.venueLabel?.(next.local,malokasTexto?'Rua João Fragoso de Medeiros':next.endereco)??[next.local,next.endereco].filter(Boolean).join(' · ')),'A confirmar');
           display('city',[next.cidade,next.uf].filter(Boolean).join(' / '),'A confirmar');
           if(window.CTEventDirections)window.CTEventDirections.render(next);
           if(window.CTEventUber)window.CTEventUber.render(next,state.eventoId);

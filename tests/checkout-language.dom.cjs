@@ -301,7 +301,7 @@ function fixture(options = {}) {
   const element = id => { const result = document.getElementById(id); assert(result, 'Missing actual DOM element #' + id); return result; };
   assert.equal(element('closedPanel').classList.contains('hidden'), true, 'Catalog rendered without swallowed DOM errors');
   element('buyerName').value = 'Comprador de Teste Local';
-  element('buyerCpf').value = '00000000000';
+  element('buyerCpf').value = '52998224725';
   element('buyerWhatsapp').value = '81999999999';
   const f = { state, clock, document, sandbox, element,
     click(id) { element(id).click(); clock.tick(0); },
@@ -604,7 +604,7 @@ for (const count of [1, 2]) test('PRECO_ATUALIZADO reloads 87 to 120, restores b
   });
   f.select(); f.input('quantity', count); f.settle(); f.participants();
   if (count === 2) f.document.querySelector('[data-phone]').value = '81988888888';
-  f.element('buyerName').value = 'Nome preservado local'; f.element('buyerCpf').value = '000.000.000-00';
+  f.element('buyerName').value = 'Nome preservado local'; f.element('buyerCpf').value = '529.982.247-25';
   f.element('buyerWhatsapp').value = '(81) 99999-9999'; f.element('buyerEmail').value = 'fixture@example.invalid';
   f.element('marketing').checked = true;
   f.click('payButton'); assert.equal(f.state.payments.length, 1); assert.equal(f.state.catalogs.length, 2);
@@ -614,7 +614,7 @@ for (const count of [1, 2]) test('PRECO_ATUALIZADO reloads 87 to 120, restores b
   f.pending(CATALOG)[0].resolve(refreshed); f.settle(); f.total(132 * count);
   assert.equal(f.element('typeSelect').value, 'TYPE-0'); assert.equal(f.element('lotSelect').value, 'LOT-0');
   assert.equal(f.element('quantity').value, String(count)); assert.equal(f.element('buyerName').value, 'Nome preservado local');
-  assert.equal(f.element('buyerCpf').value, '000.000.000-00'); assert.equal(f.element('buyerWhatsapp').value, '(81) 99999-9999');
+  assert.equal(f.element('buyerCpf').value, '529.982.247-25'); assert.equal(f.element('buyerWhatsapp').value, '(81) 99999-9999');
   assert.equal(f.element('buyerEmail').value, 'fixture@example.invalid'); assert.equal(f.element('marketing').checked, true);
   assert.equal(f.state.previews.at(-1).precoUnitario, 120); assert.equal(f.state.previews.at(-1).quantidade, count);
   assert.equal(f.state.payments.length, 1, 'Catalog refresh and accepted requote never automatically resubmit payment');

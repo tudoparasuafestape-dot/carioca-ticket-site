@@ -63,7 +63,7 @@ async function fixture(browser, route, mobile, options = {}) {
   return { page, context, payments, calls,
     async fill() {
       await page.locator('#typeSelect').selectOption('LOCAL-TYPE'); await page.locator('#lotSelect').selectOption('LOCAL-LOT');
-      await page.locator('#buyerName').fill('Comprador Sintético'); await page.locator('#buyerCpf').fill('00000000000'); await page.locator('#buyerWhatsapp').fill('81999999999');
+      await page.locator('#buyerName').fill('Comprador Sintético'); await page.locator('#buyerCpf').fill('52998224725'); await page.locator('#buyerWhatsapp').fill('81999999999');
       if (method === 'CREDIT_CARD') await page.locator('#paymentCard').check();
     },
     async close(name) { assert.deepEqual(errors, []); await context.close(); guard.assertClean(); report.push({ name, status: 'PASS', forwarded: guard.state.forwarded, payments: payments.length, rpcs: guard.state.rpc.map(x => x.method) }); console.log('PASS ' + name); }

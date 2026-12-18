@@ -78,7 +78,7 @@ async function createFixture(browser, options = {}) {
   await page.goto(ORIGIN + '/checkout/?evento=' + state.eventId);
   await page.locator('#typeSelect option[value="TYPE-0"]').waitFor({ state: 'attached' });
   await page.locator('#buyerName').fill('Comprador de Teste Local');
-  await page.locator('#buyerCpf').fill('00000000000');
+  await page.locator('#buyerCpf').fill('52998224725');
   await page.locator('#buyerWhatsapp').fill('81999999999');
   return { page, state, context,
     async select(index = 0) { await page.locator('#typeSelect').selectOption('TYPE-' + index); await page.locator('#lotSelect').selectOption('LOT-' + index); },
