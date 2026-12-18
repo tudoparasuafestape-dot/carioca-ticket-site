@@ -935,6 +935,7 @@
         if(ctCatalogNeedsManual&&!manual)return;
         if(showRecoveryPending()||document.visibilityState==='hidden')return;
         if(orderOwnsCheckout()||!state.eventId)return;
+        if(!manual&&catalogLease&&catalogLease.isFresh())return;
         if(catalogLoading){catalogRefreshWanted=true;return;}
         if(catalogRefreshTimer!==null)return;
         if(manual)ctCatalogNeedsManual=false;
@@ -943,6 +944,9 @@
         catalogRefreshTimer=setTimeout(function(){
           catalogRefreshTimer=null;
           if(document.visibilityState==='hidden'||orderOwnsCheckout())return;
+          // A queued automatic refresh can outlive the request that made it
+          // necessary. Never discard an official lease just accepted in flight.
+          if(!manual&&catalogLease&&catalogLease.isFresh())return;
           if(performance.now()-catalogRequestStarted<5000){scheduleCatalogRefresh(manual);return;}
           loadCatalog(false,true,manual===true);
         },wait);
@@ -1086,6 +1090,9 @@
       }
       function resumeCatalog(){
         if(orderOwnsCheckout()||document.visibilityState==='hidden')return;
+        // Focus, reconnect and visibility can all fire for the same navigation.
+        // The active read already covers them; don't enqueue a duplicate read.
+        if(catalogLoading)return;
         if(catalogLease&&catalogLease.isFresh())return;
         scheduleCatalogRefresh();
       }
