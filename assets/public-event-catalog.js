@@ -128,7 +128,11 @@
       var venue = [text(event.local), [text(event.cidade), text(event.uf)].filter(Boolean).join(' / ')].filter(Boolean).join(' · ');
       body.appendChild(date ? original(node('p', 'catalog-meta', date)) : node('p', 'catalog-meta', tr('dateMissing', 'Data e horário não informados')));
       body.appendChild(venue ? original(node('p', 'catalog-venue', venue)) : node('p', 'catalog-venue', tr('venueMissing', 'Local não informado')));
-      if (text(visual.descricaoCurta)) body.appendChild(original(node('p', 'catalog-description', visual.descricaoCurta)));
+      var fraseCompra = 'Garanta seu ingresso com segurança pela Carioca Ticket.';
+      var descricaoCurta = text(visual.descricaoCurta);
+      if (descricaoCurta && descricaoCurta.replace(/[.!?]+$/, '') !== fraseCompra.slice(0, -1)) {
+        body.appendChild(original(node('p', 'catalog-description', visual.descricaoCurta)));
+      }
       var actions = node('div', 'catalog-actions');
       var buy = node('a', 'btn btn-primary');
       buy.href = (isHerminho ? '/checkout-v2/?evento=' : '/checkout/?evento=') + encodeURIComponent(event.id);
@@ -146,7 +150,10 @@
       if(window.CTAdvanceSales && window.CTAdvanceSales.closed(event.id)){
         body.appendChild(original(node('p', 'catalog-description', window.CTAdvanceSales.message)));
         actions.append(more);
-      }else actions.append(buy, more);
+      } else {
+        if (!event.editorial) body.appendChild(original(node('p', 'catalog-meta ct-purchase-note', fraseCompra)));
+        actions.append(buy, more);
+      }
       body.appendChild(actions);
       article.append(cover, body);
       return article;

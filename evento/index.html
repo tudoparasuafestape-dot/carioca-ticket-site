@@ -183,6 +183,9 @@
       border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.055);color:#fff;font-weight:900;cursor:pointer;text-align:left
     }
     #event-genres[hidden]{display:none}
+    #ct-purchase-note{display:none}
+    #app:has(#buyHero:is([href^="/checkout/"],[href^="/checkout-v2/"])) #ct-purchase-note{display:block}
+    #shortDescription[data-ct-purchase-duplicate]{display:none}
     .share-option[hidden]{display:none}
     a.share-option{text-decoration:none}
     .share-option:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
@@ -484,6 +487,7 @@
           <div id="category" class="eyebrow">Evento Carioca Ticket</div><p id="event-genres" class="eyebrow" hidden></p>
           <h1 id="eventName">Evento</h1>
           <p id="shortDescription" class="lead"></p>
+          <p id="ct-purchase-note" class="lead" lang="pt-BR" translate="no">Garanta seu ingresso com segurança pela Carioca Ticket.</p>
 
           <div class="meta">
             <div class="meta-card"><small data-public-i18n="event.Data e horário">Data e horário</small><strong id="dateTime">—</strong></div>
@@ -878,6 +882,10 @@
         display('eventName',(malokasTexto?'Bloco dos Malokas Ano 5':e.nome),'Evento');
         display('fallbackEventName',(malokasTexto?'Bloco dos Malokas Ano 5':e.nome),'Evento');
         display('fallbackEventHighlight',v.destaque,res?.editorial?.versao===1?'Vendas em breve':'Ingresso oficial e compra segura');
+        var descricaoCurta=String(v.descricaoCurta||'').trim();
+        var fraseCompra=$('ct-purchase-note').textContent.trim();
+        $('shortDescription').toggleAttribute('data-ct-purchase-duplicate',
+          descricaoCurta.replace(/[.!?]+$/, '')===fraseCompra.slice(0,-1));
         display('shortDescription',v.descricaoCurta,'Garanta seu ingresso pela Carioca Ticket.');
         display('dateTime',[e.data,e.horario].filter(Boolean).join(' · '),'A confirmar');
         display('venue',(window.CTEventDirections?.venueLabel?.(e.local,malokasTexto?'Rua João Fragoso de Medeiros':e.endereco)??[e.local,e.endereco].filter(Boolean).join(' · ')),'A confirmar');
@@ -1010,6 +1018,7 @@
             node.removeAttribute('data-public-i18n');node.lang='pt-BR';node.textContent=value;
           }
           endedText($('startingPrice').previousElementSibling,'Status do evento');
+          $('shortDescription').removeAttribute('data-ct-purchase-duplicate');
           endedText($('shortDescription'),'Evento encerrado em 11/10/2026.');
           endedText($('fallbackEventHighlight'),'Evento encerrado');
           endedText($('longDescription'),'A edição de 11/10/2026 da Roda de Samba Estilo Carioca foi encerrada. Esta página mantém informações de referência do evento.');
