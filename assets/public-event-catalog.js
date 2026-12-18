@@ -40,8 +40,11 @@
     function tr(key, fallback, values) { return I ? I.t(key, values) : fallback; }
 
     function withoutPurchaseNote(value) {
-      return (typeof value === 'string' ? value : '')
-        .replace(/(^|[^\p{L}\p{N}_])Garanta\s+seu\s+ingresso\s+com\s+segurança\s+pela\s+Carioca\s+Ticket(?![\p{L}\p{N}_])[.!?…]*/giu, '$1')
+      return (typeof value === 'string' ? value.normalize('NFC') : '')
+        .replace(/Garanta\s+seu\s+ingresso\s+com\s+segurança\s+pela\s+Carioca\s+Ticket(?![\p{L}\p{N}_])[.!?…]*/giu,
+          function (match, offset, text) {
+            return offset > 0 && /[\p{L}\p{N}_]/u.test(text[offset - 1]) ? match : '';
+          })
         .trim();
     }
     function text(value) { return typeof value === 'string' ? value.trim() : ''; }

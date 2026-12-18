@@ -32,6 +32,7 @@ const cases=[
  ['frase como descrição',phrase,phrase,'',null],
  ['descrição ausente',undefined,undefined,'',null],
  ['frase misturada e repetida','Bloco de rua. '+phrase+' '+phrase,'Retirada na loja. '+phrase,'Bloco de rua.','Retirada na loja.'],
+ ['frases consecutivas e acento decomponível',phrase+phrase.normalize('NFD'),phrase.normalize('NFD')+phrase,'',null],
  ['mudança de caixa e espaço','GARANTA SEU INGRESSO COM SEGURANÇA PELA CARIOCA\u00a0TICKET!',undefined,'',null]
 ];
 for(const [name,desc,long,rest,longRest] of cases){
