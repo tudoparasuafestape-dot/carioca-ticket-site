@@ -1,0 +1,16 @@
+{
+  "EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC": {
+    "title": "Bloco dos Malokas Ano 5",
+    "source": "/assets/event-covers/1002495545_15_40r2.jpg",
+    "sourceSha256": "a24e5eda4ad12fb7dca8a0ef70757b3923afaa04fbc452b64389647e1a44a685",
+    "mobile": "/assets/ct-cover-83b869a423a09856d2eb880f77de7142a66bfcad98c8c0a83c4e28e2ce418f8c.jpg",
+    "bytes": 127148
+  },
+  "EVT-17012027-BSW-FOLIA-BAF8C779": {
+    "title": "BSW Folia",
+    "source": "/assets/event-covers/sha256-67242631695f60852a34d249e6198ab3b98b5790a39789c40b02f0fb5cdffee5.png",
+    "sourceSha256": "67242631695f60852a34d249e6198ab3b98b5790a39789c40b02f0fb5cdffee5",
+    "mobile": "/assets/ct-cover-c4a01050bede01e6cc99501336cc87ad7ee144ca9b3b352db33b88ec4137e5c6.jpg",
+    "bytes": 135125
+  }
+}

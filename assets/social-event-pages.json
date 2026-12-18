@@ -1,6 +1,6 @@
 {
   "schema": "CT_PUBLISHED_SHARE_INDEX_V1",
-  "revision": "790c22d93acee41cfd9946fc5a2787eb2d1b6aca746a9cd62d156f0b30479fcd",
+  "revision": "1f0a08c50470a1775205e893652e92a7fb3beb4c235280c6f2bbefee75980a01",
   "generatedAt": "2026-12-18T20:10:01.228Z",
   "fallbacks": [
     {
@@ -14,17 +14,19 @@
       "reason": "NO_VERIFIABLE_END"
     }
   ],
-  "entries": [],
-  "direct": [
+  "entries": [
     {
       "eventId": "EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC",
       "detailUrl": "https://cariocaticket.com.br/evento/?evento=EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC",
-      "endsAt": "2027-02-15T01:00:00.000Z"
+      "endsAt": "2027-02-15T01:00:00.000Z",
+      "sharePath": "/compartilhar/EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC/"
     },
     {
       "eventId": "EVT-17012027-BSW-FOLIA-BAF8C779",
       "detailUrl": "https://cariocaticket.com.br/evento/?evento=EVT-17012027-BSW-FOLIA-BAF8C779",
-      "endsAt": "2027-01-17T21:00:00.000Z"
+      "endsAt": "2027-01-17T21:00:00.000Z",
+      "sharePath": "/compartilhar/EVT-17012027-BSW-FOLIA-BAF8C779/"
     }
-  ]
+  ],
+  "direct": []
 }
