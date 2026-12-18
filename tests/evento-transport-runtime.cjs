@@ -25,7 +25,7 @@ before(async () => {
 });
 after(async () => { if(browser) await browser.close(); });
 
-async function isolated(routeName, run, {analytics=false, submitThrows=false, event='EVT-TEST-A',pageOrigin=host,userAgent,embedded=false,i18n=false}={}) {
+async function isolated(routeName, run, {analytics=false, submitThrows=false, event='EVT-TEST-A',pageOrigin=host,userAgent,embedded=false,i18n=false,taxonomia=false}={}) {
   // Windows WebKit fails before route interception with offline:true, even for
   // an empty fixture. Its unreachable proxy and deny-all routing still isolate it.
   const context = await browser.newContext({offline:engine!=='webkit',serviceWorkers:'block',acceptDownloads:false,
@@ -68,6 +68,8 @@ async function isolated(routeName, run, {analytics=false, submitThrows=false, ev
   });
   await context.routeWebSocket('**/*',socket=>socket.close());
   const page=await context.newPage();
+  // Load the real first-party taxonomy even when WebKit blocks intercepted subresources.
+  if(taxonomia)await page.addInitScript({content:fs.readFileSync(path.join(root,'assets/ct-taxonomia.js'),'utf8')});
   if(submitThrows) await page.addInitScript(()=>{
     HTMLFormElement.prototype.submit=function(){throw new Error('Synthetic submit failure');};
   });
@@ -131,9 +133,12 @@ for (const route of ['evento','evento-v2']) {
     await reply(0,{resultado:res});
     await page.locator('#app').waitFor({state:'visible'});
     assert.equal(await page.locator('#category').textContent(),'Carnaval');
-    assert.equal(await page.locator('#event-genres').isVisible(),!!generos.length);
-    assert.equal(await page.locator('#event-genres').textContent(),generos.join(' · '));
-  }));
+    const badge=await page.locator('#event-genres').evaluate(el=>({
+      text:el.textContent, hidden:el.hidden, display:getComputedStyle(el).display,
+      boxes:el.getClientRects().length
+    }));
+    assert.deepEqual(badge,{text:generos.join(' · '),hidden:!generos.length,display:generos.length?'inline-flex':'none',boxes:generos.length?1:0});
+  },{taxonomia:true}));
 
   if(!baseline) {
   test(`${engine} ${route}: support reference is localized without changing its code`,()=>isolated(route,async ({page,timeout})=>{
