@@ -202,7 +202,12 @@ assert.ok(!eventPage.includes('ctCheckoutPixPublicoIniciarPROD('),
 
 const legacy=resumeFixture('EVT-SYNTHETIC-LEGACY');
 legacy.events.window.focus();
-assert.equal(legacy.stats().invalidations,1,'outras páginas preservam revalidação anterior');
+assert.equal(legacy.stats().invalidations,0,'foco na aba visível preserva oferta válida, também fora de Herminho');
+assert.equal(legacy.timer.length,0);
+legacy.doc.visibilityState='hidden';legacy.events.document.visibilitychange();
+assert.equal(legacy.stats().invalidations,1,'suspensão real revoga também fora de Herminho');
+legacy.doc.visibilityState='visible';legacy.events.document.visibilitychange();legacy.events.window.focus();
+assert.equal(legacy.stats().invalidations,1,'retorno e foco não repetem revogação');
 assert.equal(legacy.timer.length,1);
 assert.equal(legacy.timer[0].ms,4000,'intervalo legado preservado fora de Herminho');
 
