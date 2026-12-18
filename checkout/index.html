@@ -201,7 +201,12 @@
         method==='ctCuponsPublicoValidarSeguroPROD'?22000:45000)
     };
 
-    form.submit();
+    try{form.submit();}catch(error){
+      if(method==='ctCheckoutPublicoCarregarEventoPROD'){
+        var failed=cleanup(id);
+        if(failed)failed.failure(error);
+      }else throw error;
+    }
   }
 
   window.addEventListener('message',function(ev){
@@ -948,7 +953,7 @@
         catalogLoading=false;ctUxSoon();
         if(catalogRefreshWanted){catalogRefreshWanted=false;scheduleCatalogRefresh();}
       }
-      function loadCatalog(refreshEraSelection,availabilityOnly,manualRead){
+      function loadCatalog(refreshEraSelection,availabilityOnly,manualRead,readRetry,retryDeadline){
         if(showRecoveryPending())return;
         if(catalogLoading){catalogRefreshWanted=true;return;}
         if(availabilityOnly&&(orderOwnsCheckout()))return;
@@ -960,28 +965,48 @@
         var request=++catalogRequest;
         catalogRequestStarted=performance.now();
         var ticket=catalogLease&&catalogLease.begin();
-        ctCatalogReadBudget=manualRead===true||(!state.temporalInitialRendered&&!refreshEraSelection)?32000:12000;
+        var retryInitialPublic=!readRetry&&!availabilityOnly&&!refreshEraSelection&&!manualRead&&
+          !state.temporalInitialRendered&&!state.privateFlow&&!state.accessGrant&&!orderOwnsCheckout();
+        // Same bounded catalog retry as checkout v2; no payment retry.
+        if(retryInitialPublic)retryDeadline=catalogRequestStarted+44000;
+        ctCatalogReadBudget=readRetry?Math.max(1,Math.min(32000,Math.floor(retryDeadline-catalogRequestStarted))):
+          (manualRead===true||(!state.temporalInitialRendered&&!refreshEraSelection)?32000:12000);
         catalogLoading=true;ctUxResultSet('');
         if(availabilityOnly)temporalStale();
-        else setLoading(true,'Carregando evento...','Validando disponibilidade e lotes. Aguarde até '+(ctCatalogReadBudget/1000)+' segundos.');
+        else setLoading(true,readRetry?'Tentando confirmar novamente...':'Carregando evento...',
+          retryInitialPublic?'Validando disponibilidade e lotes. Até 44 segundos, incluindo uma nova tentativa se o servidor demorar.':
+          'Validando disponibilidade e lotes. Aguarde até '+(ctCatalogReadBudget/1000)+' segundos.');
         function recoveryOrFailure(){
           var recovery=readRecovery();
           if(!state.temporalInitialRendered&&recovery&&recovery.pedidoId&&recovery.token){recoverOrder(recovery);return;}
           if(!availabilityOnly&&!orderOwnsCheckout())setLoading(false);
           temporalFailure();
         }
-        ctCatalogReadDeadline=setTimeout(function(){
-          if(request!==catalogRequest||!catalogLoading)return;
-          // Expire only this read; never act on a reply after a retry has started.
+        function retryInitialRead(reason){
+          if(request!==catalogRequest||!retryInitialPublic||orderOwnsCheckout()||
+             retryDeadline-performance.now()<1000)return false;
           ++catalogRequest;
           catalogRefreshWanted=false;
           finishCatalogRequest();
-          if(catalogLease)catalogLease.invalidate('read-deadline');
+          if(catalogLease)catalogLease.invalidate(reason);
+          loadCatalog(false,false,false,true,retryDeadline);
+          return true;
+        }
+        function catalogReadFailure(reason){
+          if(request!==catalogRequest||!catalogLoading)return;
+          if(retryInitialRead(reason))return;
+          ++catalogRequest;
+          catalogRefreshWanted=false;
+          finishCatalogRequest();
+          if(catalogLease)catalogLease.invalidate(reason);
           recoveryOrFailure();
-        },ctCatalogReadBudget);
-        google.script.run
+        }
+        ctCatalogReadDeadline=setTimeout(function(){catalogReadFailure('read-deadline');},ctCatalogReadBudget);
+        try{google.script.run
           .withSuccessHandler(function(res){
             if(request!==catalogRequest)return;
+            if((res==null||(res.sucesso===false&&res.codigo==='CT_CHECKOUT_PUBLICO_INDISPONIVEL'))&&
+               retryInitialRead('unavailable'))return;
             finishCatalogRequest();
             if(availabilityOnly&&(orderOwnsCheckout()))return;
             var validEnvelope=catalogLease&&catalogLease.accept(res,ticket);
@@ -1048,11 +1073,11 @@
             }
             if(!availabilityOnly&&!catalogRecovering)setLoading(false);
           })
-          .withFailureHandler(function(){
-            if(request!==catalogRequest)return;
-            finishCatalogRequest();if(catalogLease)catalogLease.invalidate('unavailable');recoveryOrFailure();
+          .withFailureHandler(function(error){
+            catalogReadFailure(error?.message==='CT_PUBLIC_RPC_TIMEOUT'?'read-deadline':'transport-failed');
           })
           .ctCheckoutPublicoCarregarEventoPROD(state.eventId);
+        }catch(error){catalogReadFailure('transport-failed');}
       }
       function suspendCatalog(){
         if(orderOwnsCheckout())return;

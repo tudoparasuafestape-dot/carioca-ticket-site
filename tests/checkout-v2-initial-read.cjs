@@ -6,16 +6,17 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require('playwright');
 const {createFixtures,EVENT}=require('./fixtures/public-canary.cjs');
-const host='https://cariocaticket.com.br', entry=host+'/checkout-v2/?evento='+EVENT;
-const source=fs.readFileSync('checkout-v2/index.html','utf8');
-const app=source.match(/var APP_PROD='([^']+)'/)[1];
+const host='https://cariocaticket.com.br';
 let browser;
 before(async()=>{browser=await chromium.launch({
   executablePath:process.env.CT_TEST_CHROMIUM_EXECUTABLE||undefined,
   headless:true,proxy:{server:'http://127.0.0.1:9',bypass:'<-loopback>'}
 });});
 after(async()=>{if(browser)await browser.close();});
-async function fixture(run){
+async function fixture(checkoutPath,run){
+  const entry=host+'/'+checkoutPath+'/?evento='+EVENT;
+  const source=fs.readFileSync(checkoutPath+'/index.html','utf8');
+  const app=source.match(/var APP(?:_PROD)?='([^']+)'/)[1];
   const ctx=await browser.newContext({offline:true,serviceWorkers:'block',viewport:{width:390,height:844}});
   const page=await ctx.newPage(), posts=[],other=[],errors=[];
   page.on('pageerror',err=>errors.push(err.message));
@@ -63,31 +64,36 @@ async function fixture(run){
     assert.deepEqual(other,[],'no campaign, quote, order, reservation, or payment sent');
   }finally{await ctx.close();}
 }
-test('bridge error retries automatically, same read only, keeps form locked until valid',()=>fixture(async f=>{
+for(const checkoutPath of ['checkout','checkout-v2']){
+const verify=(name,run)=>test(checkoutPath+': '+name,()=>fixture(checkoutPath,run));
+verify('bridge error retries automatically, same read only, keeps form locked until valid',async f=>{
   await f.reply(0,{ok:false});await f.wait(2);await f.locked();await f.reply(1);await f.unlocked();
-}));
-test('official temporary unavailability retries once; a second failure presents manual recovery',()=>fixture(async f=>{
+});
+verify('official temporary unavailability retries once; a second failure presents manual recovery',async f=>{
   const body={sucesso:false,codigo:'CT_CHECKOUT_PUBLICO_INDISPONIVEL'};
   await f.reply(0,{body});await f.wait(2);await f.locked();await f.reply(1,{body});await f.failed();
   await f.page.clock.runFor(45000);await f.wait(2);await f.locked();
-}));
-test('an early failure gives the second read more than 12 seconds without extending the 44-second cap',()=>fixture(async f=>{
+});
+verify('an early failure gives the second read more than 12 seconds without extending the 44-second cap',async f=>{
   await f.reply(0,{ok:false});await f.wait(2);await f.page.clock.runFor(17500);await f.locked();
   await f.reply(1);await f.unlocked();
-}));
-test('silent request gets one read retry and fails closed by the original 44-second cap',()=>fixture(async f=>{
+});
+verify('silent request gets one read retry and fails closed by the original 44-second cap',async f=>{
   await f.page.clock.runFor(32100);await f.wait(2);await f.locked();
   await f.page.clock.runFor(12000);await f.failed();await f.wait(2);await f.locked();
-}));
-test('authoritative closure never retries or exposes availability',()=>fixture(async f=>{
+});
+verify('authoritative closure never retries or exposes availability',async f=>{
   await f.reply(0,{body:{sucesso:false,codigo:'CT_CHECKOUT_PUBLICO_FECHADO'}});
-  await f.page.getByText(/As vendas online deste evento ainda não estão disponíveis/).first().waitFor({state:'visible'});
+  if(checkoutPath==='checkout-v2'){
+    await f.page.getByText(/As vendas online deste evento ainda não estão disponíveis/).first().waitFor({state:'visible'});
+    assert.equal(await f.page.locator('#salePanel').isVisible(),false);
+  }else{await f.failed();await f.locked();}
   await f.page.clock.runFor(45000);await f.wait(1);
-  assert.equal(await f.page.locator('#salePanel').isVisible(),false);
   assert.equal(await f.page.getByRole('option',{name:'Individual',exact:true}).count(),0);
-}));
-test('another event cannot unlock the checkout or trigger an automatic retry',()=>fixture(async f=>{
+});
+verify('another event cannot unlock the checkout or trigger an automatic retry',async f=>{
   const good=await f.positive();good.evento.id='OUTRO-EVENTO';
   await f.reply(0,{body:good});await f.failed();
   await f.page.clock.runFor(45000);await f.wait(1);await f.locked();
-}));
+});
+}
