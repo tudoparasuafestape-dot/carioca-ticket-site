@@ -19,7 +19,7 @@ permissions:
   deployments: read
   pages: read
 concurrency:
-  group: ct-pages-production
+  group: ${{ github.event_name == 'workflow_dispatch' && 'ct-pages-production' || format('ct-frase-unica-ci-{0}', github.event.pull_request.number) }}
   cancel-in-progress: false
 jobs:
   regression:
