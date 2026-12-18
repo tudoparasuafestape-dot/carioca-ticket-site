@@ -1,5 +1,7 @@
 name: CT - Publicar somente compartilhamento BSW
 on:
+  pull_request:
+    paths: ['release/compartilhamento-bsw/guard.py', 'assets/public-share-index.js', 'assets/social-event-pages.json']
   push:
     branches: [main]
     paths: ['release/compartilhamento-bsw/guard.py']
@@ -9,7 +11,7 @@ permissions:
   deployments: read
   pages: read
 concurrency:
-  group: ct-pages-production
+  group: ${{ github.event_name == 'push' && 'ct-pages-production' || format('ct-share-ci-{0}', github.event.pull_request.number) }}
   cancel-in-progress: false
 jobs:
   regression:
