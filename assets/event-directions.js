@@ -22,6 +22,11 @@
   }
   // One canonical public address resolver for every provider and every render.
   // Presence/format checks are not a guarantee of a verified venue entrance.
+  function venueKey(value){
+    return clean(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  }
+  function venueParts(venue,address){return [venueKey(venue)===venueKey(address)?'':clean(venue),clean(address)].filter(Boolean);}
+  function venueLabel(venue,address){return venueParts(venue,address).join(' · ');}
   function resolve(event) {
     event = event || {};
     var venue = clean(event.local), address = clean(event.endereco);
@@ -33,8 +38,7 @@
       (pin || /(?:\d|\bs\s*\/\s*n\b|\bsem n[uú]mero\b)/i.test(address)) &&
       /^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/i.test(state);
     if (!valid) return null;
-    var venueKey=function(value){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();};
-    var destination = [venueKey(venue)===venueKey(address)?'':venue, address, city, state.toUpperCase(), 'Brasil'].filter(Boolean).join(', ');
+    var destination = venueParts(venue,address).concat([city,state.toUpperCase(),'Brasil']).join(', ');
     try {
       if (pin) {
         var coordinates=encodeURIComponent(pin.latitude+','+pin.longitude);
@@ -94,7 +98,7 @@
     var status = document.getElementById('directions-status');
     if (status && status._directionsMessage) setStatus(status, status._directionsMessage);
   });
-  window.CTEventDirections = Object.freeze({ render: render, resolve: resolve });
+  window.CTEventDirections = Object.freeze({ render: render, resolve: resolve, venueLabel: venueLabel });
 }());
 
 
