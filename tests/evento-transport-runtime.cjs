@@ -50,7 +50,7 @@ async function isolated(routeName, run, {analytics=false, submitThrows=false, ev
     if (request.method()==='GET' && u.origin===pageOrigin && u.pathname==='/assets/ct-cover-inline.js')
       return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(root,'assets/ct-cover-inline.js'),'utf8')});
     if(request.method()==='GET' && u.origin===pageOrigin && u.pathname==='/assets/ct-taxonomia.js')
-      return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(root,'assets/ct-taxonomia.js'),'utf8')});
+      return route.fulfill({contentType:'application/javascript; charset=utf-8',body:fs.readFileSync(path.join(root,'assets/ct-taxonomia.js'),'utf8')});
     if(i18n && request.method()==='GET' && u.origin===pageOrigin && ['/assets/public-i18n.js','/assets/event-i18n.js'].includes(u.pathname))
       return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(path.join(root,u.pathname),'utf8')});
     if(request.method()==='GET' && u.origin===host && u.pathname==='/blank-test')
@@ -127,7 +127,7 @@ async function isolated(routeName, run, {analytics=false, submitThrows=false, ev
 }
 
 for (const route of ['evento','evento-v2']) {
-  for(const generos of [[],['Show de Música']])test(`${engine} ${route}: optional genre badge ${generos.length?'visible with text':'takes no space when empty'}`,()=>isolated(route,async ({page,reply,event})=>{
+  for(const generos of [[],['Drama']])test(`${engine} ${route}: optional genre badge ${generos.length?'visible with text':'takes no space when empty'}`,()=>isolated(route,async ({page,reply,event})=>{
     const res=fixture(event,await page.evaluate(()=>Date.now()));
     res.visual={...res.visual,categoria:'Carnaval',generos};
     await reply(0,{resultado:res});
