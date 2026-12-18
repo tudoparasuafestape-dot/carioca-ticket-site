@@ -5352,6 +5352,10 @@ preencherEventos();
 }
 
 function preencherEventos(){
+state.painelSequencia++;
+state.painelEmAndamento=false;
+el.dashboard.classList.add('hidden');
+definirLoading(false);
 
 el.eventSelect.innerHTML =
 '';
@@ -5794,6 +5798,10 @@ document.body.classList.remove('portal-modal-open');
 
 
 function trocarEvento(){
+state.painelSequencia++;
+state.painelEmAndamento=false;
+el.dashboard.classList.add('hidden');
+definirLoading(false);
 
 if(
 !state.produtorAtual
@@ -5866,6 +5874,10 @@ return;
 
 state.painelEmAndamento=true;
 var sequencia=++state.painelSequencia;
+var painelToken=state.token, painelProdutor=state.produtorAtual, painelEvento=state.eventoAtual;
+function painelAtual(){
+  return sequencia===state.painelSequencia && state.token===painelToken && state.produtorAtual===painelProdutor && state.eventoAtual===painelEvento;
+}
 
 el.refreshButton.disabled=true;
 
@@ -5878,7 +5890,7 @@ definirLoading(true,'Carregando painel...');
 var timer=setTimeout(
 function(){
 
-if(sequencia!==state.painelSequencia){
+if(!painelAtual()){
 return;
 }
 
@@ -5903,7 +5915,7 @@ google.script.run
 .withSuccessHandler(
 function(r){
 
-if(sequencia!==state.painelSequencia){
+if(!painelAtual()){
 return;
 }
 
@@ -5945,13 +5957,19 @@ r.mensagem || 'Não foi possível carregar o painel.',
 return;
 }
 
+if(!r.painel.evento || String(r.painel.evento.id||'')!==String(painelEvento.id)){
+  el.dashboard.classList.add('hidden');
+  
+  mostrarMensagem(el.portalMessage,'Não foi possível confirmar os dados do evento selecionado. Atualize o painel.','error');
+  return;
+}
 renderizarPainel(r.painel);
 }
 )
 .withFailureHandler(
 function(erro){
 
-if(sequencia!==state.painelSequencia){
+if(!painelAtual()){
 return;
 }
 
