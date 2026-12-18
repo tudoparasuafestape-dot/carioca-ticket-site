@@ -1271,7 +1271,17 @@
         if(state.eventoId)scheduleEventRefresh();
       }
       window.addEventListener('pagehide',suspendEventOffer);
-      window.addEventListener('focus',resumeEventOffer);
+      function refreshEventOnFocus(){
+        // Browser chrome and dialog interactions can focus a still-visible page.
+        // Keep its current official lease; real background/restore still revokes it.
+        var loaded=state.data;
+        if(document.visibilityState==='visible'&&state.temporalInitialRendered&&
+           loaded?.sucesso===true&&loaded.evento?.id===state.eventoId&&!loaded.editorial&&
+           (loaded.tipos||[]).some(function(t){return (t.lotes||[]).length>0;})&&
+           eventLease&&eventLease.isFresh())return;
+        resumeEventOffer();
+      }
+      window.addEventListener('focus',refreshEventOnFocus);
       window.addEventListener('pageshow',function(event){if(event.persisted)resumeEventOffer();});
       window.addEventListener('online',resumeEventOffer);
       document.addEventListener('visibilitychange',function(){

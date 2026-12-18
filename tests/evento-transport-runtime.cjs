@@ -247,6 +247,20 @@ for (const route of ['evento','evento-v2']) {
     }
   }));
 
+  test(`${engine} ${route}: focus on visible valid offer does not flicker or reload`,()=>isolated(route,async ({page,posts,reply})=>{
+    await reply(); await page.locator('#app').waitFor({state:'visible'});
+    const buy=page.locator('#buyHero'); assert.ok(await buy.getAttribute('href'));
+    const price=await page.locator('#startingPrice').textContent();
+    const lots=await page.locator('#tickets').textContent();
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await page.clock.runFor(5200);
+    assert.equal(posts.length,1); assert.ok(await buy.getAttribute('href'));
+    assert.equal(await page.locator('#startingPrice').textContent(),price);
+    assert.equal(await page.locator('#tickets').textContent(),lots);
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+    assert.equal(await buy.getAttribute('href'),null,'BFCache still invalidates immediately');
+  }));
+
   test(`${engine} ${route}: network/foreground events do not create duplicate RPCs`,()=>isolated(route,async ({page,posts,timeout})=>{
     await page.clock.runFor(38000);
     await page.evaluate(()=>{
