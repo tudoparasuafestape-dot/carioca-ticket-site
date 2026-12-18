@@ -11,7 +11,7 @@ BASE_PUBLISH_JOB=155323948102
 BEFORE={"index.html":"65646a31af8d18ae72772ef873bd8d6b8d0f62ac2b474ab302921ac2514c0826","evento/index.html":"cb2319bcb8b2b619ffe75e922fd117e6ba700121ef3cf436e171cc3f7d7e3af1","evento-v2/index.html":"0de77354cff56383a410333293ac665989c4511377b68ad9c72e0bc4eacac4e8","assets/public-share-index.js":"2440767e74c80c0a665583d60fd8c43d9c130dafce73853f51d64bfb50a6a021","assets/social-event-pages.json":"0be19b18701faed9986b036fdfce3fb393e03ce308c8d72e2bf893dd37967a05"}
 AFTER={"index.html":"16a5ddf5322af34b12e2c1274eb2e0c8fa5ab9aa336b93f2511f386432c6b044","evento/index.html":"61326886b0fe509e6831dafa8e2ed35ccb839a32c70eb95a131bbf9b3979de26","evento-v2/index.html":"82210c81ca2399cdac725fe7c0667fd815f88a1026761c1367266595decd493a","assets/public-share-index.js":"31cc031691472735c1bcd9da90a25fae7ecf28fd3a3df8a8e4c5b018c4c969c3","assets/social-event-pages.json":"3a4fd9441393b1883bb063c5e1eba71af442395a529b46b1142cebae881b27e3"}
 UNCHANGED={"checkout/index.html":"f574f06ee706f34b0dafafbb43cd260de48dbac1c0e728ed033d34375777ca19","checkout-v2/index.html":"ff3cf3dcb33bc8487ba2183433e304aa9be2372197f0214058e84ec0953df660"}
-CHANGES=set(AFTER)
+CHANGES={p for p in AFTER if p.startswith('assets/')}
 TOOLING=set([".github/workflows/ct-publicar-compartilhamento.yml","release/compartilhamento-bsw/guard.py","tests/public-share-catalog-fallback.test.cjs","social-preview-build/index-consumer.test.cjs"])
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
