@@ -4,6 +4,8 @@ on:
     paths:
       - 'evento/index.html'
       - 'evento-v2/index.html'
+      - 'checkout-v2/index.html'
+      - 'tests/checkout-v2-initial-read.cjs'
       - 'assets/ct-analytics.js'
       - 'assets/event-i18n.js'
       - 'tests/evento-transport-runtime.cjs'
@@ -32,3 +34,6 @@ jobs:
       - name: Exercise loading and render error recovery
         if: matrix.browser == 'chromium'
         run: node --test tests/e2e/evento-v2-loading-harness.spec.js
+      - name: Exercise checkout v2 first availability read without live traffic
+        if: matrix.browser == 'chromium'
+        run: node --test tests/checkout-v2-initial-read.cjs

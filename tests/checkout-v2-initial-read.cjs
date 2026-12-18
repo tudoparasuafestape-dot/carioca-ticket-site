@@ -1,0 +1,93 @@
+'use strict';
+// Every request is intercepted; no order, Pix, reservation or live traffic.
+const {test,before,after}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {chromium}=require('playwright');
+const {createFixtures,EVENT}=require('./fixtures/public-canary.cjs');
+const host='https://cariocaticket.com.br', entry=host+'/checkout-v2/?evento='+EVENT;
+const source=fs.readFileSync('checkout-v2/index.html','utf8');
+const app=source.match(/var APP_PROD='([^']+)'/)[1];
+let browser;
+before(async()=>{browser=await chromium.launch({
+  executablePath:process.env.CT_TEST_CHROMIUM_EXECUTABLE||undefined,
+  headless:true,proxy:{server:'http://127.0.0.1:9',bypass:'<-loopback>'}
+});});
+after(async()=>{if(browser)await browser.close();});
+async function fixture(run){
+  const ctx=await browser.newContext({offline:true,serviceWorkers:'block',viewport:{width:390,height:844}});
+  const page=await ctx.newPage(), posts=[],other=[],errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await ctx.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(req.method()==='GET'&&req.url()===entry)return route.fulfill({contentType:'text/html',body:source});
+    if(req.method()==='GET'&&url.origin===host&&/^\/assets\/[a-zA-Z0-9._/-]+$/.test(url.pathname)){
+      const file=path.resolve('.'+url.pathname);
+      if(file.startsWith(path.resolve('assets')+'/')&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});
+    }
+    if(req.method()==='POST'&&req.url()===app){
+      const p=new URLSearchParams(req.postData());
+      if(p.get('metodo')==='ctCheckoutPublicoCarregarEventoPROD'&&JSON.parse(p.get('argsJson'))[0]===EVENT){
+        posts.push({route,id:p.get('ctMinhaCariocaRequestId')});return;
+      }
+      other.push(p.get('metodo'));
+    }
+    return route.abort();
+  });
+  const epoch=Date.parse('2027-01-01T10:00:00Z');
+  await page.clock.install({time:new Date(epoch)});
+  await page.clock.pauseAt(new Date(epoch+10000));
+  const wait=async n=>{
+    const deadline=Date.now()+5000;
+    while(posts.length<n&&Date.now()<deadline)await new Promise(r=>setTimeout(r,10));
+    assert.equal(posts.length,n);
+  };
+  const positive=async()=>await createFixtures({now:()=>page.evaluate(()=>Date.now())})
+    .handlers['publicRpc:ctCheckoutPublicoCarregarEventoPROD']([EVENT]);
+  const reply=async (i,{ok=true,body}={})=>{
+    const p=posts[i];const data={ctMinhaCariocaPost:true,id:p.id,ok,resultado:body===undefined&&ok?await positive():body,erro:'Fixture de transporte'};
+    await p.route.fulfill({contentType:'text/html',body:'<!doctype html><script>top.postMessage('+JSON.stringify(data)+','+JSON.stringify(host)+')</script>'});
+  };
+  const locked=async()=>assert.equal(await page.locator('#typeSelect').isEnabled(),false);
+  const unlocked=async()=>{
+    await page.getByRole('option',{name:'Individual',exact:true}).waitFor({state:'attached'});
+    await page.clock.runFor(100);
+    assert.equal(await page.locator('#typeSelect').isEnabled(),true);
+  };
+  const failed=()=>page.getByText(/^Não foi possível confirmar a disponibilidade agora/).first().waitFor({state:'visible'});
+  try{
+    await page.goto(entry,{waitUntil:'domcontentloaded'});await wait(1);
+    await run({page,posts,wait,reply,locked,unlocked,failed,positive});
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(other,[],'no campaign, quote, order, reservation, or payment sent');
+  }finally{await ctx.close();}
+}
+test('bridge error retries automatically, same read only, keeps form locked until valid',()=>fixture(async f=>{
+  await f.reply(0,{ok:false});await f.wait(2);await f.locked();await f.reply(1);await f.unlocked();
+}));
+test('official temporary unavailability retries once; a second failure presents manual recovery',()=>fixture(async f=>{
+  const body={sucesso:false,codigo:'CT_CHECKOUT_PUBLICO_INDISPONIVEL'};
+  await f.reply(0,{body});await f.wait(2);await f.locked();await f.reply(1,{body});await f.failed();
+  await f.page.clock.runFor(45000);await f.wait(2);await f.locked();
+}));
+test('an early failure gives the second read more than 12 seconds without extending the 44-second cap',()=>fixture(async f=>{
+  await f.reply(0,{ok:false});await f.wait(2);await f.page.clock.runFor(17500);await f.locked();
+  await f.reply(1);await f.unlocked();
+}));
+test('silent request gets one read retry and fails closed by the original 44-second cap',()=>fixture(async f=>{
+  await f.page.clock.runFor(32100);await f.wait(2);await f.locked();
+  await f.page.clock.runFor(12000);await f.failed();await f.wait(2);await f.locked();
+}));
+test('authoritative closure never retries or exposes availability',()=>fixture(async f=>{
+  await f.reply(0,{body:{sucesso:false,codigo:'CT_CHECKOUT_PUBLICO_FECHADO'}});
+  await f.page.getByText(/As vendas online deste evento ainda não estão disponíveis/).first().waitFor({state:'visible'});
+  await f.page.clock.runFor(45000);await f.wait(1);
+  assert.equal(await f.page.locator('#salePanel').isVisible(),false);
+  assert.equal(await f.page.getByRole('option',{name:'Individual',exact:true}).count(),0);
+}));
+test('another event cannot unlock the checkout or trigger an automatic retry',()=>fixture(async f=>{
+  const good=await f.positive();good.evento.id='OUTRO-EVENTO';
+  await f.reply(0,{body:good});await f.failed();
+  await f.page.clock.runFor(45000);await f.wait(1);await f.locked();
+}));
