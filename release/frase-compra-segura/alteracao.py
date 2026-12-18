@@ -16,7 +16,7 @@ def change(route,s):
         body.appendChild(original(node('p', 'catalog-description', visual.descricaoCurta)));
       }''')
   return once(s,"      }else actions.append(buy, more);",'''      } else {
-        if (!event.editorial) body.appendChild(original(node('p', 'catalog-description ct-purchase-note', fraseCompra)));
+        if (!event.editorial) body.appendChild(original(node('p', 'catalog-meta ct-purchase-note', fraseCompra)));
         actions.append(buy, more);
       }''')
  s=once(s,"    #event-genres[hidden]{display:none}",'''    #event-genres[hidden]{display:none}
