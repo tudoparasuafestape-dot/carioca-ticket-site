@@ -170,10 +170,35 @@ function renderCommercial(r){
   document.getElementById('commercial').innerHTML='<div class="policy">'+mini(paymentRows,'Formas de pagamento')+mini(typeRows,'Tipos de ingresso')+'</div>';
 }
 
+function renderEventOnlyFinance(r){
+  var sum=r.resumo||{}, missing='Indisponível';
+  var receita=Number.isFinite(sum.receitaNumero)&&typeof sum.receita==='string'?sum.receita:missing;
+  renderPanel({evento:r.evento,atualizadoEm:r.atualizadoEm,podeMovimentar:false,
+    resumo:{receitaConfirmada:receita,recebidoEvento:missing,aReceberEvento:missing,
+      saldoContaAsaas:missing,saquesReservados:missing,taxasCtPendentes:missing}});
+  document.getElementById('permissionNote').textContent='Consulta do evento disponível. A conta de recebimento do produtor não está ativa; saldo, saques e repasse seguem indisponíveis.';
+  document.getElementById('anticipations').innerHTML='<div class="empty">Antecipação indisponível enquanto a conta de recebimento não estiver ativa.</div>';
+  document.getElementById('history').innerHTML='<div class="empty">Histórico da conta de recebimento indisponível neste modo de consulta.</div>';
+  renderCommercial(r);
+}
+
 async function load(){
   if(state.busy)return;state.busy=true;document.getElementById('refresh').disabled=true;
   try{
-    var r=await rpc('ctFinanceiroProdutorPainelPROD',[String(state.session.token),state.eventId]);
+    var args=[String(state.session.token),state.eventId],r;
+    try{
+      r=await rpc('ctFinanceiroProdutorPainelPROD',args);
+    }catch(error){
+      if(!error||error.message!=='CT_CHECKOUT_PIX_PUBLICO_FINANCEIRO_NAO_ATIVO')throw error;
+      var eventOnly=await rpc('ctFinanceiroEventoCarregarPROD',args);
+      if(!eventOnly||eventOnly.sucesso!==true||eventOnly.autenticado!==true||
+         eventOnly.autorizado!==true||eventOnly.somenteLeitura!==true||
+         !eventOnly.evento||eventOnly.evento.id!==state.eventId)
+        throw new Error('Sua conta não possui permissão FINANCEIRO para este evento.');
+      renderEventOnlyFinance(eventOnly);
+      gate.classList.add('hidden');app.classList.remove('hidden');
+      return;
+    }
     if(!r||r.sucesso!==true||r.autorizado!==true)throw new Error('Sua conta não possui permissão FINANCEIRO para este evento.');
     renderPanel(r);gate.classList.add('hidden');app.classList.remove('hidden');
     try{var legacy=await rpc('ctFinanceiroEventoCarregarPROD',[String(state.session.token),state.eventId]);if(legacy&&legacy.sucesso===true)renderCommercial(legacy)}catch(_){document.getElementById('commercial').innerHTML='<div class="empty">O resumo principal está disponível. O detalhamento comercial não pôde ser carregado agora.</div>'}
