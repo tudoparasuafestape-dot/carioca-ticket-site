@@ -168,7 +168,10 @@ async function fixture(browser, routePath, mobile, options = {}) {
     const f = await fixture(browser, routePath, false, { clock: true, timeoutPayment: true }); await f.fill();
     await f.page.locator('#payButton').click(); await until(() => f.state.payments.length === 1, 'silent local response');
     await f.page.evaluate(() => document.querySelector('#checkoutHome').click()); assert(await f.page.locator('#checkoutLeave').isDisabled());
-    await f.page.clock.fastForward(routePath === '/checkout-v2/' ? 120001 : 45001); await until(async () => !(await f.page.locator('#checkoutLeave').isDisabled()), 'real bridge timeout');
+    await f.page.clock.fastForward(45001);
+    assert(await f.page.locator('#checkoutLeave').isDisabled(), 'Pix still waits for the first response after 45 seconds');
+    assert.equal(f.state.payments.length, 1);
+    await f.page.clock.fastForward(75000); await until(async () => !(await f.page.locator('#checkoutLeave').isDisabled()), 'real bridge timeout');
     assert.equal(f.state.payments.length, 1); await f.page.locator('#checkoutStay').click(); await f.finish();
    });
    await test(routePath + ' unavailable storage does not promise recovery or create another payment', async () => {
