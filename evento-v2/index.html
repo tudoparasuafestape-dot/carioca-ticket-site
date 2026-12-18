@@ -159,6 +159,8 @@
       border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.055);color:#fff;font-weight:900;cursor:pointer;text-align:left
     }
     #event-genres[hidden]{display:none}
+    #ct-purchase-note{display:none}
+    #app:has(#buyHero:is([href^="/checkout/"],[href^="/checkout-v2/"])) #ct-purchase-note{display:block}
     #shortDescription[hidden]{display:none}
     .share-option[hidden]{display:none}
     a.share-option{text-decoration:none}
@@ -629,7 +631,7 @@
       var errorSource='';
       function withoutPurchaseNote(value) {
         return (typeof value === 'string' ? value : '')
-          .replace(/(?<![\p{L}\p{N}_])Garanta\s+seu\s+ingresso\s+com\s+segurança\s+pela\s+Carioca\s+Ticket(?![\p{L}\p{N}_])[.!?…]*/giu, '')
+          .replace(/(^|[^\p{L}\p{N}_])Garanta\s+seu\s+ingresso\s+com\s+segurança\s+pela\s+Carioca\s+Ticket(?![\p{L}\p{N}_])[.!?…]*/giu, '$1')
           .trim();
       }
       function display(id,value,fallback){

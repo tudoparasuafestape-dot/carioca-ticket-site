@@ -4,7 +4,7 @@ P = 'Garanta seu ingresso com segurança pela Carioca Ticket.'
 ROUTES = ('index.html','assets/public-event-catalog.js','evento/index.html','evento-v2/index.html')
 CLEANER = r"""function withoutPurchaseNote(value) {
         return (typeof value === 'string' ? value : '')
-          .replace(/(?<![\p{L}\p{N}_])Garanta\s+seu\s+ingresso\s+com\s+segurança\s+pela\s+Carioca\s+Ticket(?![\p{L}\p{N}_])[.!?…]*/giu, '')
+          .replace(/(^|[^\p{L}\p{N}_])Garanta\s+seu\s+ingresso\s+com\s+segurança\s+pela\s+Carioca\s+Ticket(?![\p{L}\p{N}_])[.!?…]*/giu, '$1')
           .trim();
       }"""
 
@@ -19,11 +19,13 @@ def change(route,s):
     if route=='assets/public-event-catalog.js':
         s=once(s,"    function text(value)",'    '+CLEANER.replace('\n  ','\n')+'\n    function text(value)')
         s=once(s,"      var descricaoCurta = text(visual.descricaoCurta);\n      if (descricaoCurta && descricaoCurta.replace(/[.!?]+$/, '') !== fraseCompra.slice(0, -1)) {\n        body.appendChild(original(node('p', 'catalog-description', visual.descricaoCurta)));\n      }",
-               "      var descricaoCurta = withoutPurchaseNote(visual.descricaoCurta);\n      if (descricaoCurta) body.appendChild(original(node('p', 'catalog-description', descricaoCurta)));\n      body.appendChild(original(node('p', 'catalog-meta ct-purchase-note', fraseCompra)));")
-        return once(s,"        if (!event.editorial) body.appendChild(original(node('p', 'catalog-meta ct-purchase-note', fraseCompra)));\n",'')
+               "      var descricaoCurta = withoutPurchaseNote(visual.descricaoCurta);\n      if (descricaoCurta) body.appendChild(original(node('p', 'catalog-description', descricaoCurta)));")
+        return s
     s=once(s,'''    #ct-purchase-note{display:none}
     #app:has(#buyHero:is([href^="/checkout/"],[href^="/checkout-v2/"])) #ct-purchase-note{display:block}
-    #shortDescription[data-ct-purchase-duplicate]{display:none}''','    #shortDescription[hidden]{display:none}')
+    #shortDescription[data-ct-purchase-duplicate]{display:none}''','''    #ct-purchase-note{display:none}
+    #app:has(#buyHero:is([href^="/checkout/"],[href^="/checkout-v2/"])) #ct-purchase-note{display:block}
+    #shortDescription[hidden]{display:none}''')
     s=once(s,'      function display(id,value,fallback){','      '+CLEANER+'\n      function display(id,value,fallback){')
     s=once(s,'''        var descricaoCurta=String(v.descricaoCurta||'').trim();
         var fraseCompra=$('ct-purchase-note').textContent.trim();

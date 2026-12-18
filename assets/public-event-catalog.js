@@ -41,7 +41,7 @@
 
     function withoutPurchaseNote(value) {
       return (typeof value === 'string' ? value : '')
-        .replace(/(?<![\p{L}\p{N}_])Garanta\s+seu\s+ingresso\s+com\s+segurança\s+pela\s+Carioca\s+Ticket(?![\p{L}\p{N}_])[.!?…]*/giu, '')
+        .replace(/(^|[^\p{L}\p{N}_])Garanta\s+seu\s+ingresso\s+com\s+segurança\s+pela\s+Carioca\s+Ticket(?![\p{L}\p{N}_])[.!?…]*/giu, '$1')
         .trim();
     }
     function text(value) { return typeof value === 'string' ? value.trim() : ''; }
@@ -136,7 +136,6 @@
       var fraseCompra = 'Garanta seu ingresso com segurança pela Carioca Ticket.';
       var descricaoCurta = withoutPurchaseNote(visual.descricaoCurta);
       if (descricaoCurta) body.appendChild(original(node('p', 'catalog-description', descricaoCurta)));
-      body.appendChild(original(node('p', 'catalog-meta ct-purchase-note', fraseCompra)));
       var actions = node('div', 'catalog-actions');
       var buy = node('a', 'btn btn-primary');
       buy.href = (isHerminho ? '/checkout-v2/?evento=' : '/checkout/?evento=') + encodeURIComponent(event.id);
@@ -155,6 +154,7 @@
         body.appendChild(original(node('p', 'catalog-description', window.CTAdvanceSales.message)));
         actions.append(more);
       } else {
+        if (!event.editorial) body.appendChild(original(node('p', 'catalog-meta ct-purchase-note', fraseCompra)));
         actions.append(buy, more);
       }
       body.appendChild(actions);

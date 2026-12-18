@@ -50,18 +50,18 @@ for(const [name,desc,long,rest,longRest] of cases){
    }
  });
 }
-test('agenda também mostra a frase em card editorial ou fechado sem ativar compra',()=>{
+test('agenda não promete compra em card editorial ou fechado',()=>{
  for(const options of [{closed:true},...(read('assets/public-event-catalog.js').includes('event.editorial.versao===1')?[{editorial:true}]:[])]){
   const tree=card(phrase,options);
-  assert.equal(tree.filter(x=>x.textContent===phrase).length,1);
+  assert.equal(tree.filter(x=>x.textContent===phrase).length,0);
   assert.equal(tree.filter(x=>x.href?.startsWith('/checkout/')).length,0);
  }
 });
-test('cache bust da Home e nota não condicionada ao link em fichas públicas válidas',()=>{
+test('cache bust da Home e nota respeita a decisão de venda nas fichas',()=>{
  assert.match(read('index.html'),/public-event-catalog\.js\?v=ct-frase-unica-20261218/);
  for(const r of ['evento/index.html','evento-v2/index.html']){
    const html=read(r);
    assert.match(html,/<main id="app" class="hidden">[\s\S]*?<p id="ct-purchase-note" class="lead" lang="pt-BR" translate="no">/);
-   assert.doesNotMatch(html,/#ct-purchase-note\{display:none\}/);
+   assert.ok(html.includes('#app:has(#buyHero:is([href^="/checkout/"],[href^="/checkout-v2/"])) #ct-purchase-note{display:block}'));
  }
 });
