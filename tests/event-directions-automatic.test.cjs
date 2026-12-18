@@ -74,6 +74,7 @@ for(const route of ['evento','evento-v2']){
  test(route+': all non-location template bytes match verified main, including checkout/campaign/RPC',()=>{
   const original=html.replace(helper,'').replace('        refreshEventLocation(res);\n','')
    .replace("        display('venue',(window.CTEventDirections?.venueLabel?.(e.local,malokasTexto?'Rua João Fragoso de Medeiros':e.endereco)??[e.local,e.endereco].filter(Boolean).join(' · ')),'A confirmar');","        display('venue',[e.local,(malokasTexto?'Rua João Fragoso de Medeiros':e.endereco)].filter(Boolean).join(' · '),'A confirmar');")
+   .replace("      function refreshEventOnFocus(){\n        // Browser chrome and dialog interactions can focus a still-visible page.\n        // Keep its current official lease; real background/restore still revokes it.\n        if(document.visibilityState==='visible'&&eventLease&&eventLease.isFresh())return;\n        resumeEventOffer();\n      }\n      window.addEventListener('focus',refreshEventOnFocus);","      window.addEventListener('focus',resumeEventOffer);")
    .replace('event-directions.js?v=ct-public-address-dedupe-1','event-directions.js?v=20261009-1')
    .replace('event-ride-destinations.js?v=20261030-herminho1','event-ride-destinations.js?v=20261010-3')
    .replace('event-uber.js?v=20261030-pin1','event-uber.js?v=20261010-4')
