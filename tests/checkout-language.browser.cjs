@@ -79,7 +79,7 @@ async function fixture(browser, routePath, mobile, options = {}) {
   return { page, state, context,
     async fill() {
       await page.locator('#typeSelect').selectOption('LOCAL-TYPE'); await page.locator('#lotSelect').selectOption('LOCAL-LOT');
-      await page.locator('#buyerName').fill('Comprador Sintético'); await page.locator('#buyerCpf').fill('00000000000'); await page.locator('#buyerWhatsapp').fill('81999999999');
+      await page.locator('#buyerName').fill('Comprador Sintético'); await page.locator('#buyerCpf').fill('52998224725'); await page.locator('#buyerWhatsapp').fill('81999999999');
       if (options.method === 'CREDIT_CARD') await page.locator('#paymentCard').check();
     },
     async open() { await page.locator('#checkoutHome').click(); await page.locator('#checkoutLeaveDialog').waitFor({ state: 'visible' }); },
