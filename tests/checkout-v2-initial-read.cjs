@@ -97,3 +97,44 @@ verify('another event cannot unlock the checkout or trigger an automatic retry',
   await f.page.clock.runFor(45000);await f.wait(1);await f.locked();
 });
 }
+
+test('checkout: focus and reconnect during first read do not queue a duplicate after an official response',()=>fixture('checkout',async f=>{
+  await f.page.evaluate(()=>{
+    for(let i=0;i<3;i++){
+      window.dispatchEvent(new Event('focus'));
+      window.dispatchEvent(new Event('online'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  });
+  await f.page.clock.runFor(8000);
+  await f.wait(1);
+  await f.reply(0);
+  await f.unlocked();
+  await f.page.clock.runFor(6000);
+  await f.wait(1);
+  await f.unlocked();
+}));
+
+test('checkout: foreground still refreshes after an official availability lease expires',()=>fixture('checkout',async f=>{
+  const offer=await f.positive();
+  offer.validUntil=new Date(Date.parse(offer.serverNow)+8500).toISOString();
+  await f.reply(0,{body:offer});
+  await f.unlocked();
+  await f.page.clock.runFor(8750);
+  await f.wait(2);
+  await f.locked();
+  await f.reply(1);
+  await f.unlocked();
+}));
+
+test('checkout: focus while the one recovery read is pending does not schedule a third read',()=>fixture('checkout',async f=>{
+  await f.reply(0,{ok:false});
+  await f.wait(2);
+  await f.page.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('online'));});
+  await f.page.clock.runFor(8200);
+  await f.reply(1);
+  await f.unlocked();
+  await f.page.clock.runFor(6000);
+  await f.wait(2);
+  await f.unlocked();
+}));
