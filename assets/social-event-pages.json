@@ -1,0 +1,30 @@
+{
+  "schema": "CT_PUBLISHED_SHARE_INDEX_V1",
+  "revision": "790c22d93acee41cfd9946fc5a2787eb2d1b6aca746a9cd62d156f0b30479fcd",
+  "generatedAt": "2026-12-18T20:10:01.228Z",
+  "fallbacks": [
+    {
+      "eventId": "EVT-11102026-RODA-DE-SAMBA-ESTILO-CARIOCA-9397A2FD",
+      "detailUrl": "https://cariocaticket.com.br/evento/?evento=EVT-11102026-RODA-DE-SAMBA-ESTILO-CARIOCA-9397A2FD",
+      "reason": "NO_VERIFIABLE_END"
+    },
+    {
+      "eventId": "EVT-23112026-ERA-BEAUTY-EAC4B673",
+      "detailUrl": "https://cariocaticket.com.br/evento/?evento=EVT-23112026-ERA-BEAUTY-EAC4B673",
+      "reason": "NO_VERIFIABLE_END"
+    }
+  ],
+  "entries": [],
+  "direct": [
+    {
+      "eventId": "EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC",
+      "detailUrl": "https://cariocaticket.com.br/evento/?evento=EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC",
+      "endsAt": "2027-02-15T01:00:00.000Z"
+    },
+    {
+      "eventId": "EVT-17012027-BSW-FOLIA-BAF8C779",
+      "detailUrl": "https://cariocaticket.com.br/evento/?evento=EVT-17012027-BSW-FOLIA-BAF8C779",
+      "endsAt": "2027-01-17T21:00:00.000Z"
+    }
+  ]
+}
