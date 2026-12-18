@@ -49,3 +49,13 @@ test('índice publicado mantém prévia existente e respeita o fim',()=>{
  assert.equal(Share.select(index,id,now),Share.HOME+'compartilhar/'+id+'/');
  assert.equal(Share.select(index,id,now+120000),Share.HOME);
 });
+test('índice com URL direta datada mantém legados e recusa fim ou rota indevida',()=>{
+ const fallback={eventId:'EVT-LEGADO',detailUrl:Share.HOME+'evento/?evento=EVT-LEGADO',reason:'NO_VERIFIABLE_END'};
+ const direct={eventId:id,detailUrl:canonical,endsAt:instant(now+120000)};
+ const index={schema:'CT_PUBLISHED_SHARE_INDEX_V1',revision:'a'.repeat(64),generatedAt:instant(now),direct:[direct],entries:[],fallbacks:[fallback]};
+ assert.equal(Share.select(index,id,now),canonical);
+ assert.equal(Share.select(index,id,now+120000),Share.HOME);
+ assert.equal(Share.select(index,'EVT-LEGADO',now),fallback.detailUrl);
+ assert.equal(Share.select({...index,direct:[{...direct,sharePath:'/compartilhar/'+id+'/'}]},id,now),Share.HOME);
+ assert.equal(Share.select({...index,direct:[direct,direct]},id,now),Share.HOME);
+});
