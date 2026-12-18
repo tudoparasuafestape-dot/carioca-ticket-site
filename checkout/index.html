@@ -198,7 +198,8 @@
         if(p)p.failure(new Error('CT_PUBLIC_RPC_TIMEOUT'));
       },method==='ctPoliticaComercialPreviewPublicoPROD'?22000:
         method==='ctCheckoutPublicoCarregarEventoPROD'?32000:
-        method==='ctCuponsPublicoValidarSeguroPROD'?22000:45000)
+        method==='ctCuponsPublicoValidarSeguroPROD'?22000:
+        method==='ctCheckoutPixPublicoIniciarPROD'&&Array.isArray(args)&&args[0]&&args[0].formaPagamento==='PIX'?120000:45000)
     };
 
     try{form.submit();}catch(error){
