@@ -1074,7 +1074,7 @@
         catalogLoading=false;ctUxSoon();
         if(catalogRefreshWanted){catalogRefreshWanted=false;scheduleCatalogRefresh();}
       }
-      function loadCatalog(refreshEraSelection,availabilityOnly,manualRead){
+      function loadCatalog(refreshEraSelection,availabilityOnly,manualRead,readRetry){
         if(showRecoveryPending())return;
         if(catalogLoading){catalogRefreshWanted=true;return;}
         if(availabilityOnly&&(orderOwnsCheckout()))return;
@@ -1086,25 +1086,35 @@
         var request=++catalogRequest;
         catalogRequestStarted=performance.now();
         var ticket=catalogLease&&catalogLease.begin();
-        ctCatalogReadBudget=manualRead===true||(!state.temporalInitialRendered&&!refreshEraSelection)?32000:12000;
+        var retryInitialPublic=!readRetry&&!availabilityOnly&&!refreshEraSelection&&
+          !state.temporalInitialRendered&&!state.privateFlow&&!state.accessGrant;
+        ctCatalogReadBudget=readRetry?12000:(manualRead===true||(!state.temporalInitialRendered&&!refreshEraSelection)?32000:12000);
         catalogLoading=true;ctUxResultSet('');
         if(availabilityOnly)temporalStale();
-        else setLoading(true,'Carregando evento...','Validando disponibilidade e lotes. Aguarde até '+(ctCatalogReadBudget/1000)+' segundos.');
+        else setLoading(true,readRetry?'Tentando confirmar novamente...':'Carregando evento...',
+          retryInitialPublic?'Validando disponibilidade e lotes. Até 44 segundos, incluindo uma nova tentativa se o servidor demorar.':
+          'Validando disponibilidade e lotes. Aguarde até '+(ctCatalogReadBudget/1000)+' segundos.');
         function recoveryOrFailure(){
           var recovery=readRecovery();
           if(!state.temporalInitialRendered&&recovery&&recovery.pedidoId&&recovery.token){recoverOrder(recovery);return;}
           if(!availabilityOnly&&!orderOwnsCheckout())setLoading(false);
           temporalFailure();
         }
-        ctCatalogReadDeadline=setTimeout(function(){
+        function catalogTransportTimeout(){
           if(request!==catalogRequest||!catalogLoading)return;
-          // Expire only this read; never act on a reply after a retry has started.
+          // Só o catálogo público inicial pode tentar mais uma vez.
+          // Resposta tardia, erro de oferta e tentativa de compra não mudam de regra.
           ++catalogRequest;
           catalogRefreshWanted=false;
           finishCatalogRequest();
           if(catalogLease)catalogLease.invalidate('read-deadline');
+          if(retryInitialPublic&&!orderOwnsCheckout()){
+            loadCatalog(false,false,false,true);
+            return;
+          }
           recoveryOrFailure();
-        },ctCatalogReadBudget);
+        }
+        ctCatalogReadDeadline=setTimeout(catalogTransportTimeout,ctCatalogReadBudget);
         google.script.run
           .withSuccessHandler(function(res){
             if(request!==catalogRequest)return;
@@ -1116,6 +1126,12 @@
             var sealedCover=!privateOffer&&[res?.visual?.capaUrl,res?.visual?.posterUrl].some(function(url){
               return typeof url==='string'&&/^https:\/\/cariocaticket\.com\.br\/assets\/event-covers\/sha256-[a-f0-9]{64}\.png$/.test(url);
             });
+            if(!availabilityOnly&&!validEnvelope&&res?.sucesso===false&&
+              ['CT_CHECKOUT_PUBLICO_EVENTO_NAO_LIBERADO','CT_CHECKOUT_PUBLICO_FECHADO'].indexOf(res.codigo)>=0){
+              if(catalogLease)catalogLease.invalidate('closed');
+              showClosed('As vendas online deste evento ainda não estão disponíveis.');
+              return;
+            }
             if(!res||res.sucesso!==true||!validEnvelope||res.evento?.id!==state.eventId||
                ((hasQuoteContract||sealedCover)&&typeof policy?.exigeCotacaoOficial!=='boolean')){
               if(catalogLease)catalogLease.invalidate('unavailable');
@@ -1166,8 +1182,9 @@
             }
             if(!availabilityOnly&&!catalogRecovering)setLoading(false);
           })
-          .withFailureHandler(function(){
+          .withFailureHandler(function(error){
             if(request!==catalogRequest)return;
+            if(error?.message==='CT_PUBLIC_RPC_TIMEOUT'){catalogTransportTimeout();return;}
             finishCatalogRequest();if(catalogLease)catalogLease.invalidate('unavailable');recoveryOrFailure();
           })
           .ctCheckoutPublicoCarregarEventoPROD(state.eventId,state.accessGrant);
