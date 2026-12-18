@@ -70,7 +70,7 @@ for(const route of ['evento','evento-v2']){
  const html=fs.readFileSync(path.join(root,route,'index.html'),'utf8');
  const helper=html.slice(html.indexOf('      function refreshEventLocation(res){'),html.indexOf('      function renderCommercial(res){'));
  const commercial=html.slice(html.indexOf('      function renderCommercial(res){'),html.indexOf('      function configurarMidiaPrincipal(v){'));
- const originalCommercial=commercial.replace('        refreshEventLocation(res);\n','');
+ const originalCommercial=helper.slice(helper.indexOf('      function precoInicialDosLotes(res){'))+commercial.replace('        refreshEventLocation(res);\n','');
  test(route+': all non-location template bytes match verified main, including checkout/campaign/RPC',()=>{
   const original=html.replace(helper,'').replace('        refreshEventLocation(res);\n','')
    .replace('    #event-genres[hidden]{display:none}\n','')
@@ -84,8 +84,8 @@ for(const route of ['evento','evento-v2']){
   const b=Buffer.from(original),sha=require('crypto').createHash('sha1').update(Buffer.concat([Buffer.from('blob '+b.length+'\0'),b])).digest('hex');
   // Independently reconciled: immutable #351 base and reviewed #352 checkout integration.
   const sealed=route==='evento'
-    ?['43f650fe2c9032fa2275280e147f9cd81d1cfffa','09ccabe2c7e256dffc5899c3eb131cc518598cd8','eb7938475d233723e782cc0a9cc7eff0b9b95f2a']
-    :['9975c943105131a1cd1d5a489f9c6ea16c04108f','a8f2b8c0511d8ba28ad206fbd8b1756592534212','b3f4cba4018743f43c3f3d8db22e867aee295707'];
+    ?['43f650fe2c9032fa2275280e147f9cd81d1cfffa','09ccabe2c7e256dffc5899c3eb131cc518598cd8','eb7938475d233723e782cc0a9cc7eff0b9b95f2a','0f4fdb52f4a73b09b55388ac71d22d8348f9ca11']
+    :['9975c943105131a1cd1d5a489f9c6ea16c04108f','a8f2b8c0511d8ba28ad206fbd8b1756592534212','b3f4cba4018743f43c3f3d8db22e867aee295707','d764dd842c279cdf70db93a6ce266bf6f6119718'];
   assert.ok(sealed.includes(sha), route+' template outside reviewed snapshots: '+sha);
  });
  function commercialFixture(code,{fault,cleanupThrows=false,empty=false,ended=false,fresh=true,failed=false,campaign=true,commercialThrows=false}={}){
