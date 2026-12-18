@@ -681,8 +681,13 @@ for (const locale of Object.keys(dictionaries)) {
       const card = page.locator(`[data-event-id="${event.id}"]`);
       const title = card.locator('.catalog-title a');
       await expect(title).toHaveText(event.nome);
-      const original = await card.locator('.catalog-original').evaluateAll(nodes => nodes.map(node => ({ lang: node.lang, translate: node.getAttribute('translate') })));
+      const original = await card.locator('.catalog-original:not(.ct-purchase-note)').evaluateAll(nodes => nodes.map(node => ({ lang: node.lang, translate: node.getAttribute('translate') })));
       expect(original).toHaveLength(5);
+      const purchaseNote = card.locator('.ct-purchase-note');
+      await expect(purchaseNote).toHaveCount(1);
+      await expect(purchaseNote).toHaveText('Garanta seu ingresso com segurança pela Carioca Ticket.');
+      await expect(purchaseNote).toHaveAttribute('lang', 'pt-BR');
+      await expect(purchaseNote).toHaveAttribute('translate', 'no');
       expect(original.every(item => item.lang === 'pt-BR' && item.translate === 'no')).toBe(true);
       await expect(card.locator('.catalog-description')).toHaveText(event.visual.descricaoCurta);
       await expect(card.locator('.btn-primary')).toHaveAccessibleName(dictionary.buy + ': ' + event.nome);
@@ -743,8 +748,8 @@ for (const locale of Object.keys(dictionaries)) {
     await page.reload();
     await expect(page.locator('.catalog-card')).toHaveCount(1);
     await expect(page.locator('.catalog-title a')).toHaveAttribute('lang', 'pt-BR');
-    await expect(page.locator('.catalog-meta')).toHaveText(dictionary.dateMissing);
-    await expect(page.locator('.catalog-meta')).not.toHaveClass(/catalog-original/);
+    await expect(page.locator('.catalog-meta:not(.ct-purchase-note)')).toHaveText(dictionary.dateMissing);
+    await expect(page.locator('.catalog-meta:not(.ct-purchase-note)')).not.toHaveClass(/catalog-original/);
     await expect(page.locator('.catalog-venue')).toHaveText(dictionary.venueMissing);
     await expect(page.locator('.catalog-image-fallback')).toHaveText(dictionary.coverMissing);
     expect(state.errors).toEqual([]);

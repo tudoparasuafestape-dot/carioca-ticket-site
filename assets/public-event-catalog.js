@@ -39,6 +39,14 @@
     var H = I && typeof I.matches === 'function' ? I : null;
     function tr(key, fallback, values) { return I ? I.t(key, values) : fallback; }
 
+    function withoutPurchaseNote(value) {
+      return (typeof value === 'string' ? value.normalize('NFC') : '')
+        .replace(/Garanta\s+seu\s+ingresso\s+com\s+segurança\s+pela\s+Carioca\s+Ticket(?![\p{L}\p{N}_])[.!?…]*/giu,
+          function (match, offset, text) {
+            return offset > 0 && /[\p{L}\p{N}_]/u.test(text[offset - 1]) ? match : '';
+          })
+        .trim();
+    }
     function text(value) { return typeof value === 'string' ? value.trim() : ''; }
     function normalize(value) {
       return text(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -129,10 +137,8 @@
       body.appendChild(date ? original(node('p', 'catalog-meta', date)) : node('p', 'catalog-meta', tr('dateMissing', 'Data e horário não informados')));
       body.appendChild(venue ? original(node('p', 'catalog-venue', venue)) : node('p', 'catalog-venue', tr('venueMissing', 'Local não informado')));
       var fraseCompra = 'Garanta seu ingresso com segurança pela Carioca Ticket.';
-      var descricaoCurta = text(visual.descricaoCurta);
-      if (descricaoCurta && descricaoCurta.replace(/[.!?]+$/, '') !== fraseCompra.slice(0, -1)) {
-        body.appendChild(original(node('p', 'catalog-description', visual.descricaoCurta)));
-      }
+      var descricaoCurta = withoutPurchaseNote(visual.descricaoCurta);
+      if (descricaoCurta) body.appendChild(original(node('p', 'catalog-description', descricaoCurta)));
       var actions = node('div', 'catalog-actions');
       var buy = node('a', 'btn btn-primary');
       buy.href = (isHerminho ? '/checkout-v2/?evento=' : '/checkout/?evento=') + encodeURIComponent(event.id);

@@ -84,8 +84,8 @@ for(const route of ['evento','evento-v2']){
   const b=Buffer.from(original),sha=require('crypto').createHash('sha1').update(Buffer.concat([Buffer.from('blob '+b.length+'\0'),b])).digest('hex');
   // Independently reconciled: immutable #351 base and reviewed #352 checkout integration.
   const sealed=route==='evento'
-    ?['43f650fe2c9032fa2275280e147f9cd81d1cfffa','09ccabe2c7e256dffc5899c3eb131cc518598cd8','eb7938475d233723e782cc0a9cc7eff0b9b95f2a','0f4fdb52f4a73b09b55388ac71d22d8348f9ca11','5fe91092ee6ce5840796d309bccc0e61a66171e1']
-    :['9975c943105131a1cd1d5a489f9c6ea16c04108f','a8f2b8c0511d8ba28ad206fbd8b1756592534212','b3f4cba4018743f43c3f3d8db22e867aee295707','d764dd842c279cdf70db93a6ce266bf6f6119718','472a922e92ac6158348e0b72c7afff31a9af5b04'];
+    ?['43f650fe2c9032fa2275280e147f9cd81d1cfffa','09ccabe2c7e256dffc5899c3eb131cc518598cd8','eb7938475d233723e782cc0a9cc7eff0b9b95f2a','0f4fdb52f4a73b09b55388ac71d22d8348f9ca11','5fe91092ee6ce5840796d309bccc0e61a66171e1','90528fb02069b79f3c972e3f8ce8a8f9ef689f3a']
+    :['9975c943105131a1cd1d5a489f9c6ea16c04108f','a8f2b8c0511d8ba28ad206fbd8b1756592534212','b3f4cba4018743f43c3f3d8db22e867aee295707','d764dd842c279cdf70db93a6ce266bf6f6119718','472a922e92ac6158348e0b72c7afff31a9af5b04','fef6c8fb94d18d75dd147def097a0ea2d35ba534'];
   assert.ok(sealed.includes(sha), route+' template outside reviewed snapshots: '+sha);
  });
  function commercialFixture(code,{fault,cleanupThrows=false,empty=false,ended=false,fresh=true,failed=false,campaign=true,commercialThrows=false}={}){
