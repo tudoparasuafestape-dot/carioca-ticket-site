@@ -945,6 +945,16 @@
         }
       }
 
+      function precoInicialDosLotes(res){
+        // Show the price from the saleable lot returned in this same offer.
+        // Do not reuse a textual summary that may refer to another lot.
+        var menor=null;
+        (res.tipos||[]).forEach(function(t){(t.lotes||[]).forEach(function(l){
+          var p=l.precoNumero;
+          if(typeof p==='number'&&Number.isFinite(p)&&p>=0&&(menor===null||p<menor))menor=p;
+        });});
+        return menor===null?'':money(menor);
+      }
       function renderCommercial(res){
         if(res?.editorial?.versao===1){
           state.data=res;
@@ -958,7 +968,7 @@
         }
         refreshEventLocation(res);
         state.data=res;
-        display('startingPrice',res.menorPreco,'Consulte');
+        display('startingPrice',precoInicialDosLotes(res),'Consulte');
         ['buyHero','buySide','buyMobile','buyClosing'].forEach(function(id){$(id).removeAttribute('aria-disabled');});
         var buy='/checkout/?evento='+encodeURIComponent(state.eventoId);
         ['buyHero','buySide','buyMobile','buyClosing'].forEach(function(id){$(id).href=buy;});
@@ -1136,9 +1146,9 @@
         ['buyHero','buySide','buyMobile','buyClosing'].forEach(function(id){
           $(id).removeAttribute('href');$(id).setAttribute('aria-disabled','true');
         });
-        $('startingPrice').textContent=tr('Consulte');
-        $('tickets').textContent=tr('Consulte');
-        eventNotice.textContent=tr('Consulte');
+        $('startingPrice').textContent='—';
+        $('tickets').textContent='';
+        eventNotice.textContent=tr('Validando disponibilidade e lotes.');
       }
       function eventTemporalFailure(){
         if(typeof limparCapaInline === "function") limparCapaInline();
@@ -1164,30 +1174,31 @@
         loadRunning=false;
         if(eventRefreshWanted){eventRefreshWanted=false;scheduleEventRefresh();}
       }
+      var eventOfferWasSuspended=false;
       function suspendEventOffer(){
+        if(eventOfferWasSuspended)return;
+        eventOfferWasSuspended=true;
         if(typeof limparCapaInline === "function") limparCapaInline();
         if(eventLease)eventLease.invalidate('suspended');
         if(state.eventoId)staleEventOffer();
       }
       function resumeEventOffer(){
-        suspendEventOffer();
-        if(document.visibilityState!=='hidden'&&state.eventoId)scheduleEventRefresh();
+        if(document.visibilityState==='hidden'||!state.eventoId)return;
+        if(!eventOfferWasSuspended&&(loadRunning||eventLease?.isFresh()))return;
+        eventOfferWasSuspended=false;
+        
+        scheduleEventRefresh();
       }
       window.addEventListener('pagehide',suspendEventOffer);
-      function refreshEventOnFocus(){
-        // Browser chrome and dialog interactions can focus a still-visible page.
-        // Keep its current official lease; real background/restore still revokes it.
-        var loaded=state.data;
-        if(document.visibilityState==='visible'&&state.temporalInitialRendered&&
-           loaded?.sucesso===true&&loaded.evento?.id===state.eventoId&&!loaded.editorial&&
-           (loaded.tipos||[]).some(function(t){return (t.lotes||[]).length>0;})&&
-           eventLease&&eventLease.isFresh())return;
-        resumeEventOffer();
-      }
-      window.addEventListener('focus',refreshEventOnFocus);
-      window.addEventListener('pageshow',function(event){if(event.persisted)resumeEventOffer();});
+      window.addEventListener('focus',resumeEventOffer);
+      window.addEventListener('pageshow',function(event){
+        if(event.persisted){suspendEventOffer();resumeEventOffer();}
+      });
       window.addEventListener('online',resumeEventOffer);
-      document.addEventListener('visibilitychange',resumeEventOffer);
+      document.addEventListener('visibilitychange',function(){
+        if(document.visibilityState==='hidden')suspendEventOffer();
+        else resumeEventOffer();
+      });
 
       function load(availabilityOnly){
         availabilityOnly=availabilityOnly===true;
