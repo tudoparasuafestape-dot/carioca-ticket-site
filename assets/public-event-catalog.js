@@ -151,7 +151,7 @@
         body.appendChild(original(node('p', 'catalog-description', window.CTAdvanceSales.message)));
         actions.append(more);
       } else {
-        if (!event.editorial) body.appendChild(original(node('p', 'catalog-description ct-purchase-note', fraseCompra)));
+        if (!event.editorial) body.appendChild(original(node('p', 'catalog-meta ct-purchase-note', fraseCompra)));
         actions.append(buy, more);
       }
       body.appendChild(actions);
