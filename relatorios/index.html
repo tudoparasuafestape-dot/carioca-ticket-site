@@ -30,7 +30,10 @@
 <section class="section"><div class="head"><div><h2>Formas de pagamento</h2><p>Distribuição da receita confirmada.</p></div></div><div class="panel" id="payments"></div></section>
 <section class="section"><div class="head"><div><h2>Origens de venda</h2><p>Canais registrados nas vendas confirmadas.</p></div></div><div class="panel" id="origins"></div></section>
 <section class="section"><div class="head"><div><h2>Evolução diária</h2><p>Vendas, acessos e receita por dia.</p></div></div><div class="panel" id="evolution"></div></section>
-</main>
+<section class="section" id="gradeVendidos"><div class="head"><div><h2>Vendidos confirmados por tamanho</h2><p>Checkout público. Agrupado por combo, lote e tamanho registrado no pedido. Não inclui cortesias, estornos nem vendas sem registro no checkout.</p></div></div>
+<div class="panel"><button class="ghost" type="button" id="gradeConsultar">Consultar tamanhos vendidos</button><button class="ghost" type="button" id="gradeExportar" disabled>Exportar CSV de tamanhos</button>
+<p id="gradeStatus" role="status" aria-live="polite"></p>
+<div class="table-wrap"><table class="table" id="gradeTabela" hidden><thead><tr><th>Combo</th><th>Lote</th><th>Tamanho</th><th>Confirmados</th></tr></thead><tbody id="gradeLinhas"></tbody></table></div></div></section></main>
 <script>
 (function(){
 'use strict';
@@ -44,7 +47,78 @@ window.addEventListener('message',function(ev){if(ev.origin!=='https://script.go
 function deny(msg){gateLoading.classList.add('hidden');gateDenied.classList.remove('hidden');gateMessage.textContent=msg||'Acesso restrito.'}
 function listBox(items){if(!Array.isArray(items)||!items.length)return '<div class="empty">Sem dados confirmados.</div>';return '<div class="table-wrap"><table class="table"><thead><tr><th>Categoria</th><th>Quantidade</th><th>Valor</th></tr></thead><tbody>'+items.map(function(x){return '<tr><td>'+esc(x.chave)+'</td><td>'+Number(x.quantidade||0)+'</td><td>'+esc(x.valor||'R$ 0,00')+'</td></tr>'}).join('')+'</tbody></table></div>'}
 function evolution(items){if(!Array.isArray(items)||!items.length)return '<div class="empty">Ainda não há vendas confirmadas para exibir.</div>';return '<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Vendas</th><th>Acessos</th><th>Receita</th></tr></thead><tbody>'+items.map(function(x){return '<tr><td>'+esc(x.data)+'</td><td>'+Number(x.vendas||0)+'</td><td>'+Number(x.acessos||0)+'</td><td>'+esc(x.receita||'R$ 0,00')+'</td></tr>'}).join('')+'</tbody></table></div>'}
-async function init(){var s=session(),eventId=String(new URLSearchParams(location.search).get('evento')||'').trim();if(!s||!s.token){deny('Entre no Portal do Produtor para acessar os Relatórios.');return}if(!eventId){deny('Selecione um evento na Central Mobile antes de abrir os Relatórios.');return}try{var r=await rpc('ctRelatoriosEventoCarregarPROD',[String(s.token),eventId]);if(!r||r.sucesso!==true||r.autorizado!==true)throw new Error('Sua conta não possui permissão RELATORIOS para este evento.');var e=r.evento||{},v=r.vendas||{},i=r.ingressos||{};document.getElementById('eventName').textContent=e.nome||eventId;document.getElementById('eventMeta').innerHTML=[e.data,e.horario,e.local,[e.cidade,e.uf].filter(Boolean).join(' - ')].filter(Boolean).map(function(x){return '<span class="chip">'+esc(x)+'</span>'}).join('');document.getElementById('tickets').textContent=Number(i.total||0);document.getElementById('present').textContent=Number(i.presentes||0);document.getElementById('present2').textContent=Number(i.presentes||0);document.getElementById('checkRate').textContent=Number(i.taxaCheckin||0).toLocaleString('pt-BR')+'%';document.getElementById('active').textContent=Number(i.ativos||0);document.getElementById('valid').textContent=Number(i.validos||0);document.getElementById('pending').textContent=Number(i.pendentes||0);document.getElementById('cancelled').textContent=Number(i.cancelados||0);document.getElementById('revenue').textContent=v.receita||'R$ 0,00';document.getElementById('sales').textContent=Number(v.vendasConfirmadas||0);document.getElementById('accesses').textContent=Number(v.acessosConfirmados||0);document.getElementById('updated').textContent=r.atualizadoEm||'—';document.getElementById('types').innerHTML=listBox(v.tipos);document.getElementById('payments').innerHTML=listBox(v.pagamentos);document.getElementById('origins').innerHTML=listBox(v.origens);document.getElementById('evolution').innerHTML=evolution(v.evolucao);gate.classList.add('hidden');app.classList.remove('hidden')}catch(e){deny(e&&e.message?e.message:String(e))}}
+'use strict';
+// Bind to the exact object that populated the currently selected event's report.
+// Never re-query, accept raw orders, or include fields outside this projection.
+function gradeCsv(snapshot,eventId,loadedEventId) {
+  if (!eventId || eventId !== loadedEventId || !snapshot || snapshot.sucesso !== true ||
+      snapshot.eventoId !== eventId || snapshot.estado !== 'APURADO' || !Array.isArray(snapshot.linhas) ||
+      !Number.isSafeInteger(snapshot.confirmadosComTamanho) || snapshot.confirmadosComTamanho < 0 ||
+      snapshot.confirmadosSemGrade || snapshot.registrosPendentes) throw Error('GRADE_CSV_INDISPONIVEL');
+  const quote = value => {
+    if(typeof value !== 'string' || !value.trim() || /[\u0000-\u001f\u007f]/u.test(value)) throw Error('GRADE_CSV_INDISPONIVEL');
+    if (/^[\s\p{Cf}]*[=+\-@＝＋－＠]/u.test(value)) value = "'" + value;
+    return '"' + value.replace(/"/g,'""') + '"';
+  };
+  let n = 0;
+  const rows = ['Combo;Lote;Tamanho;Confirmados'];
+  for(const r of snapshot.linhas) {
+    if(!r || !Number.isSafeInteger(r.confirmados) || r.confirmados < 1) throw Error('GRADE_CSV_INDISPONIVEL');
+    n += r.confirmados;
+    rows.push([quote(r.tipoNome),quote(r.loteNome),quote(r.tamanho),r.confirmados].join(';'));
+  }
+  if (!Number.isSafeInteger(n) || n !== snapshot.confirmadosComTamanho) throw Error('GRADE_CSV_INDISPONIVEL');
+  return '\uFEFF' + rows.join('\r\n') + '\r\n';
+}
+
+
+function iniciarRelatorioGrade(s,eventId){
+  var botao=document.getElementById('gradeConsultar'),status=document.getElementById('gradeStatus'),
+      corpo=document.getElementById('gradeLinhas'),tabela=document.getElementById('gradeTabela');
+  var exportar=document.getElementById('gradeExportar'), csv=null, geracao=0;
+  function vigente(){
+    var atual = session();
+    return atual && String(atual.token)===String(s.token) &&
+      new URLSearchParams(location.search).get('evento')===eventId;
+  }
+  function invalidar(){geracao++;csv=null;exportar.disabled=true;corpo.replaceChildren();tabela.hidden=true;status.textContent='';}
+  window.addEventListener('pagehide',invalidar);
+  window.addEventListener('popstate',invalidar);
+  window.addEventListener('storage',function(ev){if(!ev.key||ev.key===STORAGE)invalidar();});
+  exportar.addEventListener('click',function(){
+    if(!csv || !vigente()){invalidar();return;}
+    var url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})), link=document.createElement('a');
+    try {link.href=url;link.download='tamanhos-confirmados-'+eventId+'.csv';document.body.append(link);link.click();}
+    finally {link.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);}
+  });
+  botao.addEventListener('click',async function(){
+    if(botao.disabled)return;
+    invalidar();if(!vigente())return;var rodada=geracao;botao.disabled=true;status.textContent='Consultando os registros confirmados…';corpo.replaceChildren();tabela.hidden=true;
+    try{
+      var r=await rpc('ctRelatorioGradeVendidosPROD',[String(s.token),eventId]);
+      if(rodada!==geracao||!vigente())return;
+      if(!r||r.sucesso!==true||r.eventoId!==eventId||['APURADO','PARCIAL'].indexOf(r.estado)<0||!Array.isArray(r.linhas))
+        throw Error('INDISPONIVEL');
+      var fragmento=document.createDocumentFragment();
+      r.linhas.forEach(function(l){
+        if(!l||!Number.isSafeInteger(l.confirmados)||l.confirmados<1)throw Error('INDISPONIVEL');
+        var tr=document.createElement('tr');
+        [l.tipoNome,l.loteNome,l.tamanho,l.confirmados].forEach(function(v){
+          var td=document.createElement('td');td.textContent=String(v||'');tr.append(td);
+        });fragmento.append(tr);
+      });
+      corpo.append(fragmento);if(r.estado==='APURADO'){csv=gradeCsv(r,eventId,eventId);exportar.disabled=false;}tabela.hidden=!r.linhas.length;
+      if(r.estado==='APURADO'&&r.confirmadosComTamanho===0)status.textContent='Nenhum vendido confirmado com tamanho no checkout público.';
+      else if(r.estado==='PARCIAL')status.textContent=(Number.isSafeInteger(r.confirmadosComTamanho)?r.confirmadosComTamanho+' confirmados com tamanho. ':'Total por tamanho indisponível. ')+
+        (r.confirmadosSemGrade?r.confirmadosSemGrade+' unidades confirmadas sem tamanho registrado. ':'')+
+        (r.registrosPendentes?'Há registros pendentes de verificação.':'');
+      else status.textContent=r.confirmadosComTamanho+' vendidos confirmados com tamanho.';
+    }catch(_){if(rodada!==geracao)return;invalidar();status.textContent='Relatório por tamanho indisponível. Não há um total confirmado para exibir.';}
+    finally{botao.disabled=false;}
+  });
+}
+
+async function init(){var s=session(),eventId=String(new URLSearchParams(location.search).get('evento')||'').trim();if(!s||!s.token){deny('Entre no Portal do Produtor para acessar os Relatórios.');return}if(!eventId){deny('Selecione um evento na Central Mobile antes de abrir os Relatórios.');return}try{var r=await rpc('ctRelatoriosEventoCarregarPROD',[String(s.token),eventId]);if(!r||r.sucesso!==true||r.autorizado!==true)throw new Error('Sua conta não possui permissão RELATORIOS para este evento.');var e=r.evento||{},v=r.vendas||{},i=r.ingressos||{};iniciarRelatorioGrade(s,eventId);document.getElementById('eventName').textContent=e.nome||eventId;document.getElementById('eventMeta').innerHTML=[e.data,e.horario,e.local,[e.cidade,e.uf].filter(Boolean).join(' - ')].filter(Boolean).map(function(x){return '<span class="chip">'+esc(x)+'</span>'}).join('');document.getElementById('tickets').textContent=Number(i.total||0);document.getElementById('present').textContent=Number(i.presentes||0);document.getElementById('present2').textContent=Number(i.presentes||0);document.getElementById('checkRate').textContent=Number(i.taxaCheckin||0).toLocaleString('pt-BR')+'%';document.getElementById('active').textContent=Number(i.ativos||0);document.getElementById('valid').textContent=Number(i.validos||0);document.getElementById('pending').textContent=Number(i.pendentes||0);document.getElementById('cancelled').textContent=Number(i.cancelados||0);document.getElementById('revenue').textContent=v.receita||'R$ 0,00';document.getElementById('sales').textContent=Number(v.vendasConfirmadas||0);document.getElementById('accesses').textContent=Number(v.acessosConfirmados||0);document.getElementById('updated').textContent=r.atualizadoEm||'—';document.getElementById('types').innerHTML=listBox(v.tipos);document.getElementById('payments').innerHTML=listBox(v.pagamentos);document.getElementById('origins').innerHTML=listBox(v.origens);document.getElementById('evolution').innerHTML=evolution(v.evolucao);gate.classList.add('hidden');app.classList.remove('hidden')}catch(e){deny(e&&e.message?e.message:String(e))}}
 init();
 }());
 </script>
