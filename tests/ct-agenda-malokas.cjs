@@ -26,7 +26,7 @@ async function diagnostico(p){
     transporte:el.dataset.ctAgendaTransport,backendMs:Number(el.dataset.ctAgendaBackendMs)}));
   assert.equal(d.fase,'ready');checkTempo(d.ms);return d;
 }
-async function capa(p,espera,layout=false){
+async function capa(p,espera,layout=false,esperada=foto){
   const card=p.locator(selector);await card.waitFor({timeout:espera});
   if(layout){
     for(const label of ['Fechar anúncio','Continuar sem estas opções']){
@@ -37,7 +37,9 @@ async function capa(p,espera,layout=false){
   const img=card.locator('.catalog-photo img');await img.waitFor({timeout:espera});
   await p.waitForFunction((card)=>{const i=document.querySelector(card+' .catalog-photo img');return i?.complete&&i.naturalWidth>0;}, selector,{timeout:espera});
   assert.equal(await card.locator('.catalog-image-fallback').isVisible(),false,'Placeholder não pode ficar visível com arte cadastrada');
-  assert.equal(new URL(await img.getAttribute('src'), origin).pathname,foto);
+  const imagem=new URL(await img.getAttribute('src'), origin);
+  assert.equal(imagem.origin,origin,'A capa deve vir do domínio oficial');
+  assert.equal(imagem.pathname,esperada);
   if(layout){
     const d=await img.evaluate(i=>{const a=i.getBoundingClientRect(), b=i.parentElement.getBoundingClientRect();
     return {iW:a.width,iH:a.height,w:b.width,h:b.height,fit:getComputedStyle(i).objectFit};});
@@ -101,9 +103,23 @@ async function live(browser){
   assert.ok(['direto','iframe'].includes(d.transporte),'Transporte público não identificado');
   console.log('Agenda mobile antes da checagem de imagem: '+JSON.stringify(d));
   if(Date.now()<abertoAte){
-   await capa(p,8000,true);
-   const res=await ctx.request.get(origin+foto);
-   assert.equal(res.status(),200);assert.equal(crypto.createHash('sha256').update(await res.body()).digest('hex'),fotoHash);
+   const manifesto=JSON.parse(fs.readFileSync(path.join(ROOT,'assets/event-cover-public.json'),'utf8'));
+   const oficial=manifesto[eid];
+   assert.ok(oficial,'Malokas sem entrada no manifesto oficial de capas');
+   assert.equal(oficial.source,foto,'O manifesto deve preservar a arte cadastrada');
+   assert.equal(oficial.sourceSha256,fotoHash,'A arte original deve manter sua identidade');
+   assert.match(oficial.mobile,/^\/assets\/ct-cover-[a-f0-9]{64}\.jpg$/);
+   const local=fs.readFileSync(path.join(ROOT,oficial.mobile.slice(1)));
+   assert.equal(local.length,oficial.bytes,'Arquivo móvel diverge do tamanho no manifesto');
+   await capa(p,8000,true,oficial.mobile);
+   const res=await ctx.request.get(origin+oficial.mobile);
+   assert.equal(res.status(),200);
+   assert.match(res.headers()['content-type']||'',/^image\/jpeg(?:;|$)/i);
+   const publicada=await res.body();
+   assert.ok(publicada.equals(local),'A capa móvel publicada difere do arquivo oficial do repositório');
+   const original=await ctx.request.get(origin+oficial.source);
+   assert.equal(original.status(),200);
+   assert.equal(crypto.createHash('sha256').update(await original.body()).digest('hex'),oficial.sourceSha256);
   }
   if(process.env.CT_EVIDENCIA)await p.screenshot({path:process.env.CT_EVIDENCIA});
   console.log(JSON.stringify({viewport:'390 × 844, sem sessão e sem Service Worker',total:Date.now()-t,...d,check:'capa cadastral e compra sem efetuar pedido'}));
