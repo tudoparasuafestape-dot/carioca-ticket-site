@@ -11,7 +11,9 @@ BASE_PUBLISH_JOB=155460842441
 BEFORE={'checkout/index.html': '5a953086edfe3a96b8a8a9f01d155cc802c7c4ec2480f478f6d2a5d69ea1c194'}
 AFTER={'checkout/index.html': '7f2a8a94a53c4de48a6f99ecf5a5bf17ec27d3d5ad02be65b5cb3a5ccbaf05ec', 'assets/ct-checkout-catalog-clock-overlap-r1.js': '7c09900bef5a740ae8d4f9e55ee651bc8c10fb0a3a64a94b87fe7dffd64ae297'}
 UNCHANGED={'assets/public-share-index.js': '31cc031691472735c1bcd9da90a25fae7ecf28fd3a3df8a8e4c5b018c4c969c3', 'assets/public-event-catalog.js': 'b645b962bdfacf3486866cd5f775630047c8728a292db467070be1e8f41453af', 'assets/public-share.js': '42700dba310b95696e6aa0951a2dd774a337dcad8c14d4a56e2ae4ce70f19e31', 'evento-v2/index.html': '16c7b7aac50c5d295c5d614862344ed1deb26ff742088b02f015083930d4d357', 'sw.js': 'c391e6be72803e635a2c8fb5f7ba354e35199cf5a6bcbf84a2235c95bd8341e8', 'checkout-v2/index.html': '18f918f06fc2a794be0e2f548f8932acd05f3c38c19e977534b0068b593d674e', 'index.html': '63ff21738dcba25a677a90beb9fdbf359b47c8f83461f12d6cf78f8f4f47f031', 'evento/index.html': 'd5410c89f3b82a5c4067f05aa532bf2bc471eac9431e329fb9a6919a0c6d9076'}
-CHANGES=set(AFTER)
+SOURCE={p:p for p in AFTER}
+SOURCE['checkout/index.html']='release/checkout-disponibilidade-r1/checkout-publicado.html'
+CHANGES=set(AFTER) | set(SOURCE.values())
 TOOLING={'release/checkout-disponibilidade-r1/guard.py', '.github/workflows/ct-publicar-disponibilidade-checkout-r1.yml'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
@@ -44,7 +46,7 @@ def identity():
     actual=set(subprocess.check_output(['git','diff','--name-only',BASE,ref],text=True).splitlines())
     require(actual==TOOLING|CHANGES,'unexpected merge files')
     require(subprocess.check_output(['git','merge-base',BASE,ref],text=True).strip()==BASE,'review baseline moved')
-    require(all(sha(subprocess.check_output(['git','show',ref+':'+p]))==d for p,d in AFTER.items()),'approved original checkout bytes')
+    require(all(sha(subprocess.check_output(['git','show',ref+':'+SOURCE[p]]))==d for p,d in AFTER.items()),'approved original checkout bytes')
     require(json.loads(api('/git/ref/heads/main'))['object']['sha']==ref,'main moved')
     cfg=json.loads(api('/pages'))
     require(cfg.get('build_type')=='workflow' and cfg.get('cname')=='cariocaticket.com.br','Pages identity')
@@ -96,7 +98,7 @@ def assemble(blob,root):
     with tarfile.open(fileobj=io.BytesIO(source)) as t:
         before=members(t)
     require(all(before.get(p)==digest for p,digest in {**BEFORE, **UNCHANGED}.items()),'artifact preimage')
-    new={p:(root/p).read_bytes() for p in AFTER}
+    new={p:(root/SOURCE[p]).read_bytes() for p in AFTER}
     extras=set(AFTER)-set(BEFORE)
     dirs={str(d) for f in extras for d in PurePosixPath(f).parents if str(d)!='.'}
     require(all(d not in before or before[d]=='directory' for d in dirs),'parent path conflicts')
