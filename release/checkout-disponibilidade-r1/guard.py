@@ -14,7 +14,7 @@ UNCHANGED={'assets/public-share-index.js': '31cc031691472735c1bcd9da90a25fae7ecf
 SOURCE={p:p for p in AFTER}
 SOURCE['checkout/index.html']='release/checkout-disponibilidade-r1/checkout-publicado.html'
 CHANGES=set(AFTER) | set(SOURCE.values())
-TOOLING={'release/checkout-disponibilidade-r1/guard.py', '.github/workflows/ct-publicar-disponibilidade-checkout-r1.yml'}
+TOOLING={'tests/checkout-home-navigation.browser.cjs', 'tests/checkout-ticket-status.browser.cjs', 'tests/checkout-cover.browser.cjs', 'tests/checkout-era-beauty.browser.js', 'tests/checkout-language.browser.cjs', '.github/workflows/ct-publicar-disponibilidade-checkout-r1.yml', 'release/checkout-disponibilidade-r1/guard.py', 'tests/checkout-grade.browser.cjs'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
     if not ok: raise SystemExit(msg)
