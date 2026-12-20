@@ -48,7 +48,7 @@ async function createFixture(browser, options = {}) {
     if (url.origin === ORIGIN) {
       if (url.pathname === '/checkout/' || url.pathname === '/checkout/index.html')
         return route.fulfill({ contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(ROOT, 'checkout/index.html'), 'utf8') });
-      if (['/assets/checkout-commercial-policy.js', '/assets/public-catalog-clock.js'].includes(url.pathname))
+      if (['/assets/checkout-commercial-policy.js', '/assets/public-catalog-clock.js','/assets/ct-checkout-catalog-clock-overlap-r1.js'].includes(url.pathname))
         return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(ROOT, url.pathname.slice(1)), 'utf8') });
       return route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
     }

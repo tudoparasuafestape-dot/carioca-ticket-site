@@ -136,7 +136,7 @@
 <script src="/assets/checkout-language.js"></script>
   <link rel="stylesheet" href="/assets/public-privacy.css?v=20261010-1">
   <script src="/assets/public-privacy.js?v=20261010-1" defer></script>
-  <script src="/assets/public-catalog-clock.js?v=20261021-eligibility-exclusive1"></script>
+  <script src="/assets/ct-checkout-catalog-clock-overlap-r1.js"></script>
   <script src="/assets/advance-sales.js?v=20261016-encerrado1"></script>
   <link rel="stylesheet" href="/assets/ct-event-cover-4x5-v1.css">
   <script src="/assets/ct-event-cover-focus-v1.js" defer></script>
@@ -159,7 +159,7 @@
     return p;
   }
 
-  function rpc(method,args,success,failure){
+  function rpc(method,args,success,failure,initialCatalogBudget){
     var id='CTPUBLIC-'+(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));
     var frameName='ctpublic_'+id.replace(/[^A-Za-z0-9_]/g,'');
     var frame=document.createElement('iframe');
@@ -197,7 +197,7 @@
         var p=cleanup(id);
         if(p)p.failure(new Error('CT_PUBLIC_RPC_TIMEOUT'));
       },method==='ctPoliticaComercialPreviewPublicoPROD'?22000:
-        method==='ctCheckoutPublicoCarregarEventoPROD'?32000:
+        method==='ctCheckoutPublicoCarregarEventoPROD'?(initialCatalogBudget||32000):
         method==='ctCuponsPublicoValidarSeguroPROD'?22000:
         method==='ctCheckoutPixPublicoIniciarPROD'&&Array.isArray(args)&&args[0]&&args[0].formaPagamento==='PIX'?120000:45000)
     };
@@ -208,6 +208,8 @@
         if(failed)failed.failure(error);
       }else throw error;
     }
+    if(method==='ctCheckoutPublicoCarregarEventoPROD'&&initialCatalogBudget)
+      return function(){cleanup(id);};
   }
 
   window.addEventListener('message',function(ev){
@@ -220,18 +222,21 @@
     else p.failure(new Error(String(payload.erro||'Não foi possível concluir a operação.')));
   });
 
-  function runner(success,failure){
-    return new Proxy({},{
+  function runner(success,failure,initialCatalogBudget){
+    return new Proxy({withInitialCatalogBudget:true},{
       get:function(_target,prop){
         if(prop==='withSuccessHandler'){
-          return function(fn){return runner(fn,failure)};
+          return function(fn){return runner(fn,failure,initialCatalogBudget)};
         }
         if(prop==='withFailureHandler'){
-          return function(fn){return runner(success,fn)};
+          return function(fn){return runner(success,fn,initialCatalogBudget)};
         }
+        if(prop==='withInitialCatalogBudget')return function(ms){
+          return runner(success,failure,Number.isInteger(ms)&&ms>=1&&ms<=44000?ms:0);
+        };
         if(prop==='then')return undefined;
         return function(){
-          rpc(String(prop),Array.prototype.slice.call(arguments),success,failure);
+          return rpc(String(prop),Array.prototype.slice.call(arguments),success,failure,initialCatalogBudget);
         };
       }
     });
@@ -952,9 +957,11 @@
           loadCatalog(false,true,manual===true);
         },wait);
       }
-      var ctCatalogReadDeadline=null,ctCatalogReadBudget=32000;
+      var ctCatalogReadDeadline=null,ctCatalogReadBudget=32000,ctCatalogHedgeTimer=null,ctCatalogCancelReads=null;
       function finishCatalogRequest(){
         if(ctCatalogReadDeadline!==null){clearTimeout(ctCatalogReadDeadline);ctCatalogReadDeadline=null;}
+        if(ctCatalogHedgeTimer!==null){clearTimeout(ctCatalogHedgeTimer);ctCatalogHedgeTimer=null;}
+        if(ctCatalogCancelReads){ctCatalogCancelReads.forEach(function(cancel){if(cancel)cancel();});ctCatalogCancelReads=null;}
         catalogLoading=false;ctUxSoon();
         if(catalogRefreshWanted){catalogRefreshWanted=false;scheduleCatalogRefresh();}
       }
@@ -972,9 +979,15 @@
         var ticket=catalogLease&&catalogLease.begin();
         var retryInitialPublic=!readRetry&&!availabilityOnly&&!refreshEraSelection&&!manualRead&&
           !state.temporalInitialRendered&&!state.privateFlow&&!state.accessGrant&&!orderOwnsCheckout();
-        // Same bounded catalog retry as checkout v2; no payment retry.
+        var publicEntry=[...new URLSearchParams(location.search).keys()].every(function(k){
+          return k==='evento'||/^utm_[a-z0-9_]+$/.test(k)||k==='fbclid'||k==='gclid';
+        });
+        var parallelInitial=retryInitialPublic && publicEntry && !readRecovery() && !!ticket &&
+          typeof catalogLease.beginOverlap==='function' && 'withInitialCatalogBudget' in google.script.run;
+        var firstEnded=false,secondEnded=false,secondStarted=false;
+        // At most two catalog reads, under the same 44s absolute deadline.
         if(retryInitialPublic)retryDeadline=catalogRequestStarted+44000;
-        ctCatalogReadBudget=readRetry?Math.max(1,Math.min(32000,Math.floor(retryDeadline-catalogRequestStarted))):
+        ctCatalogReadBudget=parallelInitial?44000:readRetry?Math.max(1,Math.min(32000,Math.floor(retryDeadline-catalogRequestStarted))):
           (manualRead===true||(!state.temporalInitialRendered&&!refreshEraSelection)?32000:12000);
         catalogLoading=true;ctUxResultSet('');
         if(availabilityOnly)temporalStale();
@@ -987,7 +1000,7 @@
           if(!availabilityOnly&&!orderOwnsCheckout())setLoading(false);
           temporalFailure();
         }
-        function cacheWindowSpentInTransit(res){
+        function cacheWindowSpentInTransit(res,startedAt){
           // The official client clock deliberately counts the entire trip.
           // A healthy HTTP response can therefore arrive too late to use.
           var clock=window.CTPublicCatalogClock;
@@ -996,7 +1009,7 @@
              res.eligibilityContract!==clock.eligibilityContract)return false;
           var evaluated=clock.instant(res.temporalEvaluatedAt),server=clock.instant(res.serverNow),
               end=clock.instant(res.validUntil),transition=res.nextTransitionAt===null?Infinity:clock.instant(res.nextTransitionAt),
-              elapsed=performance.now()-catalogRequestStarted;
+              elapsed=performance.now()-startedAt;
           // Retry only cache aging, never an actual change of lot/event or
           // a malformed clock envelope. No offer is accepted by this check.
           return evaluated<=server&&server<end&&end<transition&&end-evaluated<=120000&&
@@ -1014,7 +1027,7 @@
         }
         function catalogReadFailure(reason){
           if(request!==catalogRequest||!catalogLoading)return;
-          if(retryInitialRead(reason))return;
+          if(!parallelInitial&&retryInitialRead(reason))return;
           ++catalogRequest;
           catalogRefreshWanted=false;
           finishCatalogRequest();
@@ -1022,16 +1035,27 @@
           recoveryOrFailure();
         }
         ctCatalogReadDeadline=setTimeout(function(){catalogReadFailure('read-deadline');},ctCatalogReadBudget);
-        try{google.script.run
-          .withSuccessHandler(function(res){
-            if(request!==catalogRequest)return;
+        function laneFailed(second,reason){
+          if(request!==catalogRequest||!catalogLoading)return;
+          if(!parallelInitial){catalogReadFailure(reason);return;}
+          if(second)secondEnded=true;else firstEnded=true;
+          if(!secondStarted&&!launchSecond()){catalogReadFailure(reason);return;}
+          if(firstEnded&&secondEnded)catalogReadFailure(reason);
+        }
+        function lookupSucceeded(res,laneTicket,startedAt,second){
+            if(request!==catalogRequest||!catalogLoading)return;
+            if(parallelInitial&&(performance.now()>=retryDeadline||document.visibilityState==='hidden'||orderOwnsCheckout())){
+              catalogReadFailure('read-deadline');return;
+            }
             var temporary=res?.sucesso===false&&(res.codigo==='CT_CHECKOUT_PUBLICO_INDISPONIVEL'||
               (res.codigo==='CATALOGO_PUBLICO_TEMPORARIAMENTE_INDISPONIVEL'&&res.temporario===true));
-            if((res==null||temporary)&&retryInitialRead('unavailable'))return;
-            if(retryInitialPublic&&cacheWindowSpentInTransit(res)&&retryInitialRead('cache-window-spent'))return;
+            var expiredCache=(retryInitialPublic||parallelInitial)&&cacheWindowSpentInTransit(res,startedAt);
+            if(parallelInitial&&(res==null||temporary||expiredCache)){laneFailed(second,expiredCache?'cache-window-spent':'unavailable');return;}
+            if(!parallelInitial&&(res==null||temporary)&&retryInitialRead('unavailable'))return;
+            if(!parallelInitial&&expiredCache&&retryInitialRead('cache-window-spent'))return;
             finishCatalogRequest();
             if(availabilityOnly&&(orderOwnsCheckout()))return;
-            var validEnvelope=catalogLease&&catalogLease.accept(res,ticket);
+            var validEnvelope=catalogLease&&catalogLease.accept(res,laneTicket);
             var policy=res&&res.politicaComercial;
             var hasQuoteContract=!!policy&&Object.prototype.hasOwnProperty.call(policy,'exigeCotacaoOficial');
             var sealedCover=!(state.privateFlow||state.accessGrant)&&[res?.visual?.capaUrl,res?.visual?.posterUrl].some(function(url){
@@ -1094,12 +1118,34 @@
               else setLoading(false);
             }
             if(!availabilityOnly&&!catalogRecovering)setLoading(false);
-          })
-          .withFailureHandler(function(error){
-            catalogReadFailure(error?.message==='CT_PUBLIC_RPC_TIMEOUT'?'read-deadline':'transport-failed');
-          })
-          .ctCheckoutPublicoCarregarEventoPROD(state.eventId);
-        }catch(error){catalogReadFailure('transport-failed');}
+        }
+        function startLane(laneTicket,startedAt,second){
+          try{
+            var runner=google.script.run;
+            if(parallelInitial)runner=runner.withInitialCatalogBudget(Math.max(1,Math.ceil(retryDeadline-startedAt)));
+            var cancel=runner.withSuccessHandler(function(res){
+              lookupSucceeded(res,laneTicket,startedAt,second);
+            }).withFailureHandler(function(error){
+              laneFailed(second,error?.message==='CT_PUBLIC_RPC_TIMEOUT'?'read-deadline':'transport-failed');
+            }).ctCheckoutPublicoCarregarEventoPROD(state.eventId);
+            if(parallelInitial&&ctCatalogCancelReads&&typeof cancel==='function')ctCatalogCancelReads.push(cancel);
+          }catch(error){laneFailed(second,'transport-failed');}
+        }
+        function launchSecond(){
+          var now=performance.now();
+          if(!parallelInitial||secondStarted||!catalogLoading||request!==catalogRequest||
+            retryDeadline-now<1000||document.visibilityState==='hidden'||orderOwnsCheckout())return false;
+          var other=catalogLease.beginOverlap(ticket);
+          if(!other)return false;
+          secondStarted=true;
+          startLane(other,now,true);
+          return true;
+        }
+        if(parallelInitial){
+          ctCatalogCancelReads=[];
+          ctCatalogHedgeTimer=setTimeout(launchSecond,32000);
+        }
+        startLane(ticket,catalogRequestStarted,false);
       }
       function suspendCatalog(){
         if(orderOwnsCheckout())return;
