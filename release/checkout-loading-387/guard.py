@@ -3,7 +3,7 @@
 import ast, hashlib, io, json, os, subprocess, sys, tarfile, tempfile, time, urllib.request
 from pathlib import Path
 BASE="35085947c5d3bab9d357697adc584fd312e96b93"
-BEFORE={"checkout/index.html":"6e815cb85159b982f43e58483509ccf8bdd612ab4953fe58c64a9a1c660cf42e"}
+BEFORE={"checkout/index.html":"3e43a272a63c9156614b4aca7bc232f9ad73b0a1991f723ed2b572ccfb2f85c0"}
 MAIN_SHA="572bca5ff3a29895f007c9880ab36173eb40c00ebbf4a3a68bf0ec7069019523"
 POST_SHA=""
 CHANGES={"release/checkout-loading-387/guard.py",".github/workflows/ct-publicar-loading-checkout-387.yml",".github/workflows/ct-rollback-loading-checkout-387.yml"}
