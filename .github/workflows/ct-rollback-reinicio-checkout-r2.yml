@@ -1,0 +1,60 @@
+name: CT - Rollback reinício checkout R2 (artefato #385)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+  pages: read
+concurrency:
+  group: ct-pages-production
+  cancel-in-progress: false
+jobs:
+  rollback:
+    if: github.repository == 'tudoparasuafestape-dot/carioca-ticket-site' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Baixar artefato publicado anterior (#385, aa321ef)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PYEOF'
+          import json,os,urllib.request,urllib.error,urllib.parse,pathlib
+          BASE='aa321ef49f62aedac4bc651eb5b1cb9a893cfb2a'
+          def api(p):
+              req=urllib.request.Request('https://api.github.com/repos/tudoparasuafestape-dot/carioca-ticket-site'+p,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'})
+              with urllib.request.urlopen(req,timeout=35) as r: return r.read()
+          data=json.loads(api('/actions/artifacts?name=github-pages&per_page=100'))
+          cands=[a for a in data['artifacts'] if not a['expired'] and a['name']=='github-pages' and (a.get('workflow_run') or {}).get('head_sha')==BASE]
+          assert cands, 'baseline artifact not found'
+          a=max(cands,key=lambda x:x['id'])
+          try: blob=api('/actions/artifacts/'+str(a['id'])+'/zip')
+          except urllib.error.HTTPError as e:
+              blob=urllib.request.urlopen(e.headers['Location'],timeout=60).read()
+          import io,zipfile
+          with zipfile.ZipFile(io.BytesIO(blob)) as z:
+              assert z.namelist()==['artifact.tar']
+              pathlib.Path(os.environ['RUNNER_TEMP'],'artifact.tar').write_bytes(z.read('artifact.tar'))
+          print('rollback artifact',a['id'])
+          PYEOF
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+        with:
+          artifact_name: github-pages
