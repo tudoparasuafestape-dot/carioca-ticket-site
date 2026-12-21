@@ -103,7 +103,7 @@ for (const route of ['checkout', 'checkout-v2']) {
     const f = fixture(route, { eventId: SAMBA, recovery: true, catalog: () => closedCatalog(), recover: () => closedOrder('PIX', 'CONCLUIDO') });
     assert(f.visible('successPanel')); f.clock.tick(6000); f.signal('pageshow', { persisted: true }); assert(f.visible('successPanel')); assert.equal(f.state.payments.length, 0); f.finish();
     const pending = fixture(route, { eventId: SAMBA, savedAttempt: true });
-    assert(pending.visible('catalogRecoveryAction')); pending.dispatch('payButton', 'click'); pending.clock.tick(6000);
+    assert(pending.visible(route==='checkout'?'checkoutRecoverySupport':'catalogRecoveryAction')); pending.dispatch('payButton', 'click'); pending.clock.tick(6000);
     assert.equal(pending.state.catalogs.length, 0); assert.equal(pending.state.payments.length, 0);
     assert.equal(pending.sandbox.localStorage.getItem('CT_CHECKOUT_IDEMPOTENCY_' + SAMBA + '_PIX'), 'SYNTHETIC-KEY'); pending.finish();
   });

@@ -170,8 +170,9 @@ async function createFixture(browser, options = {}) {
       // This generic failure does not prove rejection before order creation. Recovery replaces unsafe retry.
       const key = f.state.payments[0].idempotenciaChave;
       assert(key); assert(await f.page.locator('#payButton').isDisabled());
-      assert(await f.page.locator('#catalogRecoveryAction').isVisible());
-      assert.equal(await f.page.locator('#catalogRecoveryAction').getAttribute('href'), '/minha-carioca/conta/');
+      assert(!(await f.page.locator('#catalogRecoveryAction').isVisible()));
+    assert(await f.page.locator('#checkoutRecoverySupport').isVisible());
+      assert.equal(await f.page.locator('#checkoutRecoverySupport').getAttribute('href'), '/ajuda/');
       await f.page.locator('#payButton').evaluate(button => button.dispatchEvent(new MouseEvent('click', { bubbles: true })));
       await delay(300); assert.equal(f.state.payments.length, 1, 'unknown failure must not recreate payment');
       assert.equal(await f.page.evaluate(storageKey => localStorage.getItem(storageKey), 'CT_CHECKOUT_IDEMPOTENCY_' + ERA + '_PIX'), key);

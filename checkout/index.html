@@ -682,8 +682,12 @@
       el.salePanel.insertBefore(recoveryAction,el.salePanel.firstChild);
       var orphanRetry=document.createElement('button');
       orphanRetry.id='orphanStatusRetry';orphanRetry.type='button';orphanRetry.hidden=true;
-      checkoutUiWrite(orphanRetry,'Consultar tentativa novamente');
+      checkoutUiWrite(orphanRetry,'Reiniciar tentativa');
       el.salePanel.insertBefore(orphanRetry,el.salePanel.firstChild);
+      var recoverySupport=document.createElement('a');
+      recoverySupport.id='checkoutRecoverySupport';recoverySupport.href='/ajuda/';recoverySupport.hidden=true;
+      checkoutUiWrite(recoverySupport,'Ajuda com a tentativa anterior');
+      el.salePanel.insertBefore(recoverySupport,el.salePanel.firstChild);
 
       // Presentation lock only. Disabled state on each control remains owned
       // by the original availability, quote, garment and payment guards.
@@ -795,7 +799,7 @@
           orphanReadOnlyOnReload(1,proof);
         showRecoveryPending();
       }
-      function orphanReadOnlyOnReload(round,postFailure){
+      function orphanReadOnlyOnReload(round,postFailure,manual){
         if((orphanAttempt&&(!postFailure||orphanAttempt.phase!=='spent'))||state.privateFlow||state.accessGrant||readRecovery())return;
         var snapshot=orphanSnapshot();
         if(!snapshot||snapshot[0]!==null)return;
@@ -824,7 +828,7 @@
           }
           clearTimeout(attempt.timer);attempt.timer=null;attempt.phase='safe';
           knownPaymentResult();
-          checkoutUiWrite(catalogNotice,'Você pode tentar novamente com a mesma forma de pagamento.');
+          checkoutUiWrite(catalogNotice,manual?'Tentativa liberada. Escolha seu ingresso e confira o total.':'Você pode tentar novamente com a mesma forma de pagamento.');
           loadCatalog();
         }
         // The HtmlService bridge can take longer than an 8 s mobile budget.
@@ -835,11 +839,23 @@
             .ctCheckoutTentativaStatusPublicoPROD(attempt.eventoId,attempt.method,attempt.key);
         }catch(_){complete(null);}
       }
-      orphanRetry.onclick=function(){
+      var orphanManualAfter=0;
+      function orphanCanRestart(){
+        if(state.busy||catalogRecovering||state.successRendered||state.privateFlow||state.accessGrant||advanceSalesClosed())return false;
+        if(ctInFlightAttempt||readRecovery())return false;
         var attempt=orphanAttempt;
-        if(!attempt||attempt.phase!=='transport'||!orphanMatches(attempt))return;
+        if(attempt&&(!['blocked','transport','recover'].includes(attempt.phase)||attempt.method!=='PIX'||!orphanMatches(attempt)))return false;
+        var snapshot=orphanSnapshot();
+        return !!(snapshot&&snapshot[0]===null&&snapshot[1]&&
+          !snapshot[2]&&!snapshot[3]&&/^CHK-[A-Za-z0-9.-]{1,150}$/.test(snapshot[1]));
+      }
+      orphanRetry.onclick=function(){
+        if(!orphanCanRestart()||Date.now()<orphanManualAfter)return;
+        orphanManualAfter=Date.now()+3000;
+        // Never clear a saved payment key. Consult the server, then keep
+        // that same key or use its explicitly fenced replacement.
         orphanAttempt=null;
-        orphanReadOnlyOnReload(2,attempt.postFailure);
+        orphanReadOnlyOnReload(2,null,true);
         showRecoveryPending();
       };
       function orphanObserveMethod(){
@@ -885,20 +901,24 @@
         el.payButton.disabled=true;
         el.typeSelect.disabled=true;el.lotSelect.disabled=true;el.quantity.disabled=true;
         el.paymentPix.disabled=true;el.paymentCard.disabled=true;el.couponApply.disabled=true;
-        catalogRetry.hidden=true;recoveryAction.hidden=false;
-        orphanRetry.hidden=!(orphanAttempt&&orphanAttempt.phase==='transport'&&orphanMatches(orphanAttempt));
+        catalogRetry.hidden=true;
+        orphanRetry.hidden=!orphanCanRestart();
+        recoveryAction.hidden=true;
+        recoverySupport.hidden=!!(orphanAttempt&&orphanAttempt.phase==='checking');
         checkoutUiWrite(catalogNotice,orphanAttempt&&orphanAttempt.phase==='checking'
           ?'Consultando o resultado da tentativa anterior. Nenhuma cobrança será criada nesta consulta.'
           :orphanAttempt&&orphanAttempt.phase==='recover'
-            ?'Há um pedido associado à tentativa anterior. Abra Minhas compras para recuperá-lo.'
+            ?'Existe um pedido associado a esta tentativa. Não faça outro pagamento. Se já pagou, fale com o suporte; se não pagou, consulte de novo após a confirmação do cancelamento ou da expiração da cobrança.'
             :orphanAttempt&&orphanAttempt.phase==='transport'
               ?'A consulta não confirmou a tentativa. Você pode consultar novamente; isso não cria uma cobrança.'
-            :'Ainda não foi possível confirmar o resultado da tentativa anterior. Consulte Minhas compras antes de tentar uma nova compra.');
+            :!orphanRetry.hidden
+              ?'Não foi possível confirmar a tentativa anterior. Toque em Reiniciar tentativa para consultar e liberar se estiver seguro. Não é preciso entrar na conta.'
+              :'Ainda não conseguimos confirmar a tentativa anterior. Não faça outro pagamento. Fale com o suporte para verificar a tentativa.');
         setLoading(false);
         return true;
       }
       function knownPaymentResult(){
-        orphanRetry.hidden=true;
+        orphanRetry.hidden=true;recoverySupport.hidden=true;
         state.temporalRecoveryPending=false;state.temporalRejectedAttempt=null;
         recoveryAction.hidden=true;
         catalogNotice.textContent='';

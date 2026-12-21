@@ -210,8 +210,9 @@ async function aliasFixture(browser, js) {
       // Deliberate exclusive-contract UI expectation: an unknown result is
       // not proof of a failed order. Retain the old key, never replay creation.
       const retry = await fixture(browser, route, false, { method, retry: true });
-      assert(await retry.page.locator('#catalogRecoveryAction').isVisible());
-      assert.equal(await retry.page.locator('#catalogRecoveryAction').getAttribute('href'), '/minha-carioca/conta/');
+      const help = route === '/checkout/' ? '#checkoutRecoverySupport' : '#catalogRecoveryAction';
+      await retry.page.locator(help).waitFor({state:'visible'});
+      assert.equal(await retry.page.locator(help).getAttribute('href'), route === '/checkout/' ? '/ajuda/' : '/minha-carioca/conta/');
       assert(await retry.page.locator('#payButton').isDisabled());
       // Invoke the handler directly too; disabled markup alone is insufficient.
       await retry.page.evaluate(() => document.getElementById('payButton').onclick());

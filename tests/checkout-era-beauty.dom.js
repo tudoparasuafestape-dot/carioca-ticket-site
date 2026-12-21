@@ -559,8 +559,8 @@ test('repeated handlers deduplicate and unproven commercial rejection stays pend
   assert.equal(f.element('lotSelect').value, 'LOT-0');
   assert.equal(f.element('buyerName').value, 'Comprador de Teste Local');
   assert.match(f.element('modalText').textContent, /condição comercial/);
-  assert.equal(f.element('catalogRecoveryAction').hidden, false);
-  assert.equal(f.element('catalogRecoveryAction').href, '/minha-carioca/conta/');
+  assert.equal(f.element('catalogRecoveryAction').hidden,true);
+  assert.equal(f.element('checkoutRecoverySupport').href,'/ajuda/');
   f.closeModal(); f.element('payButton').onclick(); f.clock.tick(0);
   assert.equal(f.state.payments.length, 1, 'Unknown rejection must not produce a second creation');
   assert.equal(f.sandbox.localStorage.getItem('CT_CHECKOUT_IDEMPOTENCY_'+ERA+'_PIX'), key);
@@ -587,7 +587,8 @@ for (const outcome of ['unsuccessful response', 'transport timeout']) test('PREC
   const second=f.pending(PAYMENT)[0];
   if(outcome==='transport timeout')second.reject('LOCAL_SYNTHETIC_TRANSPORT_TIMEOUT');
   else second.resolve({sucesso:false});
-  assert.equal(f.element('catalogRecoveryAction').hidden,false);
+  assert.equal(f.element('catalogRecoveryAction').hidden,true);
+  assert.equal(f.element('checkoutRecoverySupport').href,'/ajuda/');
   assert.equal(f.element('payButton').disabled,true);
   assert.equal(f.element('typeSelect').value,'TYPE-0');
   assert.equal(f.element('lotSelect').value,'LOT-0');
@@ -600,7 +601,8 @@ for (const outcome of ['unsuccessful response', 'transport timeout']) test('PREC
   assert.equal(storage.getItem('CT_CHECKOUT_IDEMPOTENCY_'+ERA+'_CREDIT_CARD'),null);
   f.finish();
   const reload=fixture({localStorage:storage});
-  assert.equal(reload.element('catalogRecoveryAction').hidden,false);
+  assert.equal(reload.element('catalogRecoveryAction').hidden,true);
+  assert.equal(reload.element('checkoutRecoverySupport').href,'/ajuda/');
   reload.element('payButton').onclick(); reload.clock.tick(0);
   assert.equal(reload.state.payments.length,0); assert.equal(reload.state.catalogs.length,0);
   assert.deepEqual(reload.state.probes,[[ERA,'PIX',key]]);
@@ -701,13 +703,13 @@ for (const failure of ['unsuccessful response', 'RPC error']) test('PRECO_ATUALI
 
 // Reviewed historical temporal candidate prerequisite: a response without an authoritative
 // order/rejection cannot prove the first attempt did not commit. Preserve its
-// key and require explicit account recovery, rather than a second creation RPC.
+// key and offer support without requiring account access, rather than a second creation RPC.
 test('unconfirmed payment response preserves key and blocks explicit recreation', () => {
   const f = fixture(); f.select(); f.settle(); f.click('payButton');
   const key=f.state.payments[0].idempotenciaChave;
   assert.equal(f.element('payButton').disabled,true);
-  assert.equal(f.element('catalogRecoveryAction').hidden,false);
-  assert.equal(f.element('catalogRecoveryAction').href,'/minha-carioca/conta/');
+  assert.equal(f.element('catalogRecoveryAction').hidden,true);
+  assert.equal(f.element('checkoutRecoverySupport').href,'/ajuda/');
   f.closeModal(); f.element('payButton').onclick(); f.clock.tick(0);
   assert.equal(f.state.payments.length,1,'Even direct handler cannot recreate an unknown payment');
   assert.equal(f.sandbox.localStorage.getItem('CT_CHECKOUT_IDEMPOTENCY_'+ERA+'_PIX'),key); f.finish();
@@ -729,7 +731,8 @@ test('unconfirmed idempotency survives reload without replay or replacement', ()
   const second=fixture({localStorage:storage});second.element('payButton').onclick();second.clock.tick(0);
   assert.equal(second.state.payments.length,0);assert.equal(second.state.catalogs.length,0);
   assert.deepEqual(second.state.probes,[[ERA,'PIX',key]]);
-  assert.equal(second.element('catalogRecoveryAction').hidden,false);
+  assert.equal(second.element('catalogRecoveryAction').hidden,true);
+  assert.equal(second.element('checkoutRecoverySupport').href,'/ajuda/');
   assert.equal(storage.getItem('CT_CHECKOUT_IDEMPOTENCY_'+ERA+'_PIX'),key);second.finish();
 });
 
