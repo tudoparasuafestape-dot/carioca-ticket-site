@@ -1,0 +1,25 @@
+--- a/checkout/index.html
++++ b/checkout/index.html
+@@ -844,10 +844,11 @@
+         if(state.busy||catalogRecovering||state.successRendered||state.privateFlow||state.accessGrant||advanceSalesClosed())return false;
+         if(ctInFlightAttempt||readRecovery())return false;
+         var attempt=orphanAttempt;
+-        if(attempt&&(!['blocked','transport','recover'].includes(attempt.phase)||attempt.method!=='PIX'||!orphanMatches(attempt)))return false;
++        if(attempt&&(!['blocked','transport','recover'].includes(attempt.phase)||!['PIX','CREDIT_CARD'].includes(attempt.method)||!orphanMatches(attempt)))return false;
+         var snapshot=orphanSnapshot();
+-        return !!(snapshot&&snapshot[0]===null&&snapshot[1]&&
+-          !snapshot[2]&&!snapshot[3]&&/^CHK-[A-Za-z0-9.-]{1,150}$/.test(snapshot[1]));
++        if(!snapshot||snapshot[0]!==null||snapshot[3])return false;
++        var keys=[snapshot[1],snapshot[2]].filter(Boolean);
++        return keys.length===1&&/^CHK-[A-Za-z0-9.-]{1,150}$/.test(keys[0]);
+       }
+       orphanRetry.onclick=function(){
+         if(!orphanCanRestart()||Date.now()<orphanManualAfter)return;
+@@ -899,6 +900,7 @@
+         state.couponSeq=(state.couponSeq||0)+1;++state.feeSeq;
+         if(state.feeTimer){clearTimeout(state.feeTimer);state.feeTimer=null;}
+         el.payButton.disabled=true;
++        checkoutUiWrite(el.payButton,el.paymentCard.checked?'Continuar para pagamento com cartão':'Gerar PIX e reservar ingresso');
+         el.typeSelect.disabled=true;el.lotSelect.disabled=true;el.quantity.disabled=true;
+         el.paymentPix.disabled=true;el.paymentCard.disabled=true;el.couponApply.disabled=true;
+         catalogRetry.hidden=true;

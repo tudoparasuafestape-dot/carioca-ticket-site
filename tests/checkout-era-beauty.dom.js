@@ -751,6 +751,24 @@ test('new event orphan confidence allows only one explicit retry with the same k
   f.finish();
 });
 
+test('card orphan uncertain shows Reiniciar, consults server only, never pays or clears key', () => {
+  const storage=new Storage(), key='CHK-00000000-0000-4000-8000-002222222222';
+  storage.setItem('CT_CHECKOUT_IDEMPOTENCY_'+LEGACY+'_CREDIT_CARD',key);
+  const f=fixture({eventId:LEGACY,localStorage:storage});
+  f.clock.tick(0);
+  assert.deepEqual(f.state.probes,[[LEGACY,'CREDIT_CARD',key]]);
+  assert.equal(f.element('orphanStatusRetry').hidden,false);
+  assert.match(f.element('catalogTemporalNotice').textContent,/Reiniciar tentativa/);
+  assert.equal(f.element('payButton').textContent,'Continuar para pagamento com cartão');
+  assert.equal(f.element('payButton').disabled,true);
+  f.clock.tick(3001); f.click('orphanStatusRetry'); f.clock.tick(0);
+  assert.equal(f.state.probes.length,2);
+  assert.deepEqual(f.state.probes[1],[LEGACY,'CREDIT_CARD',key]);
+  assert.equal(f.state.payments.length,0);
+  assert.equal(storage.getItem('CT_CHECKOUT_IDEMPOTENCY_'+LEGACY+'_CREDIT_CARD'),key);
+  f.finish();
+});
+
 test('ERA catalog policy flag cannot disable the authoritative quote gate', () => {
   const f = fixture({ catalog() { return { ...catalog(ERA), politicaComercialAtiva: false }; }, preview: () => PENDING });
   f.select(); f.settle(); assert.equal(f.state.previews.length, 1); f.click('payButton');
