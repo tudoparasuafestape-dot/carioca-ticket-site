@@ -1,0 +1,81 @@
+name: CT - Rollback loading do checkout (#387)
+"on":
+  workflow_dispatch:
+    inputs:
+      main_revisado:
+        description: SHA completo e revisado da main
+        required: true
+        type: string
+      confirmacao:
+        description: Digite ROLLBACK
+        required: true
+        type: string
+permissions:
+  contents: read
+env:
+  BASE: 35085947c5d3bab9d357697adc584fd312e96b93
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validar e baixar artefato base
+        env:
+          MAIN_REVISADO: ${{ inputs.main_revisado }}
+          CONFIRMACAO: ${{ inputs.confirmacao }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$CONFIRMACAO" = ROLLBACK
+          test "$MAIN_REVISADO" = "$GITHUB_SHA"
+          python3 - <<'PY'
+          import json, os, subprocess, urllib.request, zipfile
+          from pathlib import Path
+          base = os.environ["BASE"]
+          token = os.environ["GH_TOKEN"]
+          repo = "tudoparasuafestape-dot/carioca-ticket-site"
+          def api(path):
+              req = urllib.request.Request("https://api.github.com/repos/" + repo + "/" + path, headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.loads(r.read())
+          runs = api("actions/runs?head_sha=" + base + "&per_page=50")["workflow_runs"]
+          candidates = []
+          for run in runs:
+              for art in api("actions/runs/" + str(run["id"]) + "/artifacts?per_page=100")["artifacts"]:
+                  if art["name"] == "github-pages" and not art["expired"]:
+                      candidates.append((art["created_at"], art["id"]))
+          assert candidates, "artefato base nao encontrado"
+          candidates.sort(reverse=True)
+          out = Path(os.environ["RUNNER_TEMP"])
+          subprocess.check_call(["curl", "-fsSL", "-H", "Authorization: Bearer " + token, "-H", "Accept: application/vnd.github+json", "https://api.github.com/repos/" + repo + "/actions/artifacts/" + str(candidates[0][1]) + "/zip", "-o", str(out / "a.zip")])
+          with zipfile.ZipFile(out / "a.zip") as z:
+              tars = [n for n in z.namelist() if n.endswith(".tar")]
+              assert len(tars) == 1, tars
+              (out / "artifact.tar").write_bytes(z.read(tars[0]))
+          print("rollback artifact", candidates[0])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          if-no-files-found: error
+          retention-days: 1
+      - id: deployment
+        uses: actions/deploy-pages@v4
