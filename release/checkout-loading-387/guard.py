@@ -4,7 +4,7 @@ import ast, hashlib, io, json, os, subprocess, sys, tarfile, tempfile, time, url
 from pathlib import Path
 BASE="35085947c5d3bab9d357697adc584fd312e96b93"
 BEFORE={"checkout/index.html":"6e815cb85159b982f43e58483509ccf8bdd612ab4953fe58c64a9a1c660cf42e"}
-MAIN_SHA=""
+MAIN_SHA="572bca5ff3a29895f007c9880ab36173eb40c00ebbf4a3a68bf0ec7069019523"
 POST_SHA=""
 CHANGES={"release/checkout-loading-387/guard.py",".github/workflows/ct-publicar-loading-checkout-387.yml",".github/workflows/ct-rollback-loading-checkout-387.yml"}
 TOOLING={"checkout/index.html"}
@@ -72,7 +72,7 @@ def live(mode):
     print(mode,"live ok",sha(checkout))
 def members(blob):
     with tarfile.open(fileobj=io.BytesIO(blob),mode="r:") as tar:
-        return {m.name:tar.extractfile(m).read() for m in tar.getmembers() if m.isfile()}
+        return {m.name.removeprefix("./"):tar.extractfile(m).read() for m in tar.getmembers() if m.isfile()}
 def patched_checkout(old,ref):
     patch=subprocess.check_output(["git","diff",BASE,ref,"--","checkout/index.html"])
     assert b"ctStartLoadingRotator" in patch
@@ -85,7 +85,7 @@ def patched_checkout(old,ref):
         return (target/"index.html").read_bytes()
 def assemble(blob,check_post=True):
     files=members(blob)
-    assert {p:sha(files[p]) for p in BEFORE}==BEFORE
+    assert {p:sha(files[p]) for p in BEFORE}==BEFORE,{p:sha(files[p]) for p in BEFORE}
     assert {p:sha(files[p]) for p in UNCHANGED}==UNCHANGED
     old=files["checkout/index.html"]
     assert b"ctStartLoadingRotator" not in old and b"Reiniciar tentativa" in old
