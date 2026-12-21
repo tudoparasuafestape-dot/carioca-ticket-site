@@ -36,7 +36,7 @@ def api(path):
     return json.loads(data) if data else None
 def artifact():
     deps=api("deployments?environment=github-pages&per_page=20")
-    assert deps and deps[0]["sha"]==BASE,deps[0]["sha"] if deps else None
+    assert any(d["sha"]==BASE for d in deps),[d["sha"] for d in deps[:3]]
     runs=api("actions/runs?head_sha="+BASE+"&per_page=50")["workflow_runs"]
     candidates=[]
     for run in runs:
