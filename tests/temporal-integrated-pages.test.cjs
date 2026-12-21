@@ -106,13 +106,13 @@ for (const route of ['checkout', 'checkout-v2']) {
     const f = fixture(route, { catalog: () => catalog(0, 1000), pay: () => PENDING }); f.fill(); f.click('payButton');
     assert.equal(f.state.payments.length, 1); const key = f.state.payments[0].args[0].idempotenciaChave;
     f.clock.tick(6000); f.signal('focus'); assert.equal(f.state.catalogs.length, 1);
-    f.state.payments[0].reject(new Error('SYNTHETIC_TRANSPORT_TIMEOUT')); assert(f.visible('catalogRecoveryAction'));
+    f.state.payments[0].reject(new Error('SYNTHETIC_TRANSPORT_TIMEOUT')); assert(f.visible(route==='checkout'?'checkoutRecoverySupport':'catalogRecoveryAction'));
     f.element('paymentCard').checked = true; f.dispatch('paymentCard', 'change'); f.dispatch('payButton', 'click');
     assert.equal(f.state.payments.length, 1); assert.equal(f.sandbox.localStorage.getItem('CT_CHECKOUT_IDEMPOTENCY_' + EVENT + '_PIX'), key);
     assert.equal(f.sandbox.localStorage.getItem('CT_CHECKOUT_IDEMPOTENCY_' + EVENT + '_CREDIT_CARD'), null); f.finish();
   });
   test(route + ': reload with unresolved key blocks catalog and new payment', () => {
-    const f = fixture(route, { savedAttempt: true }); assert(f.visible('catalogRecoveryAction')); f.dispatch('payButton', 'click');
+    const f = fixture(route, { savedAttempt: true }); assert(f.visible(route==='checkout'?'checkoutRecoverySupport':'catalogRecoveryAction')); f.dispatch('payButton', 'click');
     f.clock.tick(10000); f.signal('focus'); assert.equal(f.state.catalogs.length, 0); assert.equal(f.state.payments.length, 0); f.finish();
   });
 }

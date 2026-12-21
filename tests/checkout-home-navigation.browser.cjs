@@ -157,9 +157,10 @@ async function fixture(browser, routePath, mobile, options = {}) {
     const key = f.state.payments[0].idempotenciaChave; f.state.release = null;
     // A response without an authoritative order result is unknown, not permission to create again.
     assert(key); assert(await f.page.locator('#payButton').isDisabled());
-    assert(!(await f.page.locator('#catalogRecoveryAction').isVisible()));
-    assert(await f.page.locator('#checkoutRecoverySupport').isVisible());
-    assert.equal(await f.page.locator('#checkoutRecoverySupport').getAttribute('href'), '/ajuda/');
+    const help = routePath === '/checkout/' ? '#checkoutRecoverySupport' : '#catalogRecoveryAction';
+    if(routePath === '/checkout/') assert(!(await f.page.locator('#catalogRecoveryAction').isVisible()));
+    await f.page.locator(help).waitFor({state:'visible'});
+    assert.equal(await f.page.locator(help).getAttribute('href'), routePath === '/checkout/' ? '/ajuda/' : '/minha-carioca/conta/');
     await f.page.locator('#payButton').evaluate(button => button.dispatchEvent(new MouseEvent('click', { bubbles: true })));
     await wait(100); assert.equal(f.state.payments.length, 1, 'unknown result must not create a second order');
     assert.equal(await f.page.evaluate(key => localStorage.getItem(key), 'CT_CHECKOUT_IDEMPOTENCY_' + EVENT + '_PIX'), key);

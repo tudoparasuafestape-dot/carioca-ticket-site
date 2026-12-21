@@ -14,7 +14,7 @@ UNCHANGED={'assets/ct-checkout-catalog-clock-overlap-r1.js':'7c09900bef5a740ae8d
 PATCH='release/checkout-reinicio-r1/checkout.patch'
 PATCH_SHA='6c6420ea11bfcf86aa3edf6682ba29dc70eb3a33cb50c1bc5a61d6b9e0051ac5'
 CHANGES={PATCH,'release/checkout-reinicio-r1/guard.py','.github/workflows/ct-publicar-reinicio-checkout-r1.yml'}
-TOOLING={'checkout/index.html', 'tests/checkout-era-beauty.browser.js', 'tests/checkout-era-beauty.dom.js', 'tests/checkout-home-navigation.browser.cjs'}
+TOOLING={'checkout/index.html', 'tests/advance-sales-closure.browser.cjs', 'tests/checkout-era-beauty.browser.js', 'tests/checkout-era-beauty.dom.js', 'tests/checkout-home-navigation.browser.cjs', 'tests/checkout-language.dom.cjs', 'tests/temporal-integrated-pages.test.cjs', 'tests/temporal-pr222-coexistence.test.cjs'}
 MAIN_SHA='9ee5bff5dae44b2be9c675614837ca8ea1172c03e3b89302ba027b0a09c614d0'
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
