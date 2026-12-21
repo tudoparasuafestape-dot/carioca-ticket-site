@@ -14,7 +14,8 @@ UNCHANGED={'assets/ct-checkout-catalog-clock-overlap-r1.js':'7c09900bef5a740ae8d
 PATCH='release/checkout-reinicio-r1/checkout.patch'
 PATCH_SHA='6c6420ea11bfcf86aa3edf6682ba29dc70eb3a33cb50c1bc5a61d6b9e0051ac5'
 CHANGES={PATCH,'release/checkout-reinicio-r1/guard.py','.github/workflows/ct-publicar-reinicio-checkout-r1.yml'}
-TOOLING=set()
+TOOLING={'checkout/index.html'}
+MAIN_SHA='9ee5bff5dae44b2be9c675614837ca8ea1172c03e3b89302ba027b0a09c614d0'
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def require(ok,msg):
     if not ok: raise SystemExit(msg)
@@ -47,6 +48,7 @@ def identity():
     require(actual==TOOLING|CHANGES,'unexpected merge files')
     require(subprocess.check_output(['git','merge-base',BASE,ref],text=True).strip()==BASE,'review baseline moved')
     require(sha(subprocess.check_output(['git','show',ref+':'+PATCH]))==PATCH_SHA,'patch hash')
+    require(sha(subprocess.check_output(['git','show',ref+':checkout/index.html']))==MAIN_SHA,'reviewed checkout source')
     require(json.loads(api('/git/ref/heads/main'))['object']['sha']==ref,'main moved')
     cfg=json.loads(api('/pages'))
     require(cfg.get('build_type')=='workflow' and cfg.get('cname')=='cariocaticket.com.br','Pages identity')
