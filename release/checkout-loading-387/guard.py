@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Publish only the checkout loading (#387) over the proven Pages artifact (#386)."""
-import ast, hashlib, io, json, os, subprocess, sys, tarfile, tempfile, time, urllib.request
+import ast, copy, hashlib, io, json, os, subprocess, sys, tarfile, tempfile, time, urllib.request
 from pathlib import Path
 BASE="35085947c5d3bab9d357697adc584fd312e96b93"
 BEFORE={"checkout/index.html":"3e43a272a63c9156614b4aca7bc232f9ad73b0a1991f723ed2b572ccfb2f85c0"}
@@ -22,6 +22,7 @@ def identity():
     assert os.environ["GITHUB_REPOSITORY"]=="tudoparasuafestape-dot/carioca-ticket-site"
     assert os.environ["GITHUB_REF"]=="refs/heads/main"
     assert os.environ["GITHUB_EVENT_NAME"] in {"push","workflow_dispatch"}
+    assert os.environ.get("GITHUB_RUN_ATTEMPT")=="1"
     ref=os.environ["GITHUB_SHA"]
     assert os.environ["CT_MAIN_REVISADO"]==ref
     assert git("merge-base",BASE,ref)==BASE
@@ -92,14 +93,18 @@ def assemble(blob,check_post=True):
     new=patched_checkout(old,os.environ["GITHUB_SHA"])
     for marker in MARKERS: assert marker in new,marker
     if check_post: assert sha(new)==POST_SHA,sha(new)
-    files["checkout/index.html"]=new
     out=io.BytesIO()
-    with tarfile.open(fileobj=out,mode="w",format=tarfile.PAX_FORMAT) as tar:
-        for name in sorted(files):
-            info=tarfile.TarInfo(name); info.size=len(files[name]); info.mode=0o644; info.mtime=0
-            tar.addfile(info,io.BytesIO(files[name]))
+    with tarfile.open(fileobj=io.BytesIO(blob),mode="r:") as src, tarfile.open(fileobj=out,mode="w") as dst:
+        for entry in src.getmembers():
+            data=src.extractfile(entry).read() if entry.isfile() else None
+            if entry.name.removeprefix("./")=="checkout/index.html": data=new
+            info=copy.copy(entry)
+            if data is not None: info.size=len(data)
+            dst.addfile(info,io.BytesIO(data) if data is not None else None)
     sealed=out.getvalue()
-    changed={name for name,data in members(sealed).items() if sha(data)!=sha(members(blob)[name])}
+    sealed_files=members(sealed)
+    assert set(sealed_files)==set(files)
+    changed={name for name,data in sealed_files.items() if sha(data)!=sha(files[name])}
     assert changed=={"checkout/index.html"},changed
     print("assembled",sha(new),len(sealed))
     return sealed
