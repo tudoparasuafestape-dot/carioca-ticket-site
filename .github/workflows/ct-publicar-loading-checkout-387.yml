@@ -1,0 +1,75 @@
+name: CT - Publicar loading do checkout (#387, seletivo)
+"on":
+  push:
+    branches: [main]
+    paths:
+      - release/checkout-loading-387/guard.py
+      - .github/workflows/ct-publicar-loading-checkout-387.yml
+      - .github/workflows/ct-rollback-loading-checkout-387.yml
+  pull_request:
+    paths:
+      - release/checkout-loading-387/guard.py
+      - .github/workflows/ct-publicar-loading-checkout-387.yml
+      - .github/workflows/ct-rollback-loading-checkout-387.yml
+  workflow_dispatch:
+    inputs:
+      main_revisado:
+        description: SHA completo e revisado da main
+        required: true
+        type: string
+permissions:
+  contents: read
+env:
+  CT_MAIN_REVISADO: ${{ inputs.main_revisado || github.sha }}
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  validar:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Sondar artefato, producao e patch
+        run: python3 release/checkout-loading-387/guard.py probe
+  publicar:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Preparar artefato selado
+        run: python3 release/checkout-loading-387/guard.py prepare "$RUNNER_TEMP/artifact.tar"
+      - name: Recheck antes do deploy
+        run: python3 release/checkout-loading-387/guard.py recheck "$RUNNER_TEMP/artifact.tar"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          if-no-files-found: error
+          retention-days: 1
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verificar producao
+        run: python3 release/checkout-loading-387/guard.py post
