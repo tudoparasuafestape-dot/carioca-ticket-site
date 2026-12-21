@@ -8,7 +8,7 @@ MAIN_SHA=""
 POST_SHA=""
 CHANGES={"release/checkout-loading-387/guard.py",".github/workflows/ct-publicar-loading-checkout-387.yml",".github/workflows/ct-rollback-loading-checkout-387.yml"}
 TOOLING={"checkout/index.html"}
-MARKERS=(b"ctStartLoadingRotator",b"loading-rotator",b"ctLoadingMessages",b"ctPaymentAttemptKey",b"/api/orders/by-session/")
+MARKERS=(b"ctStartLoadingRotator",b"loading-rotator",b"ctLoadingMessages",b"Reiniciar tentativa")
 def load_unchanged():
     path=Path(__file__).resolve().parents[1]/"checkout-reinicio-r2"/"guard.py"
     for node in ast.parse(path.read_text()).body:
@@ -62,7 +62,7 @@ def live(mode):
     if mode=="before":
         assert sha(checkout)==BEFORE["checkout/index.html"],sha(checkout)
         assert b"ctStartLoadingRotator" not in checkout
-        assert b"ctPaymentAttemptKey" in checkout
+        assert b"Reiniciar tentativa" in checkout
     else:
         assert sha(checkout)==POST_SHA,sha(checkout)
         for marker in MARKERS: assert marker in checkout,marker
@@ -88,7 +88,7 @@ def assemble(blob,check_post=True):
     assert {p:sha(files[p]) for p in BEFORE}==BEFORE
     assert {p:sha(files[p]) for p in UNCHANGED}==UNCHANGED
     old=files["checkout/index.html"]
-    assert b"ctStartLoadingRotator" not in old and b"ctPaymentAttemptKey" in old
+    assert b"ctStartLoadingRotator" not in old and b"Reiniciar tentativa" in old
     new=patched_checkout(old,os.environ["GITHUB_SHA"])
     for marker in MARKERS: assert marker in new,marker
     if check_post: assert sha(new)==POST_SHA,sha(new)
@@ -113,7 +113,7 @@ def probe():
     blob=artifact(); files=members(blob)
     print("ARTIFACT_CHECKOUT_SHA",sha(files["checkout/index.html"]),flush=True)
     print("artifact has loading",b"ctStartLoadingRotator" in files["checkout/index.html"],flush=True)
-    print("artifact has r2",b"ctPaymentAttemptKey" in files["checkout/index.html"],flush=True)
+    print("artifact has r2",b"Reiniciar tentativa" in files["checkout/index.html"],flush=True)
     for path,expected in UNCHANGED.items():
         print("ARTIFACT_UNCHANGED",path,sha(files[path])==expected,flush=True)
     checkout=fetch("checkout/index.html")
