@@ -82,6 +82,11 @@
     .loading{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:linear-gradient(145deg,#060A0E,#111922);color:#fff;padding:24px}
     .loading.hidden{display:none}
     .loading-card{text-align:center;width:min(100%,420px)}
+    .loading-rotator{min-height:76px;display:grid;place-items:center;margin-top:18px}
+    .loading-rotator p{margin:0;color:#E8ECF1;font-size:18px;line-height:1.45;font-weight:650}
+    .loading-rotator .ct-word{display:inline-block;white-space:nowrap;opacity:0;transform:translateY(10px);animation:ctWordIn .55s ease forwards}
+    @keyframes ctWordIn{to{opacity:1;transform:none}}
+    @media (prefers-reduced-motion:reduce){.loading-rotator .ct-word{animation:none;opacity:1;transform:none}}
     .spinner{width:44px;height:44px;border:4px solid rgba(255,255,255,.12);border-top-color:var(--gold2);border-radius:50%;animation:spin .8s linear infinite;margin:18px auto}
     @keyframes spin{to{transform:rotate(360deg)}}
     .modal-bg{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(4,8,12,.72);backdrop-filter:blur(5px);opacity:0;visibility:hidden;transition:.18s}
@@ -266,6 +271,7 @@
       <div class="spinner"></div>
       <strong id="loadingTitle" data-checkout-text="Carregando evento...">Carregando evento...</strong>
       <p id="loadingText" style="color:#C7CBD0;font-size:13px;line-height:1.5" data-checkout-text="Preparando uma compra segura.">Preparando uma compra segura.</p>
+      <div class="loading-rotator" aria-hidden="true"><p id="loadingRotator"></p></div>
     </div>
   </section>
 
@@ -511,7 +517,7 @@
 
       var el={};
       [
-        'loading','loadingTitle','loadingText','eventName','eventMeta','eventDescription','eventBack','checkoutCover','checkoutCoverImage','salePanel','buyerPanel','payActionPanel',
+        'loading','loadingTitle','loadingText','loadingRotator','eventName','eventMeta','eventDescription','eventBack','checkoutCover','checkoutCoverImage','salePanel','buyerPanel','payActionPanel',
         'typeSelect','lotSelect','quantity','summary','summaryTitle','summaryAccess','summaryPrice','participants',
         'feeStatus','feeStatusText','feeRetry','feeSummary','feeBase','feeLabel','feeInfo','feePlatform','feeAdditionalRow','feeAdditional','feeTotal','feeNote',
         'couponBox','couponToggle','couponArea','couponCode','couponApply','couponMessage','couponReplace','couponReplaceNo','couponReplaceYes','promoSummary','promoOriginal','promoLabel','promoDiscount','promoTotal','couponRemove',
@@ -558,9 +564,36 @@
 
       el.feeRetry.onclick=function(){if(!state.busy&&!state.couponBusy)updateSummary();};
 
+
+      var ctLoadingMessages=[
+        'Garanta seu ingresso com segurança pela Carioca Ticket.',
+        'Seu ingresso é digital, com QR Code para entrar no evento.',
+        'Confira o lote, a quantidade e o tamanho antes de pagar.',
+        'Pagamento protegido: Pix ou cartão, sem cobrança duplicada.',
+        'Estamos confirmando disponibilidade e lote para você.'
+      ];
+      var ctLoadingTimer=null,ctLoadingIndex=0;
+      function ctRenderLoadingMessage(){
+        if(!el.loadingRotator)return;
+        var words=ctLoadingMessages[ctLoadingIndex%ctLoadingMessages.length].split(' ');
+        el.loadingRotator.innerHTML=words.map(function(word,i){
+          return '<span class="ct-word" style="animation-delay:'+(i*70)+'ms">'+word.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>';
+        }).join(' ');
+        ctLoadingIndex++;
+      }
+      function ctStartLoadingRotator(){
+        if(ctLoadingTimer||!el.loadingRotator)return;
+        ctRenderLoadingMessage();
+        ctLoadingTimer=setInterval(ctRenderLoadingMessage,3200);
+      }
+      function ctStopLoadingRotator(){
+        if(ctLoadingTimer)clearInterval(ctLoadingTimer);
+        ctLoadingTimer=null;ctLoadingIndex=0;
+        if(el.loadingRotator)el.loadingRotator.innerHTML='';
+      }
       function setLoading(show,title,text){
         ctUxOverlay=show===true;ctUxSoon();
-        el.loading.classList.toggle('hidden',!show);
+        el.loading.classList.toggle('hidden',!show); if(show)ctStartLoadingRotator(); else ctStopLoadingRotator();
         if(title)checkoutUiWrite(el.loadingTitle,title);
         if(text)checkoutUiWrite(el.loadingText,text);
       }
@@ -719,7 +752,7 @@
         else if(state.busy){phase='pending';text=ctPaymentDelayed
           ?'Ainda aguardamos a confirmação desta tentativa. Não tente pagar novamente; confira também Minhas compras.'
           :'Preparando o pagamento. Aguarde e não clique novamente.';}
-        else if(catalogLoading||ctUxOverlay){phase='pending';text='Validando disponibilidade e lotes. Aguarde até '+(ctCatalogReadBudget/1000)+' segundos.';}
+        else if(catalogLoading||ctUxOverlay){phase='pending';text='Validando disponibilidade e lotes com segurança.';}
         else if(state.temporalRecoveryPending){phase='error';text=catalogNotice.textContent;}
         else if(state.couponBusy){phase='pending';text='Validando o cupom. Aguarde para continuar ao pagamento.';}
         else if(ctUxResult==='quote-error'){phase='error';text='Não foi possível confirmar o total. Tente novamente para confirmar o valor.';}
@@ -1014,8 +1047,8 @@
         catalogLoading=true;ctUxResultSet('');
         if(availabilityOnly)temporalStale();
         else setLoading(true,readRetry?'Tentando confirmar novamente...':'Carregando evento...',
-          retryInitialPublic?'Validando disponibilidade e lotes. Até 44 segundos, incluindo uma nova tentativa se o servidor demorar.':
-          'Validando disponibilidade e lotes. Aguarde até '+(ctCatalogReadBudget/1000)+' segundos.');
+          retryInitialPublic?'Validando disponibilidade e lotes com segurança.':
+          'Validando disponibilidade e lotes com segurança.');
         function recoveryOrFailure(){
           var recovery=readRecovery();
           if(!state.temporalInitialRendered&&recovery&&recovery.pedidoId&&recovery.token){recoverOrder(recovery);return;}
