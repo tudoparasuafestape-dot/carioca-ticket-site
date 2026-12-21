@@ -5,7 +5,7 @@ from pathlib import Path
 BASE="35085947c5d3bab9d357697adc584fd312e96b93"
 BEFORE={"checkout/index.html":"3e43a272a63c9156614b4aca7bc232f9ad73b0a1991f723ed2b572ccfb2f85c0"}
 MAIN_SHA="572bca5ff3a29895f007c9880ab36173eb40c00ebbf4a3a68bf0ec7069019523"
-POST_SHA=""
+POST_SHA="a2440f4e3a88082ba4efd8ccdc2316bd86c18a5e6a77f4f4061e0eb5b30a91f5"
 CHANGES={"release/checkout-loading-387/guard.py",".github/workflows/ct-publicar-loading-checkout-387.yml",".github/workflows/ct-rollback-loading-checkout-387.yml"}
 TOOLING={"checkout/index.html"}
 MARKERS=(b"ctStartLoadingRotator",b"loading-rotator",b"ctLoadingMessages",b"Reiniciar tentativa")
