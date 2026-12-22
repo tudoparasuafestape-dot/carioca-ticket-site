@@ -1,8 +1,8 @@
-name: CT - Agenda mobile CSP somente leitura
+name: CT - Agenda e cotação mobile somente leitura
 on:
   push:
     branches: ['qa/agenda-csp-20261222-0711']
-    paths: ['tests/ct-agenda-malokas.cjs', '.github/workflows/ct-agenda-csp-only-qa.yml']
+    paths: ['tests/ct-agenda-malokas.cjs', 'tests/ct-checkout-novo-cotacao-readonly.cjs', '.github/workflows/ct-agenda-csp-only-qa.yml']
 permissions:
   contents: read
 jobs:
@@ -33,3 +33,8 @@ jobs:
         run: |
           export NODE_PATH="$RUNNER_TEMP/ct-agenda/node_modules"
           node tests/ct-agenda-malokas.cjs --live
+      - name: Live anonymous checkout final quote (no purchase)
+        if: always() && steps.setup.outcome == 'success'
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/ct-agenda/node_modules"
+          node tests/ct-checkout-novo-cotacao-readonly.cjs
