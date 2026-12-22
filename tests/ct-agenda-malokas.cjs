@@ -88,7 +88,7 @@ async function fixture(browser,visual,tempoIframe,usarDireto){
    assert.equal(gets,usarDireto?1:0);assert.equal(posts,1);
   }finally{await ctx.close();}
 }
-async function live(browser){
+async function legacyLive(browser){
  const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,
   userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
   serviceWorkers:'block',bypassCSP:false,extraHTTPHeaders:{'Cache-Control':'no-cache'}});
@@ -142,10 +142,100 @@ async function live(browser){
   console.log(JSON.stringify({viewport:'390 × 844, sem sessão e sem Service Worker',total:Date.now()-t,...d,check:'capa cadastral e compra sem efetuar pedido'}));
  }finally{await ctx.close();}
 }
+// The current official domain uses the new same-origin catalog; the old
+// Apps Script diagnostic attributes are not part of this contract.
+async function live(browser){
+ const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,
+  userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+  serviceWorkers:'block',bypassCSP:false,extraHTTPHeaders:{'Cache-Control':'no-cache'}});
+ const expected={
+  [eid]:{centavos:2700},
+  'EVT-17012027-BSW-FOLIA-BAF8C779':{centavos:5400}
+ };
+ const manifesto=JSON.parse(fs.readFileSync(path.join(ROOT,'assets/event-cover-public.json'),'utf8'));
+ try{
+  // Never write to the live service; do not permit telemetry, order or payment requests.
+  await ctx.route('**/*',r=>{
+   const req=r.request();
+   return ['GET','HEAD','OPTIONS'].includes(req.method())?r.continue():r.abort();
+  });
+  const p=await ctx.newPage(),t=Date.now(),errors=[];
+  let catalogResponse=null,docMs=null,readyMs=null;
+  p.on('pageerror',e=>errors.push(String(e.message).slice(0,200)));
+  p.on('response',res=>{
+   const u=new URL(res.url());
+   if(u.origin===origin&&u.pathname==='/catalog'&&res.request().method()==='GET')catalogResponse=res;
+  });
+  try{
+   const doc=await p.goto(origin+'/?qa='+crypto.randomUUID(),{waitUntil:'domcontentloaded',timeout:15000});
+   docMs=Date.now()-t;
+   assert.equal(doc.status(),200);
+   assert.ok(await p.locator('script[src*="/assets/ct-catalogo-novo.js"]').count(),'Domínio não serve o contrato atual /catalog; verificar migração');
+   await p.locator('#events-grid[aria-busy="false"][data-catalog-ms]').waitFor({state:'attached',timeout:Math.max(1,9000-(Date.now()-t))});
+   readyMs=Date.now()-t;
+   assert.ok(readyMs<=9000,'Home não ficou pronta em até 9 s incluindo documento: '+readyMs);
+   const ms=Number(await p.locator('#events-grid').getAttribute('data-catalog-ms'));
+   checkTempo(ms);
+   assert.ok(catalogResponse,'Catálogo oficial não foi consultado');
+   assert.equal(catalogResponse.status(),200);
+   const j=await catalogResponse.json();
+   assert.ok(Array.isArray(j.eventos),'Resposta /catalog sem eventos');
+   const offers=j.eventos.filter(r=>r.vendas_abertas===true&&!r.sombra);
+   const total=r=>r.preco_centavos+Math.round(r.preco_centavos*r.taxa_bp/10000);
+   const ids=[...new Set(offers.map(r=>r.id))].sort();
+   const cards=p.locator('#events-grid article[data-event-id]');
+   assert.deepEqual((await cards.evaluateAll(els=>els.map(el=>el.dataset.eventId))).sort(),ids,'Home diverge da consulta pública');
+   assert.ok(await p.locator('#catalog-status').isHidden(),'Mensagem de carregamento não desapareceu');
+   console.log('Agenda mobile /catalog pronta: '+JSON.stringify({documentoMs:docMs,prontaMs:readyMs,catalogoMs:ms,http:catalogResponse.status(),eventos:ids.length}));
+   for(const [id,ref] of Object.entries(expected)){
+    const lot=offers.filter(r=>r.id===id).sort((a,b)=>total(a)-total(b))[0];
+    assert.ok(lot,'Evento aberto não consta do catálogo: '+id);
+    assert.equal(total(lot),ref.centavos,'Preço do catálogo divergente: '+id);
+    const card=p.locator('article[data-event-id="'+id+'"]');
+    const img=card.locator('.catalog-photo img');
+    await img.waitFor({timeout:4000});
+    const limite=Date.now()+4000;
+    while(!await img.evaluate(i=>i.complete&&i.naturalWidth>0)){
+     if(Date.now()>=limite)throw new Error('Capa não carregou: '+id);
+     await new Promise(r=>setTimeout(r,50));
+    }
+    assert.equal(await card.locator('.catalog-image-fallback').count(),0);
+    assert.equal(new URL(await img.getAttribute('src'),origin).href,new URL(lot.capa_url,origin).href);
+    assert.equal(new URL(lot.capa_url,origin).origin,origin,'Capa fora do domínio');
+    const of=manifesto[id];assert.ok(of);
+    const oficial=fs.readFileSync(path.join(ROOT,of.mobile.slice(1)));
+    assert.equal(oficial.length,of.bytes);
+    const res=await ctx.request.get(new URL(lot.capa_url,origin).href);
+    assert.equal(res.status(),200);
+    assert.match(res.headers()['content-type']||'',/^image\/jpeg(?:;|$)/i);
+    assert.ok((await res.body()).equals(oficial),'Capa entregue difere da arte oficial: '+id);
+    const geom=await img.evaluate(i=>{const a=i.getBoundingClientRect(),b=i.parentElement.getBoundingClientRect();return {w:b.width,h:b.height,iw:a.width,ih:a.height,nw:i.naturalWidth,nh:i.naturalHeight,fit:getComputedStyle(i).objectFit};});
+    assert.ok(Math.abs(geom.nw/geom.nh-.8)<.012,'Arte não 4:5: '+JSON.stringify(geom));
+    assert.ok(Math.abs(geom.w/geom.h-.8)<.012,'Card não 4:5: '+JSON.stringify(geom));
+    const link='/checkout?lot='+encodeURIComponent(lot.lot_id);
+    assert.equal(await card.locator('a[href="'+link+'"]').count(),1,'Link do lote incorreto');
+    const preco=await card.locator('.catalog-price').innerText();
+    assert.ok(preco.replace(/\s/g,'').includes((ref.centavos/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}).replace(/\s/g,'')),'Preço exibido incorreto: '+preco);
+    console.log('Capa e preço oficiais: '+JSON.stringify({id,preco:ref.centavos,geom}));
+   }
+   if(process.env.CT_EVIDENCIA)await p.screenshot({path:process.env.CT_EVIDENCIA});
+  }catch(e){
+   const grid=p.locator('#events-grid'),status=p.locator('#catalog-status-message');
+   console.error('Falha agenda /catalog: '+JSON.stringify({totalMs:Date.now()-t,docMs,readyMs,catalogHTTP:catalogResponse?.status()??null,catalogMs:await grid.getAttribute('data-catalog-ms',{timeout:500}).catch(()=>null),estado:await status.textContent({timeout:500}).catch(()=>null),errors}));
+   throw e;
+  }
+ }finally{await ctx.close();}
+}
+
 (async()=>{
  const b=await chromium.launch({headless:true,executablePath:process.env.CT_CHROMIUM||undefined,args:['--no-sandbox']});
  try{
-  if(process.argv.includes('--live'))await live(b);
+  if(process.argv.includes('--legacy-live'))await legacyLive(b);
+  else if(process.argv.includes('--live')){
+   const failures=[];
+   for(let i=1;i<=3;i++)try{console.log('Primeira visita anônima '+i+'/3');await live(b);}catch(e){console.error(e);failures.push(e.message);}
+   assert.equal(failures.length,0,'Falhas nas visitas: '+failures.join(' | '));
+  }
   else{
    await fixture(b,{capaUrl:foto},310,false);
    await fixture(b,{capaUrl:'',posterUrl:''},3700,true);
