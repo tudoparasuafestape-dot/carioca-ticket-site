@@ -1,0 +1,35 @@
+name: CT - Agenda mobile CSP somente leitura
+on:
+  push:
+    branches: ['qa/agenda-csp-20261222-0711']
+    paths: ['tests/ct-agenda-malokas.cjs', '.github/workflows/ct-agenda-csp-only-qa.yml']
+permissions:
+  contents: read
+jobs:
+  mobile-readonly:
+    if: github.repository == 'tudoparasuafestape-dot/carioca-ticket-site' && github.ref == 'refs/heads/qa/agenda-csp-20261222-0711'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare fixed-version Playwright
+        id: setup
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ct-agenda" --no-audit --no-fund --ignore-scripts playwright@1.51.1
+          "$RUNNER_TEMP/ct-agenda/node_modules/.bin/playwright" install chromium --with-deps
+      - name: Fixtures with CSP
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/ct-agenda/node_modules"
+          node tests/ct-agenda-malokas.cjs
+      - name: Live cover geometry
+        if: always() && steps.setup.outcome == 'success'
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/ct-agenda/node_modules"
+          node tests/ct-capa-4x5.cjs --live
+      - name: Live anonymous mobile agenda
+        if: always() && steps.setup.outcome == 'success'
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/ct-agenda/node_modules"
+          node tests/ct-agenda-malokas.cjs --live
