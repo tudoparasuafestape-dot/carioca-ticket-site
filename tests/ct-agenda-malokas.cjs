@@ -102,7 +102,19 @@ async function live(browser){
   });
   const p=await ctx.newPage(),t=Date.now();
   await p.goto(origin+'/?ct-agenda-diagnostico=1&qa='+crypto.randomUUID(),{waitUntil:'domcontentloaded',timeout:15000});
-  await p.locator('#catalog-status[data-ct-agenda-diagnostic="ready"]').waitFor({state:'attached',timeout:orcamento+1000});
+  try{
+   await p.locator('#catalog-status[data-ct-agenda-diagnostic="ready"]').waitFor({state:'attached',timeout:orcamento+1000});
+  }catch(e){
+   const status=p.locator('#catalog-status');
+   const dados={totalMs:Date.now()-t,elemento:await status.count()};
+   if(dados.elemento===1){
+    for(const nome of ['data-ct-agenda-diagnostic','data-ct-agenda-ms','data-ct-agenda-transport','data-ct-agenda-backend-ms']){
+     dados[nome]=await status.getAttribute(nome,{timeout:500}).catch(()=>null);
+    }
+   }
+   console.error('Agenda mobile não pronta: '+JSON.stringify(dados));
+   throw e;
+  }
   const d=await diagnostico(p);
   assert.ok(Date.now()-t<=12000,'Home não ficou pronta em até 12 s incluindo o documento');
   assert.ok(['direto','iframe'].includes(d.transporte),'Transporte público não identificado');
