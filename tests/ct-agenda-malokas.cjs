@@ -26,7 +26,7 @@ async function diagnostico(p){
     transporte:el.dataset.ctAgendaTransport,backendMs:Number(el.dataset.ctAgendaBackendMs)}));
   assert.equal(d.fase,'ready');checkTempo(d.ms);return d;
 }
-async function capa(p,espera,layout=false){
+async function capa(p,espera,layout=false,esperada=foto){
   const card=p.locator(selector);await card.waitFor({timeout:espera});
   if(layout){
     for(const label of ['Fechar anúncio','Continuar sem estas opções']){
@@ -35,9 +35,16 @@ async function capa(p,espera,layout=false){
     await card.scrollIntoViewIfNeeded();
   }
   const img=card.locator('.catalog-photo img');await img.waitFor({timeout:espera});
-  await p.waitForFunction((card)=>{const i=document.querySelector(card+' .catalog-photo img');return i?.complete&&i.naturalWidth>0;}, selector,{timeout:espera});
+  // Poll in Node, using the locator to read native image properties; no page.waitForFunction.
+  const limite=Date.now()+espera;
+  while(!await img.evaluate(i=>i.complete&&i.naturalWidth>0,undefined,{timeout:Math.max(1,limite-Date.now())})){
+    if(Date.now()>=limite)throw new Error('Capa não carregou no prazo: '+espera+' ms');
+    await new Promise(resolve=>setTimeout(resolve,50));
+  }
   assert.equal(await card.locator('.catalog-image-fallback').isVisible(),false,'Placeholder não pode ficar visível com arte cadastrada');
-  assert.equal(new URL(await img.getAttribute('src'), origin).pathname,foto);
+  const imagem=new URL(await img.getAttribute('src'), origin);
+  assert.equal(imagem.origin,origin,'A capa deve vir do domínio oficial');
+  assert.equal(imagem.pathname,esperada);
   if(layout){
     const d=await img.evaluate(i=>{const a=i.getBoundingClientRect(), b=i.parentElement.getBoundingClientRect();
     return {iW:a.width,iH:a.height,w:b.width,h:b.height,fit:getComputedStyle(i).objectFit};});
@@ -48,12 +55,12 @@ async function capa(p,espera,layout=false){
   assert.ok((await card.locator('a[href^="/checkout/"]').count())>=1,'Malokas sem link de compra');
 }
 async function fixture(browser,visual,tempoIframe,usarDireto){
-  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',bypassCSP:false});
   let gets=0,posts=0;
   try{
    await ctx.route('**/*',r=>{
     const u=new URL(r.request().url());
-    if(u.origin===origin&&u.pathname==='/')return r.fulfill({contentType:'text/html',body:mini+'<script defer src="/clock.js"></script><script defer src="/catalogo.js"></script>'});
+    if(u.origin===origin&&u.pathname==='/')return r.fulfill({contentType:'text/html',headers:{'Content-Security-Policy':"script-src 'self' 'unsafe-inline' https://script.google.com; frame-src https://script.google.com"},body:mini+'<script defer src="/clock.js"></script><script defer src="/catalogo.js"></script>'});
     if(u.pathname==='/clock.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(process.env.CT_CLOCK||path.join(ROOT,'assets/public-catalog-clock.js'),'utf8')});
     if(u.pathname==='/catalogo.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(overlay,'assets/public-event-catalog.js'),'utf8')});
     if(u.pathname===foto)return r.fulfill({contentType:'image/svg+xml',body:svg});
@@ -84,7 +91,7 @@ async function fixture(browser,visual,tempoIframe,usarDireto){
 async function live(browser){
  const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,
   userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
-  serviceWorkers:'block',extraHTTPHeaders:{'Cache-Control':'no-cache'}});
+  serviceWorkers:'block',bypassCSP:false,extraHTTPHeaders:{'Cache-Control':'no-cache'}});
  try{
   await ctx.route('**/*',r=>{
    const req=r.request();if(req.method()==='POST'){
@@ -95,15 +102,29 @@ async function live(browser){
   });
   const p=await ctx.newPage(),t=Date.now();
   await p.goto(origin+'/?ct-agenda-diagnostico=1&qa='+crypto.randomUUID(),{waitUntil:'domcontentloaded',timeout:15000});
-  await p.waitForFunction(()=>document.querySelector('#catalog-status')?.dataset.ctAgendaDiagnostic==='ready',null,{timeout:orcamento+1000});
+  await p.locator('#catalog-status[data-ct-agenda-diagnostic="ready"]').waitFor({state:'attached',timeout:orcamento+1000});
   const d=await diagnostico(p);
   assert.ok(Date.now()-t<=12000,'Home não ficou pronta em até 12 s incluindo o documento');
   assert.ok(['direto','iframe'].includes(d.transporte),'Transporte público não identificado');
   console.log('Agenda mobile antes da checagem de imagem: '+JSON.stringify(d));
   if(Date.now()<abertoAte){
-   await capa(p,8000,true);
-   const res=await ctx.request.get(origin+foto);
-   assert.equal(res.status(),200);assert.equal(crypto.createHash('sha256').update(await res.body()).digest('hex'),fotoHash);
+   const manifesto=JSON.parse(fs.readFileSync(path.join(ROOT,'assets/event-cover-public.json'),'utf8'));
+   const oficial=manifesto[eid];
+   assert.ok(oficial,'Malokas sem entrada no manifesto oficial de capas');
+   assert.equal(oficial.source,foto,'O manifesto deve preservar a arte cadastrada');
+   assert.equal(oficial.sourceSha256,fotoHash,'A arte original deve manter sua identidade');
+   assert.match(oficial.mobile,/^\/assets\/ct-cover-[a-f0-9]{64}\.jpg$/);
+   const local=fs.readFileSync(path.join(ROOT,oficial.mobile.slice(1)));
+   assert.equal(local.length,oficial.bytes,'Arquivo móvel diverge do tamanho no manifesto');
+   await capa(p,8000,true,oficial.mobile);
+   const res=await ctx.request.get(origin+oficial.mobile);
+   assert.equal(res.status(),200);
+   assert.match(res.headers()['content-type']||'',/^image\/jpeg(?:;|$)/i);
+   const publicada=await res.body();
+   assert.ok(publicada.equals(local),'A capa móvel publicada difere do arquivo oficial do repositório');
+   const original=await ctx.request.get(origin+oficial.source);
+   assert.equal(original.status(),200);
+   assert.equal(crypto.createHash('sha256').update(await original.body()).digest('hex'),oficial.sourceSha256);
   }
   if(process.env.CT_EVIDENCIA)await p.screenshot({path:process.env.CT_EVIDENCIA});
   console.log(JSON.stringify({viewport:'390 × 844, sem sessão e sem Service Worker',total:Date.now()-t,...d,check:'capa cadastral e compra sem efetuar pedido'}));
