@@ -1,5 +1,6 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const guard=require('./ct-qa-readonly-guard.cjs');
+const {newAudit,handler,readAsset,assertSafe,deadline,proveReady}=guard;
 const ROOT=path.join(__dirname,'..');
 const overlay=path.join(ROOT,'release/agenda-malokas-transporte/overlay');
 const origin='https://cariocaticket.com.br', eid='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC';
@@ -89,17 +90,13 @@ async function fixture(browser,visual,tempoIframe,usarDireto){
    // botão de compra acionável — não no DOMContentLoaded nem no diagnóstico.
    const t0=Date.now();
    const card=p.locator(selector);
-   const metrica=guard.waitCoverAndActionable({cover:card.locator('.catalog-photo img'),
-    button:card.locator('a[href^="/checkout"]').first(),startedAt:t0,budgetMs:orcamento,label:'fixture agenda'});
-   metrica.catch(()=>{}); // erro real é relançado no await abaixo
    await p.goto(origin+'/?ct-agenda-diagnostico=1',{waitUntil:'domcontentloaded'});
    for(const x of [300,1600])assert.doesNotThrow(()=>checkTempo(x));
    assert.throws(()=>checkTempo(orcamento+1),/fora do limite/);
    await capa(p,4000).catch(async e=>{console.error({gets,posts},await p.locator('#catalog-status').evaluate(x=>x.outerHTML));throw e;});const d=await diagnostico(p);assert.equal(d.transporte,usarDireto?'direto':'iframe');
    assert.equal(gets,usarDireto?1:0);assert.equal(posts,1);
-   const capaBotaoMs=await metrica;
+   const capaBotaoMs=await guard.waitCoverAndActionable({cover:card.locator('.catalog-photo img'),button:card.locator('a[href^="/checkout"]').first(),startedAt:t0,budgetMs:orcamento,label:'fixture agenda'});
    checkTempo(capaBotaoMs);
-   await guard.assertHitTest(card.locator('a[href^="/checkout"]').first(),'fixture agenda');
    guard.assertNoViolations(violacoes,'fixture agenda');
    console.log('Fixture agenda capa visível + botão acionável: '+capaBotaoMs+' ms');
   }finally{await ctx.close();}
@@ -115,39 +112,29 @@ async function live(browser){
   'EVT-17012027-BSW-FOLIA-BAF8C779':{centavos:5400}
  };
  const manifesto=JSON.parse(fs.readFileSync(path.join(ROOT,'assets/event-cover-public.json'),'utf8'));
+ const audit=newAudit(), milestones=[], images=[];
  try{
-  // Trava 1: só as rotas públicas somente leitura da lista explícita da
-  // guarda; qualquer outra rota/método/host aborta, vira violação e falha.
-  const violacoes=await guard.installGuard(ctx);
-  const p=await ctx.newPage(),t=Date.now(),errors=[];
-  // Trava 2: métrica por evento, da navegação até capa visível + botão de
-  // compra acionável (orçamento total de 9 s, o mesmo da home pronta).
-  const metricas=Object.keys(expected).map(id=>{
-   const card=p.locator('article[data-event-id="'+id+'"]');
-   const m=guard.waitCoverAndActionable({cover:card.locator('.catalog-photo img'),
-    button:card.locator('a[href^="/checkout"]').first(),startedAt:t,budgetMs:9000,label:'agenda live '+id});
-   m.catch(()=>{}); // erro real é relançado no await abaixo
-   return [id,m];
-  });
-  let catalogResponse=null,docMs=null,readyMs=null;
+  await ctx.route('**/*',handler('agenda',audit));
+  const p=await ctx.newPage(),t=performance.now(),budget=deadline(t,orcamento),errors=[];
+  let catalogResponse=null,docMs=null,readyMs=null,fullMs=null;
   p.on('pageerror',e=>errors.push(String(e.message).slice(0,200)));
   p.on('response',res=>{
    const u=new URL(res.url());
    if(u.origin===origin&&u.pathname==='/catalog'&&res.request().method()==='GET')catalogResponse=res;
   });
   try{
-   const doc=await p.goto(origin+'/?qa='+crypto.randomUUID(),{waitUntil:'domcontentloaded',timeout:15000});
-   docMs=Date.now()-t;
+   const doc=await p.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:budget.remaining('documento')});
+   docMs=budget.elapsed();
    assert.equal(doc.status(),200);
    assert.ok(await p.locator('script[src*="/assets/ct-catalogo-novo.js"]').count(),'Domínio não serve o contrato atual /catalog; verificar migração');
-   await p.locator('#events-grid[aria-busy="false"][data-catalog-ms]').waitFor({state:'attached',timeout:Math.max(1,9000-(Date.now()-t))});
-   readyMs=Date.now()-t;
-   assert.ok(readyMs<=9000,'Home não ficou pronta em até 9 s incluindo documento: '+readyMs);
-   const ms=Number(await p.locator('#events-grid').getAttribute('data-catalog-ms'));
+   await p.locator('#events-grid[aria-busy="false"][data-catalog-ms]').waitFor({state:'attached',timeout:budget.remaining('grid')});
+   readyMs=budget.elapsed();
+   const ms=Number(await p.locator('#events-grid').getAttribute('data-catalog-ms',{timeout:budget.remaining('diagnóstico')}));
    checkTempo(ms);
    assert.ok(catalogResponse,'Catálogo oficial não foi consultado');
    assert.equal(catalogResponse.status(),200);
    const j=await catalogResponse.json();
+   budget.remaining('leitura do catálogo');
    assert.ok(Array.isArray(j.eventos),'Resposta /catalog sem eventos');
    const offers=j.eventos.filter(r=>r.vendas_abertas===true&&!r.sombra);
    const total=r=>r.preco_centavos+Math.round(r.preco_centavos*r.taxa_bp/10000);
@@ -155,56 +142,64 @@ async function live(browser){
    const cards=p.locator('#events-grid article[data-event-id]');
    assert.deepEqual((await cards.evaluateAll(els=>els.map(el=>el.dataset.eventId))).sort(),ids,'Home diverge da consulta pública');
    assert.ok(await p.locator('#catalog-status').isHidden(),'Mensagem de carregamento não desapareceu');
-   console.log('Agenda mobile /catalog pronta: '+JSON.stringify({documentoMs:docMs,prontaMs:readyMs,catalogoMs:ms,http:catalogResponse.status(),eventos:ids.length}));
+   console.log('Agenda mobile /catalog pronta: '+JSON.stringify({documentoMs:docMs,gridMs:readyMs,catalogoMs:ms,http:catalogResponse.status(),eventos:ids.length}));
    for(const [id,ref] of Object.entries(expected)){
     const lot=offers.filter(r=>r.id===id).sort((a,b)=>total(a)-total(b))[0];
     assert.ok(lot,'Evento aberto não consta do catálogo: '+id);
     assert.equal(total(lot),ref.centavos,'Preço do catálogo divergente: '+id);
     const card=p.locator('article[data-event-id="'+id+'"]');
     const img=card.locator('.catalog-photo img');
-    await img.waitFor({timeout:4000});
-    const limite=Date.now()+4000;
-    while(!await img.evaluate(i=>i.complete&&i.naturalWidth>0)){
-     if(Date.now()>=limite)throw new Error('Capa não carregou: '+id);
-     await new Promise(r=>setTimeout(r,50));
-    }
+    await img.waitFor({state:'visible',timeout:budget.remaining('imagem '+id)});
+    await img.scrollIntoViewIfNeeded({timeout:budget.remaining('rolagem '+id)});
+    let geom;
+    do{
+     geom=await img.evaluate(i=>{
+      const a=i.getBoundingClientRect(),b=i.parentElement.getBoundingClientRect(),s=getComputedStyle(i);
+      const vx=Math.max(0,Math.min(a.right,innerWidth)-Math.max(a.left,0)),vy=Math.max(0,Math.min(a.bottom,innerHeight)-Math.max(a.top,0));
+      const x=Math.min(innerWidth-1,Math.max(0,a.left+a.width/2)),y=Math.min(innerHeight-1,Math.max(0,a.top+a.height/2));
+      const top=document.elementFromPoint(x,y);
+      return {w:b.width,h:b.height,iw:a.width,ih:a.height,nw:i.naturalWidth,nh:i.naturalHeight,fit:s.objectFit,ready:i.complete&&i.naturalWidth>0&&s.visibility==='visible'&&Number(s.opacity)>0&&vx*vy>=.9*a.width*a.height&&(top===i||i.contains(top))};
+     },undefined,{timeout:budget.remaining('capa visível '+id)});
+     if(!geom.ready)await new Promise(r=>setTimeout(r,Math.min(40,budget.remaining('capa visível '+id))));
+    }while(!geom.ready);
+    const coverMs=budget.elapsed();
     assert.equal(await card.locator('.catalog-image-fallback').count(),0);
-    assert.equal(new URL(await img.getAttribute('src'),origin).href,new URL(lot.capa_url,origin).href);
-    assert.equal(new URL(lot.capa_url,origin).origin,origin,'Capa fora do domínio');
+    const src=new URL(await img.getAttribute('src', {timeout:budget.remaining('src '+id)}),origin);
+    assert.equal(src.href,new URL(lot.capa_url,origin).href);
+    assert.equal(src.origin,origin,'Capa fora do domínio');
     const of=manifesto[id];assert.ok(of);
     const oficial=fs.readFileSync(path.join(ROOT,of.mobile.slice(1)));
     assert.equal(oficial.length,of.bytes);
-    // ctx.request não passa pelo route guard: conferir a trava antes.
-    guard.assertAllowed('GET',new URL(lot.capa_url,origin).href);
-    const res=await ctx.request.get(new URL(lot.capa_url,origin).href);
-    assert.equal(res.status(),200);
-    assert.match(res.headers()['content-type']||'',/^image\/jpeg(?:;|$)/i);
-    assert.ok((await res.body()).equals(oficial),'Capa entregue difere da arte oficial: '+id);
-    const geom=await img.evaluate(i=>{const a=i.getBoundingClientRect(),b=i.parentElement.getBoundingClientRect();return {w:b.width,h:b.height,iw:a.width,ih:a.height,nw:i.naturalWidth,nh:i.naturalHeight,fit:getComputedStyle(i).objectFit};});
     assert.ok(Math.abs(geom.nw/geom.nh-.8)<.012,'Arte não 4:5: '+JSON.stringify(geom));
     assert.ok(Math.abs(geom.w/geom.h-.8)<.012,'Card não 4:5: '+JSON.stringify(geom));
+    assert.ok(Math.abs(geom.iw-geom.w)<3&&Math.abs(geom.ih-geom.h)<3,'Card cortado/letterbox: '+JSON.stringify(geom));
     const link='/checkout?lot='+encodeURIComponent(lot.lot_id);
-    assert.equal(await card.locator('a[href="'+link+'"]').count(),1,'Link do lote incorreto');
-    const preco=await card.locator('.catalog-price').innerText();
+    const button=card.locator('a[href="'+link+'"]');
+    assert.equal(await button.count(),1,'Link do lote incorreto');
+    // Trial realiza as checagens de ação/overlay do Playwright, sem disparar clique ou navegar.
+    await button.click({trial:true,timeout:budget.remaining('botão acionável '+id)});
+    const buttonMs=budget.elapsed();
+    const preco=await card.locator('.catalog-price').innerText({timeout:budget.remaining('preço '+id)});
     assert.ok(preco.replace(/\s/g,'').includes((ref.centavos/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}).replace(/\s/g,'')),'Preço exibido incorreto: '+preco);
-    console.log('Capa e preço oficiais: '+JSON.stringify({id,preco:ref.centavos,geom}));
+    milestones.push({id,coverVisible:true,buttonActionable:true,coverMs,buttonMs});
+    images.push({id,url:src.href,oficial,centavos:ref.centavos,geom});
    }
-   // A métrica oficial fecha aqui: capa visível + botão acionável, por
-   // evento e no geral (máximo). Documento/catálogo prontos não bastam.
-   const capaBotaoPorEvento={};
-   for(const [id,m] of metricas)capaBotaoPorEvento[id]=await m;
-   const capaBotaoMs=Math.max(...Object.values(capaBotaoPorEvento));
-   assert.ok(capaBotaoMs<=9000,'Capa visível + botão acionável fora de 9 s: '+capaBotaoMs);
-   for(const id of Object.keys(expected)){
-    const card=p.locator('article[data-event-id="'+id+'"]');
-    await guard.assertHitTest(card.locator('a[href^="/checkout"]').first(),'agenda live '+id);
+   fullMs=budget.elapsed();
+   proveReady({gridMs:readyMs,events:milestones,totalMs:fullMs,budget:orcamento});
+   assert.equal(new URL(p.url()).pathname,'/','Trial não pode navegar');
+   // Integridade das capas em leitura separada, não mascara o tempo de primeira visita.
+   for(const {id,url,oficial,centavos,geom} of images){
+    const res=await readAsset(ctx,url,'agenda');
+    assert.match(res.headers()['content-type']||'',/^image\/jpeg(?:;|$)/i);
+    assert.ok((await res.body()).equals(oficial),'Capa entregue difere da arte oficial: '+id);
+    console.log('Capa e preço oficiais: '+JSON.stringify({id,preco:centavos,geom}));
    }
-   guard.assertNoViolations(violacoes,'agenda live');
-   console.log('Agenda mobile capa visível + botão acionável: '+JSON.stringify({capaBotaoMs,capaBotaoPorEvento,documentoMs:docMs,prontaMs:readyMs}));
+   assertSafe(audit);
+   console.log('AGENDA USÁVEL '+JSON.stringify({url:origin+'/',documentoMs:docMs,gridMs:readyMs,prontaCompletaMs:fullMs,eventos:milestones,audit,transporte:'HTTP real protegido sem redirecionamento'}));
    if(process.env.CT_EVIDENCIA)await p.screenshot({path:process.env.CT_EVIDENCIA});
   }catch(e){
    const grid=p.locator('#events-grid'),status=p.locator('#catalog-status-message');
-   console.error('Falha agenda /catalog: '+JSON.stringify({totalMs:Date.now()-t,docMs,readyMs,catalogHTTP:catalogResponse?.status()??null,catalogMs:await grid.getAttribute('data-catalog-ms',{timeout:500}).catch(()=>null),estado:await status.textContent({timeout:500}).catch(()=>null),errors}));
+   console.error('Falha agenda /catalog: '+JSON.stringify({totalMs:budget.elapsed(),docMs,readyMs,fullMs,milestones,catalogHTTP:catalogResponse?.status()??null,catalogMs:await grid.getAttribute('data-catalog-ms',{timeout:500}).catch(()=>null),estado:await status.textContent({timeout:500}).catch(()=>null),errors,audit}));
    throw e;
   }
  }finally{await ctx.close();}
@@ -216,7 +211,7 @@ async function live(browser){
   if(process.argv.includes('--legacy-live'))throw new Error('--legacy-live desativado: POST ao Apps Script está fora da lista pública somente leitura (trava 1, PR #392).');
   else if(process.argv.includes('--live')){
    const failures=[];
-   for(let i=1;i<=3;i++)try{console.log('Primeira visita anônima '+i+'/3');await live(b);}catch(e){console.error(e);failures.push(e.message);}
+   for(let i=1;i<=5;i++)try{console.log('Primeira visita anônima '+i+'/5');await live(b);}catch(e){console.error(e);failures.push(e.message);}
    assert.equal(failures.length,0,'Falhas nas visitas: '+failures.join(' | '));
   }
   else{

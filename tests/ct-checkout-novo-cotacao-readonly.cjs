@@ -18,7 +18,7 @@ async function prova(browser,ref,visita){
   // explícita da guarda. Qualquer outra rota/método/host — pedido, Pix,
   // pagamento, reserva, telemetria, escrita — aborta, vira violação e o
   // teste falha no fim. Nada passa em silêncio.
-  const violacoes=await guard.installGuard(ctx);
+  const audit=await guard.installGuard(ctx,'checkout');
   const p=await ctx.newPage();
   p.on('pageerror',e=>errors.push(String(e.message).slice(0,150)));
   function quoteResponse(n){
@@ -58,15 +58,11 @@ async function prova(browser,ref,visita){
   let t=Date.now(),wait=quoteResponse(1);
   // Trava 2 (Vega, PR #392): a métrica começa na navegação e só fecha com a
   // capa do checkout visível + botão principal (#pagar) acionável.
-  const metrica=guard.waitCoverAndActionable({cover:p.locator('#checkoutCoverImage'),
-   button:p.locator('#pagar'),startedAt:t,budgetMs:20000,label:'checkout '+ref.lot});
-  metrica.catch(()=>{}); // erro real é relançado no await abaixo
   const nav=await p.goto(origin+'/checkout?lot='+encodeURIComponent(ref.lot)+'&qa='+crypto.randomUUID(),{waitUntil:'domcontentloaded',timeout:20000});
   assert.equal(nav.status(),200);
   await validar(await wait,1,t);
-  const capaBotaoMs=await metrica;
+  const capaBotaoMs=await guard.waitCoverAndActionable({cover:p.locator('#checkoutCoverImage'),button:p.locator('#pagar'),startedAt:t,budgetMs:20000,label:'checkout '+ref.lot});
   assert.ok(capaBotaoMs<=20000,'Capa visível + botão acionável fora de 20 s: '+capaBotaoMs);
-  await guard.assertHitTest(p.locator('#pagar'),'checkout '+ref.lot);
   assert.equal((await p.locator('#ev-nome').innerText()).trim(),ref.evento);
   assert.equal(await p.locator('#nome').inputValue(),'');
   assert.equal(await p.locator('#email').inputValue(),'');
@@ -75,8 +71,8 @@ async function prova(browser,ref,visita){
    t=Date.now();wait=quoteResponse(2);await p.locator('#mais').click();await validar(await wait,2,t);
    t=Date.now();wait=quoteResponse(1);await p.locator('#menos').click();await validar(await wait,1,t);
   }
-  guard.assertNoViolations(violacoes,'checkout '+ref.lot);
-  console.log('CHECKOUT COTAÇÃO REAL '+JSON.stringify({evento:ref.evento,lot:ref.lot,visita,quotes,capaBotaoMs,violacoes:violacoes.length}));
+  guard.assertSafe(audit);
+  console.log('CHECKOUT COTAÇÃO REAL '+JSON.stringify({evento:ref.evento,lot:ref.lot,visita,quotes,capaBotaoMs,audit}));
  }catch(e){console.error('CHECKOUT GAP '+JSON.stringify({evento:ref.evento,visita,quotes,errors,erro:e.message}));throw e;}
  finally{await ctx.close();}
 }

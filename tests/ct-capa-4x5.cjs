@@ -27,7 +27,7 @@ async function check(p,sel,expected){
    // Trava 1 (Vega, PR #392): ctx.request não passa pelo route guard;
    // conferir a lista pública somente leitura antes de qualquer GET live.
    guard.assertAllowed('GET',origin+p);
-   const r=await ctx.request.get(origin+p,{headers:{'Cache-Control':'no-cache'}});assert.equal(r.status(),200);return r.body();};
+   const r=await ctx.request.get(origin+p,{headers:{'Cache-Control':'no-cache'},maxRedirects:0});assert.equal(r.status(),200);return r.body();};
   const c=live?await fetchAsset(css):fs.readFileSync(path.join(assets,path.basename(css)));
   const j=live?await fetchAsset(js):fs.readFileSync(path.join(assets,path.basename(js)));
   const jpg=live?await fetchAsset(malokas):fs.readFileSync(process.env.CT_MALOKAS_JPEG);

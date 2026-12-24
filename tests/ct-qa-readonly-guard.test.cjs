@@ -52,7 +52,8 @@ test('trava 1: qualquer outra rota, método ou host falha', () => {
 });
 
 function fakeLocator(el) {
-  return { evaluate: async fn => fn(el) };
+  return { evaluate: async fn => fn(el),waitFor:async()=>{},scrollIntoViewIfNeeded:async()=>{},
+    click:async opts=>{assert.equal(opts.trial,true);if(el.disabled)throw new Error('botão desabilitado');} };
 }
 function fakeCover(ready) {
   return fakeLocator({
@@ -95,4 +96,12 @@ test('trava 2: botão acionável com capa não carregada não fecha a métrica',
       startedAt: Date.now(), budgetMs: 300, label: 'fixture',
     }),
     /capa visível \+ botão acionável não alcançados/);
+});
+test('trava 2: trial bloqueado por overlay não fecha a métrica', async () => {
+  const button=fakeButton(true); button.click=async opts=>{assert.equal(opts.trial,true);throw new Error('overlay interceptou eventos');};
+  await assert.rejects(()=>guard.waitCoverAndActionable({cover:fakeCover(true),button,startedAt:Date.now(),budgetMs:1000,label:'overlay'}),/não alcançados/);
+});
+test('trava 2: ação tardia não fecha métrica mesmo se trial retornar', async () => {
+  const button=fakeButton(true); button.click=async opts=>{assert.equal(opts.trial,true);await new Promise(r=>setTimeout(r,40));};
+  await assert.rejects(()=>guard.waitCoverAndActionable({cover:fakeCover(true),button,startedAt:Date.now(),budgetMs:20,label:'trial tardio'}),/não alcançados/);
 });
