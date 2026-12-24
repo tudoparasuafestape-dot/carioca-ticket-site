@@ -3,6 +3,11 @@ const assert = require('node:assert/strict');
 const ORIGIN = 'https://cariocaticket.com.br';
 const COVER = new Set(['/capa-bsw-folia.jpg','/capa-malokas.jpg']);
 const STATIC = new Set(['/favicon.ico','/manifest.webmanifest','/robots.txt']);
+ // Observed on the 24/12 anonymous Home. Narrow, same-origin, no auth/write:
+ // login is an already-approved static GET in published-static.cjs; auth/sessao
+ // is an existing checkout read. anuncios/home is a candidate anonymous JSON read;
+ // its live response/contract must still be checked in the authorized round.
+const AUX = new Set(['/pwa-register.js','/login','/auth/sessao','/anuncios/home']);
 const BUSINESS = /(?:^|\/)(?:orders?|checkout-pix|card-session|pix|payments?|reservations?|ingressos?|tickets?|checkin|rpc)(?:\/|$)/i;
 const ASSET = /^\/assets\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:js|mjs|css|jpe?g|png|webp|svg|ico|woff2?|ttf|json)$/i;
 const ROUTES = {
@@ -16,18 +21,32 @@ function decision(mode, method, raw) {
  const path = u.pathname;
  if (!ROUTES[mode]) return {allowed:false,reason:'modo',path};
  if (u.origin !== ORIGIN || u.username || u.password) return {allowed:false, reason:'origem',path};
+ if(method==='POST'&&path==='/analytics/event'&&!u.search)
+  return {allowed:false,reason:'telemetria-bloqueada',path};
  if (method!=='GET') return {allowed:false, reason:'metodo',path};
+ if(AUX.has(path)){
+  const queryOk=path==='/pwa-register.js'
+   ? [...u.searchParams].every(([k,v])=>k==='v'&&/^[a-zA-Z0-9._-]+$/.test(v))
+   : !u.search;
+  return {allowed:queryOk,reason:queryOk?'auxiliar-get':'consulta-auxiliar-fora-do-contrato',path};
+ }
  if (BUSINESS.test(path)) return {allowed:false, reason:'rota-negocio',path};
  if (ROUTES[mode].has(path) || COVER.has(path) || STATIC.has(path) || ASSET.test(path))
   return {allowed:true,reason:'consulta',path};
  return {allowed:false,reason:'rota-nao-autorizada',path};
 }
-function newAudit() { return {allowedReads:0, writesForwarded:0, blockedWrites:[], blockedBusiness:[], blockedOther:[], blockedRedirects:[], errors:[]}; }
+function newAudit() { return {allowedReads:0, writesForwarded:0, blockedWrites:[], blockedBusiness:[], blockedOther:[], blockedRedirects:[], suppressedTelemetry:[], reads:[], errors:[]}; }
 function handler(mode, audit) {
  return async route => {
   const req=route.request(), method=req.method(), d=decision(mode,method,req.url());
   const entry=method+' '+d.path+' ('+d.reason+')';
   if(!d.allowed) {
+   // Expected analytics is NEVER sent. Report exact suppressed attempt separately;
+   // every other write/unknown endpoint still fails assertSafe.
+   if(d.reason==='telemetria-bloqueada'){
+    audit.suppressedTelemetry.push(entry);
+    return route.abort();
+   }
    if(method!=='GET') audit.blockedWrites.push(entry);
    if(BUSINESS.test(d.path)) audit.blockedBusiness.push(entry);
    else if(method==='GET') audit.blockedOther.push(entry);
@@ -36,15 +55,24 @@ function handler(mode, audit) {
   // Playwright routing does not guarantee that every redirect is intercepted.
   // Fetch the allowlisted request only, refuse redirects before a second request,
   // fulfill Chromium with that response and leave the browser CSP intact.
+  const started=performance.now();
+  const resource=typeof req.resourceType==='function'?req.resourceType():'unknown';
   try {
    audit.allowedReads++;
    const response=await route.fetch({maxRedirects:0,maxRetries:0,timeout:10000});
+   audit.reads.push({path:d.path,resource,http:response.status(),ms:Math.ceil(performance.now()-started)});
    if(response.status()>=300 && response.status()<400){
     audit.blockedRedirects.push(method+' '+d.path);
     return route.abort();
    }
+   if(d.path==='/anuncios/home'&&response.status()!==204&&
+      !/^application\/json(?:;|$)/i.test(response.headers()['content-type']||'')){
+    audit.errors.push('GET /anuncios/home: contrato de resposta JSON não confirmado');
+    return route.abort();
+   }
    return await route.fulfill({response});
   } catch(e) {
+   audit.reads.push({path:d.path,resource,http:null,ms:Math.ceil(performance.now()-started)});
    audit.errors.push(method+' '+d.path+': transporte protegido falhou');
    return route.abort().catch(()=>{});
   }

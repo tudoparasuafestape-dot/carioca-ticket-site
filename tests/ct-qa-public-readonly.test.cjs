@@ -15,3 +15,33 @@ test('grid fast but second cover/button late fails',()=>assert.throws(()=>proveR
 test('overlay blocking button fails',()=>assert.throws(()=>proveReady({...valid,events:[valid.events[0],{...valid.events[1],buttonActionable:false}]})));
 test('missing or hidden cover fails',()=>assert.throws(()=>proveReady({...valid,events:[valid.events[0],{...valid.events[1],coverVisible:false}]})));
 test('one shared deadline cannot restart per step',()=>{let now=0;const d=deadline(0,8000,()=>now);now=7999;assert.equal(d.remaining('capa'),1);now=8001;assert.throws(()=>d.remaining('botão'));});
+test('auxiliares observados: GETs fechados somente origem oficial',()=>{
+ for(const p of ['/pwa-register.js?v=20261221','/login','/auth/sessao','/anuncios/home']){
+  assert.ok(decision('agenda','GET',ORIGIN+p).allowed,p);
+  assert.equal(decision('agenda','POST',ORIGIN+p).allowed,false,p);
+ }
+ assert.equal(decision('agenda','GET',ORIGIN+'/login?next=/admin').allowed,false);
+ assert.equal(decision('agenda','GET',ORIGIN+'/anuncios/home/').allowed,false);
+ assert.equal(decision('agenda','GET',ORIGIN+'/anuncios/home?event=123').allowed,false);
+ assert.equal(decision('agenda','GET','https://outro.test/anuncios/home').allowed,false);
+});
+test('telemetria conhecida é suprimida (nunca fetch); outras escritas continuam reprovadas',async()=>{
+ const a=newAudit(),r=route('POST',ORIGIN+'/analytics/event');
+ await handler('agenda',a)(r);
+ assert.deepEqual(r.calls,[['abort']]);assert.equal(a.suppressedTelemetry.length,1);
+ assert.equal(a.allowedReads,0);assert.equal(a.writesForwarded,0);assertSafe(a);
+ const other=route('POST',ORIGIN+'/analytics/other');await handler('agenda',a)(other);
+ assert.deepEqual(other.calls,[['abort']]);assert.throws(()=>assertSafe(a));
+});
+test('anúncio público com resposta não JSON é abortado e diagnosticado',async()=>{
+ const a=newAudit(),r=route('GET',ORIGIN+'/anuncios/home');
+ r.fetch=async()=>({status:()=>200,headers:()=>({'content-type':'text/html'})});
+ await handler('agenda',a)(r);assert.deepEqual(r.calls,[['abort']]);
+ assert.equal(a.reads[0].path,'/anuncios/home');assert.equal(a.reads[0].http,200);
+ assert.throws(()=>assertSafe(a));
+});
+test('auxiliar JSON permitido, registra tempo HTTP',async()=>{
+ const a=newAudit(),r=route('GET',ORIGIN+'/anuncios/home');
+ r.fetch=async()=>({status:()=>200,headers:()=>({'content-type':'application/json; charset=utf-8'})});
+ await handler('agenda',a)(r);assert.deepEqual(r.calls,[['fulfill']]);assert.equal(a.reads.length,1);assertSafe(a);
+});

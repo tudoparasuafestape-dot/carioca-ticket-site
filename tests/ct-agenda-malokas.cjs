@@ -112,7 +112,7 @@ async function live(browser){
   'EVT-17012027-BSW-FOLIA-BAF8C779':{centavos:5400}
  };
  const manifesto=JSON.parse(fs.readFileSync(path.join(ROOT,'assets/event-cover-public.json'),'utf8'));
- const audit=newAudit(), milestones=[], images=[];
+ const audit=newAudit(), milestones=[], images=[], progress={};
  try{
   await ctx.route('**/*',handler('agenda',audit));
   const p=await ctx.newPage(),t=performance.now(),budget=deadline(t,orcamento),errors=[];
@@ -148,23 +148,34 @@ async function live(browser){
     assert.ok(lot,'Evento aberto não consta do catálogo: '+id);
     assert.equal(total(lot),ref.centavos,'Preço do catálogo divergente: '+id);
     const card=p.locator('article[data-event-id="'+id+'"]');
+    progress[id]={stage:'localizar imagem',last:null};
     const img=card.locator('.catalog-photo img');
     await img.waitFor({state:'visible',timeout:budget.remaining('imagem '+id)});
+    progress[id].stage='rolar até capa';
     await img.scrollIntoViewIfNeeded({timeout:budget.remaining('rolagem '+id)});
     let geom;
+    progress[id].stage='decodificar e verificar visibilidade';
     do{
      geom=await img.evaluate(i=>{
       const a=i.getBoundingClientRect(),b=i.parentElement.getBoundingClientRect(),s=getComputedStyle(i);
       const vx=Math.max(0,Math.min(a.right,innerWidth)-Math.max(a.left,0)),vy=Math.max(0,Math.min(a.bottom,innerHeight)-Math.max(a.top,0));
       const x=Math.min(innerWidth-1,Math.max(0,a.left+a.width/2)),y=Math.min(innerHeight-1,Math.max(0,a.top+a.height/2));
       const top=document.elementFromPoint(x,y);
-      return {w:b.width,h:b.height,iw:a.width,ih:a.height,nw:i.naturalWidth,nh:i.naturalHeight,fit:s.objectFit,ready:i.complete&&i.naturalWidth>0&&s.visibility==='visible'&&Number(s.opacity)>0&&vx*vy>=.9*a.width*a.height&&(top===i||i.contains(top))};
+      const intersection=(vx*vy)/Math.max(1,a.width*a.height);
+      const photo=i.closest('.catalog-photo');
+      // A hit on the image's own wrapper is legitimate when the image has
+      // pointer-events:none; an unrelated overlay (even a sibling) is not. The trial remains mandatory.
+      const hit=Boolean(top&&(top===i||(photo&&photo.contains(top)&&top.contains(i))));
+      return {w:b.width,h:b.height,iw:a.width,ih:a.height,nw:i.naturalWidth,nh:i.naturalHeight,fit:s.objectFit,
+       complete:i.complete,intersection:Math.round(intersection*100),hitInsidePhoto:hit,
+       ready:i.complete&&i.naturalWidth>0&&s.visibility==='visible'&&Number(s.opacity)>0&&intersection>=.9&&hit};
      },undefined,{timeout:budget.remaining('capa visível '+id)});
+     progress[id].last=geom;
      if(!geom.ready)await new Promise(r=>setTimeout(r,Math.min(40,budget.remaining('capa visível '+id))));
     }while(!geom.ready);
     const coverMs=budget.elapsed();
     assert.equal(await card.locator('.catalog-image-fallback').count(),0);
-    const src=new URL(await img.getAttribute('src', {timeout:budget.remaining('src '+id)}),origin);
+    const src=new URL(await img.evaluate(i=>i.currentSrc||i.src,undefined,{timeout:budget.remaining('src '+id)}),origin);
     assert.equal(src.href,new URL(lot.capa_url,origin).href);
     assert.equal(src.origin,origin,'Capa fora do domínio');
     const of=manifesto[id];assert.ok(of);
@@ -177,10 +188,12 @@ async function live(browser){
     const button=card.locator('a[href="'+link+'"]');
     assert.equal(await button.count(),1,'Link do lote incorreto');
     // Trial realiza as checagens de ação/overlay do Playwright, sem disparar clique ou navegar.
+    progress[id].stage='trial de toque no link';
     await button.click({trial:true,timeout:budget.remaining('botão acionável '+id)});
     const buttonMs=budget.elapsed();
     const preco=await card.locator('.catalog-price').innerText({timeout:budget.remaining('preço '+id)});
     assert.ok(preco.replace(/\s/g,'').includes((ref.centavos/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}).replace(/\s/g,'')),'Preço exibido incorreto: '+preco);
+    progress[id].stage='utilizável';
     milestones.push({id,coverVisible:true,buttonActionable:true,coverMs,buttonMs});
     images.push({id,url:src.href,oficial,centavos:ref.centavos,geom});
    }
@@ -199,7 +212,7 @@ async function live(browser){
    if(process.env.CT_EVIDENCIA)await p.screenshot({path:process.env.CT_EVIDENCIA});
   }catch(e){
    const grid=p.locator('#events-grid'),status=p.locator('#catalog-status-message');
-   console.error('Falha agenda /catalog: '+JSON.stringify({totalMs:budget.elapsed(),docMs,readyMs,fullMs,milestones,catalogHTTP:catalogResponse?.status()??null,catalogMs:await grid.getAttribute('data-catalog-ms',{timeout:500}).catch(()=>null),estado:await status.textContent({timeout:500}).catch(()=>null),errors,audit}));
+   console.error('Falha agenda /catalog: '+JSON.stringify({totalMs:budget.elapsed(),docMs,readyMs,fullMs,milestones,progress,catalogHTTP:catalogResponse?.status()??null,catalogMs:await grid.getAttribute('data-catalog-ms',{timeout:500}).catch(()=>null),estado:await status.textContent({timeout:500}).catch(()=>null),statusOculto:await p.locator('#catalog-status').isHidden().catch(()=>null),errors,audit}));
    throw e;
   }
  }finally{await ctx.close();}

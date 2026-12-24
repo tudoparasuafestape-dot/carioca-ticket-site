@@ -2,6 +2,8 @@
 const assert=require('node:assert/strict'),crypto=require('node:crypto'),{chromium}=require('playwright');
 const guard=require('./ct-qa-readonly-guard.cjs');
 const origin='https://cariocaticket.com.br';
+const manifest=require('../assets/event-cover-public.json');
+const {coverSpec,selectOfficialCover,verifyOfficialCover}=require('./ct-qa-cover-contract.cjs');
 const casos=[
  {lot:'BSW-ABADA',evento:'BSW Folia',face:5000,taxa:400,total:5400},
  {lot:'MAL-CAMISA',evento:'Bloco dos Malokas Ano 5',face:2500,taxa:200,total:2700}
@@ -13,19 +15,22 @@ async function prova(browser,ref,visita){
   userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
   serviceWorkers:'block',bypassCSP:false,extraHTTPHeaders:{'Cache-Control':'no-cache'}});
  const errors=[],quotes=[];
+ let audit=null,capaBotaoMs=null,capaOficial=null,capaGap=null;
  try{
   // Trava 1 (Vega, PR #392): só as rotas públicas somente leitura da lista
   // explícita da guarda. Qualquer outra rota/método/host — pedido, Pix,
   // pagamento, reserva, telemetria, escrita — aborta, vira violação e o
   // teste falha no fim. Nada passa em silêncio.
-  const audit=await guard.installGuard(ctx,'checkout');
+  audit=await guard.installGuard(ctx,'checkout');
   const p=await ctx.newPage();
   p.on('pageerror',e=>errors.push(String(e.message).slice(0,150)));
   function quoteResponse(n){
-   return p.waitForResponse(r=>{
+   const pending=p.waitForResponse(r=>{
     const u=new URL(r.url());
     return u.origin===origin&&u.pathname==='/quote'&&r.request().method()==='GET'&&u.searchParams.get('lot')===ref.lot&&u.searchParams.get('qtd')===String(n);
    },{timeout:25000});
+   pending.catch(()=>{}); // navigation failure must not create unhandled rejection
+   return pending;
   }
   async function validar(res,n,t0){
    assert.equal(res.status(),200);
@@ -58,11 +63,20 @@ async function prova(browser,ref,visita){
   let t=Date.now(),wait=quoteResponse(1);
   // Trava 2 (Vega, PR #392): a métrica começa na navegação e só fecha com a
   // capa do checkout visível + botão principal (#pagar) acionável.
-  const nav=await p.goto(origin+'/checkout?lot='+encodeURIComponent(ref.lot)+'&qa='+crypto.randomUUID(),{waitUntil:'domcontentloaded',timeout:20000});
+  const nav=await p.goto(origin+'/checkout?lot='+encodeURIComponent(ref.lot),{waitUntil:'domcontentloaded',timeout:20000});
   assert.equal(nav.status(),200);
   await validar(await wait,1,t);
-  const capaBotaoMs=await guard.waitCoverAndActionable({cover:p.locator('#checkoutCoverImage'),button:p.locator('#pagar'),startedAt:t,budgetMs:20000,label:'checkout '+ref.lot});
-  assert.ok(capaBotaoMs<=20000,'Capa visível + botão acionável fora de 20 s: '+capaBotaoMs);
+  // The old Pages #checkoutCoverImage id is not the contract of the migrated
+  // host. Verify the event's actual image URL, geometry, and bytes individually.
+  try{
+   const spec=coverSpec(ref.lot,manifest),clock=guard.deadline(t,20000,Date.now);
+   const chosen=await selectOfficialCover(p,spec,clock);
+   capaBotaoMs=await guard.waitCoverAndActionable({cover:chosen.locator,button:p.locator('#pagar'),startedAt:t,budgetMs:20000,label:'checkout '+ref.lot});
+   assert.ok(capaBotaoMs<=20000,'Capa visível + botão acionável fora de 20 s: '+capaBotaoMs);
+   capaOficial=await verifyOfficialCover(ctx,chosen.locator,spec,chosen.image);
+  }catch(e){capaGap=String(e.message);}
+  // Quote quantity cases are separate read-only evidence. Preserve all 8
+  // authorized assertions even when visual completeness fails; never pay.
   assert.equal((await p.locator('#ev-nome').innerText()).trim(),ref.evento);
   assert.equal(await p.locator('#nome').inputValue(),'');
   assert.equal(await p.locator('#email').inputValue(),'');
@@ -72,8 +86,9 @@ async function prova(browser,ref,visita){
    t=Date.now();wait=quoteResponse(1);await p.locator('#menos').click();await validar(await wait,1,t);
   }
   guard.assertSafe(audit);
-  console.log('CHECKOUT COTAÇÃO REAL '+JSON.stringify({evento:ref.evento,lot:ref.lot,visita,quotes,capaBotaoMs,audit}));
- }catch(e){console.error('CHECKOUT GAP '+JSON.stringify({evento:ref.evento,visita,quotes,errors,erro:e.message}));throw e;}
+  if(capaGap)throw new Error('Cotação e capa separadas: '+capaGap);
+  console.log('CHECKOUT COTAÇÃO REAL '+JSON.stringify({evento:ref.evento,lot:ref.lot,visita,quotes,capaBotaoMs,capaOficial,audit}));
+ }catch(e){console.error('CHECKOUT GAP '+JSON.stringify({evento:ref.evento,visita,quotes,capaBotaoMs,capaOficial,capaGap,audit,errors,erro:e.message}));throw e;}
  finally{await ctx.close();}
 }
 (async()=>{const b=await chromium.launch({headless:true,args:['--no-sandbox']});const failures=[];
