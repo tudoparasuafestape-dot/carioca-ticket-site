@@ -34,7 +34,7 @@ select(0);
 function railHTML(mode){
  const buttons=mode==='control'?'<nav><button type="button" id="prev" aria-controls="events-grid">Evento anterior</button><button type="button" id="next" aria-controls="events-grid">Próximo evento</button></nav>':'';
  const card=id=>'<article id="'+id+'" data-event-id="'+id+'"><div class="catalog-photo"><img src="/fixture.jpg" alt="Capa fictícia"></div><a id="link-'+id+'" href="/checkout?lot='+id+'">Comprar fictício</a></article>';
- return '<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}.space{height:150px}nav{text-align:center;height:44px}#events-grid{margin:auto;position:relative;width:370px;height:520px;overflow:hidden;touch-action:pan-y}article{position:absolute;left:50%;top:0;width:324px;transform:translateX(-50%);pointer-events:none;transition:opacity 120ms ease;opacity:.7}article.selected{transform:translateX(-50%);pointer-events:auto;opacity:1;z-index:2}.catalog-photo,img{display:block;width:324px;height:405px;object-fit:contain}article a{display:block;width:100%;height:55px;background:#aac}#rail-modal{position:fixed;inset:0;z-index:100;background:#0007}</style><div class="space"></div>'+buttons+'<section id="events-grid" class="is-event-rail" aria-busy="false" data-mode="'+mode+'">'+card('first')+card('second')+'</section><div class="space"></div>'+(mode==='rail-modal'?'<div id="rail-modal" role="dialog"></div>':'')+'<script src="/fixture-rail.js"></script>';
+ return '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}.space{height:150px}nav{text-align:center;height:44px}#events-grid{margin:auto;position:relative;width:370px;height:520px;overflow:hidden;touch-action:pan-y}article{position:absolute;left:50%;top:0;width:324px;transform:translateX(-50%);pointer-events:none;transition:opacity 120ms ease;opacity:.7}article.selected{transform:translateX(-50%);pointer-events:auto;opacity:1;z-index:2}.catalog-photo,img{display:block;width:324px;height:405px;object-fit:contain}article a{display:block;width:100%;height:55px;background:#aac}#rail-modal{position:fixed;inset:0;z-index:100;background:#0007}</style><div class="space"></div>'+buttons+'<section id="events-grid" class="is-event-rail" aria-busy="false" data-mode="'+mode+'">'+card('first')+card('second')+'</section><div class="space"></div>'+(mode==='rail-modal'?'<div id="rail-modal" role="dialog"></div>':'')+'<script src="/fixture-rail.js"></script>';
 }
 async function hiddenRailFixture(browser,mode){
  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,bypassCSP:false,serviceWorkers:'block'});
@@ -60,7 +60,7 @@ async function hiddenRailFixture(browser,mode){
    assert.ok(b.ready&&b.hitInsidePhoto&&b.intersection>=90);
    await trialAgendaButton(p.locator('#link-second'),budget,progress,'segundo');
    assert.equal(await p.locator('#second').getAttribute('aria-current'),'true');
-   assert.ok(progress.navigation.some(n=>n.method===(mode==='control'?'control':'touch-swipe')));
+   assert.ok(progress.navigation.some(n=>n.method===(mode==='control'?'control':'touch-swipe')),mode+' '+JSON.stringify(progress.navigation));
    assert.equal(progress.scrollAttempts.length,0);
    assert.equal(await rail.evaluate(e=>e.scrollLeft),0,'Nunca deve rolar contêiner oculto');
    assert.equal(await rail.getAttribute('data-changes'),'2','Seleção única adicional pelo controle real');
