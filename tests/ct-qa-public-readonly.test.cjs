@@ -45,3 +45,35 @@ test('auxiliar JSON permitido, registra tempo HTTP',async()=>{
  r.fetch=async()=>({status:()=>200,headers:()=>({'content-type':'application/json; charset=utf-8'})});
  await handler('agenda',a)(r);assert.deepEqual(r.calls,[['fulfill']]);assert.equal(a.reads.length,1);assertSafe(a);
 });
+test('GET login admite apenas next relativo já conhecido e rejeita tokens/externos/duplicatas',()=>{
+ for(const p of ['/login','/login?next=%2F','/login?next=%2Fportal'])assert.ok(decision('agenda','GET',ORIGIN+p).allowed);
+ for(const p of ['/login?next=https://evil.example','/login?next=//evil.example','/login?next=/portal&token=x','/login?next=/portal&next=/','/login?next=/admin'])assert.equal(decision('agenda','GET',ORIGIN+p).allowed,false,p);
+ assert.equal(decision('agenda','POST',ORIGIN+'/login?next=/portal').allowed,false);
+});
+test('extras só checkout, JSON público, lote permitido ou sem parâmetro',()=>{
+ for(const p of ['/extras','/extras?lot=BSW-ABADA','/extras?lot=MAL-CAMISA'])assert.ok(decision('checkout','GET',ORIGIN+p).allowed,p);
+ for(const p of ['/extras?lot=OUTRO','/extras?lot=MAL-CAMISA&order=x','/extras?token=x','/extras?lot=BSW-ABADA&lot=MAL-CAMISA'])assert.equal(decision('checkout','GET',ORIGIN+p).allowed,false,p);
+ assert.equal(decision('agenda','GET',ORIGIN+'/extras').allowed,false);
+ assert.equal(decision('checkout','POST',ORIGIN+'/extras?lot=BSW-ABADA').allowed,false);
+});
+test('hash da mesma resposta entregue, um fetch apenas',async()=>{
+ const {receivedAsset}=require('./ct-qa-readonly-guard.cjs'),crypto=require('node:crypto');
+ const a=newAudit(),r=route('GET',ORIGIN+'/capa-bsw-folia.jpg'),bytes=Buffer.from('imagem-ficticia');
+ let fetches=0,bodyReads=0;
+ const response={status:()=>200,headers:()=>({'content-type':'image/jpeg'}),body:async()=>{bodyReads++;return bytes;}};
+ r.fetch=async opts=>{fetches++;assert.equal(opts.maxRedirects,0);return response;};
+ r.fulfill=async opts=>assert.equal(opts.response,response);
+ await handler('checkout',a)(r);
+ const sha=crypto.createHash('sha256').update(bytes).digest('hex');
+ const proof=receivedAsset(a,ORIGIN+'/capa-bsw-folia.jpg',sha);
+ assert.equal(proof.bytes,bytes.length);assert.equal(fetches,1);assert.equal(bodyReads,1);assertSafe(a);
+ assert.throws(()=>receivedAsset(a,ORIGIN+'/capa-bsw-folia.jpg','0'.repeat(64)),/diverge/);
+ a.coverReceipts.push({...proof,sha256:'0'.repeat(64)});
+ assert.throws(()=>receivedAsset(a,ORIGIN+'/capa-bsw-folia.jpg',sha),/diverge/);
+});
+test('extras não JSON e login não HTML abortam; sem seguir redirects',async()=>{
+ for(const [mode,url,type] of [['checkout','/extras?lot=MAL-CAMISA','text/html'],['agenda','/login?next=/portal','application/json']]){
+  const a=newAudit(),r=route('GET',ORIGIN+url);r.fetch=async opts=>{assert.equal(opts.maxRedirects,0);return {status:()=>200,headers:()=>({'content-type':type})};};
+  await handler(mode,a)(r);assert.deepEqual(r.calls,[['abort']]);assert.throws(()=>assertSafe(a));
+ }
+});

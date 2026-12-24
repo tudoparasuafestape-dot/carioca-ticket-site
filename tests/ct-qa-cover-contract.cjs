@@ -1,6 +1,6 @@
 'use strict';
-const assert=require('node:assert/strict'),crypto=require('node:crypto');
-const {ORIGIN,readAsset}=require('./ct-qa-readonly-guard.cjs');
+const assert=require('node:assert/strict');
+const {ORIGIN,receivedAsset}=require('./ct-qa-readonly-guard.cjs');
 function coverSpec(lot,manifest){
  const ids={
   'BSW-ABADA':['EVT-17012027-BSW-FOLIA-BAF8C779','/capa-bsw-folia.jpg'],
@@ -52,13 +52,12 @@ async function selectOfficialCover(page,spec,clock){
   throw new Error('Capa oficial não validada: '+e.message+'; inventário='+JSON.stringify(state.map(x=>({id:x.id,approved:x.approved?.path??null,visible:x.visible,loaded:x.complete&&x.nw>0,nw:x.nw,nh:x.nh,w:x.w,h:x.h}))));
  }
 }
-async function verifyOfficialCover(ctx,locator,spec,expected){
+async function verifyOfficialCover(audit,locator,spec,expected){
  const src=await locator.evaluate(el=>el.currentSrc||el.src);
  const selected=approvedImageUrl(src,spec);
  assert.equal(selected?.url,expected.url,'A capa mudou durante a medição');
- const response=await readAsset(ctx,selected.url,'checkout');
- assert.match(response.headers()['content-type']||'',/^image\/(?:jpeg|png|webp)(?:;|$)/i);
- assert.equal(crypto.createHash('sha256').update(await response.body()).digest('hex'),selected.sha,'Imagem não corresponde à capa cadastrada');
+ const receipt=receivedAsset(audit,selected.url,selected.sha);
+ assert.match(receipt.contentType,/^image\/(?:jpeg|png|webp)(?:;|$)/i);
  return selected.path;
 }
 module.exports={coverSpec,approvedImageUrl,inspectImages,selectOfficialCover,verifyOfficialCover};

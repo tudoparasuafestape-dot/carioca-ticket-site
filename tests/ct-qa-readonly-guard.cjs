@@ -1,5 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const ORIGIN = 'https://cariocaticket.com.br';
 const COVER = new Set(['/capa-bsw-folia.jpg','/capa-malokas.jpg']);
 const STATIC = new Set(['/favicon.ico','/manifest.webmanifest','/robots.txt']);
@@ -8,6 +9,27 @@ const STATIC = new Set(['/favicon.ico','/manifest.webmanifest','/robots.txt']);
  // is an existing checkout read. anuncios/home is a candidate anonymous JSON read;
  // its live response/contract must still be checked in the authorized round.
 const AUX = new Set(['/pwa-register.js','/login','/auth/sessao','/anuncios/home']);
+const LOTS=new Set(['BSW-ABADA','MAL-CAMISA']);
+const LOGIN_NEXT=new Set(['/','/portal']); // root and historical /login?next=/portal only
+function exactQuery(u, key, permitted, optional=false){
+ const q=[...u.searchParams];
+ return q.length===0?optional:q.length===1&&q[0][0]===key&&permitted.has(q[0][1]);
+}
+function diagnosticQuery(u){
+ // Names only, no arbitrary query values/tokens. The known safe return/lots are
+ // recognized by contract, not recorded from rejected request values.
+ return [...new Set([...u.searchParams.keys()].map(k=>/^[a-zA-Z0-9_-]{1,40}$/.test(k)?k:'[invalid]'))].slice(0,8);
+}
+function coverReceiptKey(raw){
+ try{
+  const u=new URL(raw);
+  if(u.origin!==ORIGIN||u.username||u.password)return null;
+  const p=u.pathname;
+  if(!(COVER.has(p)||/^\/assets\/ct-cover-[a-f0-9]{64}\.jpg$/.test(p)||/^\/assets\/event-covers\/[a-zA-Z0-9_.-]+\.(?:jpe?g|png|webp)$/i.test(p)))return null;
+  if([...u.searchParams].some(([k,v])=>k!=='v'||!/^[a-zA-Z0-9._-]+$/.test(v)))return null;
+  return u.href;
+ }catch{return null;}
+}
 const BUSINESS = /(?:^|\/)(?:orders?|checkout-pix|card-session|pix|payments?|reservations?|ingressos?|tickets?|checkin|rpc)(?:\/|$)/i;
 const ASSET = /^\/assets\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:js|mjs|css|jpe?g|png|webp|svg|ico|woff2?|ttf|json)$/i;
 const ROUTES = {
@@ -24,22 +46,29 @@ function decision(mode, method, raw) {
  if(method==='POST'&&path==='/analytics/event'&&!u.search)
   return {allowed:false,reason:'telemetria-bloqueada',path};
  if (method!=='GET') return {allowed:false, reason:'metodo',path};
+ if(path==='/extras'){
+  // Observed GET blocked in each checkout. Proposed anonymous JSON contract,
+  // no customer/session/order identifiers and no other lots. Still requires live
+  // authorization and validation; never used on agenda.
+  const queryOk=(mode==='checkout'||mode==='all')&&exactQuery(u,'lot',LOTS,true);
+  return {allowed:queryOk,reason:queryOk?'extras-publicos-get':'extras-fora-do-contrato',path,queryKeys:diagnosticQuery(u)};
+ }
  if(AUX.has(path)){
-  const queryOk=path==='/pwa-register.js'
-   ? [...u.searchParams].every(([k,v])=>k==='v'&&/^[a-zA-Z0-9._-]+$/.test(v))
-   : !u.search;
-  return {allowed:queryOk,reason:queryOk?'auxiliar-get':'consulta-auxiliar-fora-do-contrato',path};
+  let queryOk=!u.search;
+  if(path==='/pwa-register.js')queryOk=[...u.searchParams].every(([k,v])=>k==='v'&&/^[a-zA-Z0-9._-]+$/.test(v));
+  if(path==='/login')queryOk=exactQuery(u,'next',LOGIN_NEXT,true);
+  return {allowed:queryOk,reason:queryOk?'auxiliar-get':'consulta-auxiliar-fora-do-contrato',path,queryKeys:diagnosticQuery(u)};
  }
  if (BUSINESS.test(path)) return {allowed:false, reason:'rota-negocio',path};
  if (ROUTES[mode].has(path) || COVER.has(path) || STATIC.has(path) || ASSET.test(path))
   return {allowed:true,reason:'consulta',path};
  return {allowed:false,reason:'rota-nao-autorizada',path};
 }
-function newAudit() { return {allowedReads:0, writesForwarded:0, blockedWrites:[], blockedBusiness:[], blockedOther:[], blockedRedirects:[], suppressedTelemetry:[], reads:[], errors:[]}; }
+function newAudit() { return {allowedReads:0, writesForwarded:0, blockedWrites:[], blockedBusiness:[], blockedOther:[], blockedRedirects:[], suppressedTelemetry:[], reads:[], coverReceipts:[], errors:[]}; }
 function handler(mode, audit) {
  return async route => {
   const req=route.request(), method=req.method(), d=decision(mode,method,req.url());
-  const entry=method+' '+d.path+' ('+d.reason+')';
+  const entry=method+' '+d.path+' ('+d.reason+')'+(d.queryKeys?.length?' [chaves:'+d.queryKeys.join(',')+']':'');
   if(!d.allowed) {
    // Expected analytics is NEVER sent. Report exact suppressed attempt separately;
    // every other write/unknown endpoint still fails assertSafe.
@@ -65,10 +94,28 @@ function handler(mode, audit) {
     audit.blockedRedirects.push(method+' '+d.path);
     return route.abort();
    }
-   if(d.path==='/anuncios/home'&&response.status()!==204&&
+   if(['/anuncios/home','/extras'].includes(d.path)&&response.status()!==204&&
       !/^application\/json(?:;|$)/i.test(response.headers()['content-type']||'')){
-    audit.errors.push('GET /anuncios/home: contrato de resposta JSON não confirmado');
+    audit.errors.push('GET '+d.path+': contrato de resposta JSON não confirmado');
     return route.abort();
+   }
+   if(d.path==='/login'&&response.status()===200&&
+      !/^text\/html(?:;|$)/i.test(response.headers()['content-type']||'')){
+    audit.errors.push('GET /login: contrato HTML não confirmado');
+    return route.abort();
+   }
+   const key=coverReceiptKey(req.url());
+   if(key&&response.status()===200){
+    const contentType=response.headers()['content-type']||'';
+    if(!/^image\/(?:jpeg|png|webp)(?:;|$)/i.test(contentType)){
+     audit.errors.push('Capa não retornou imagem: '+d.path);
+     return route.abort();
+    }
+    // Read exactly the already-received response buffer; route.fulfill receives
+    // this same APIResponse. No ctx.request.get, no duplicate network request.
+    const bytes=await response.body();
+    audit.coverReceipts.push({url:key,path:d.path,http:200,contentType,bytes:bytes.length,
+     sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
    }
    return await route.fulfill({response});
   } catch(e) {
@@ -84,6 +131,13 @@ async function readAsset(ctx, url, mode) {
  const res=await ctx.request.get(url,{maxRedirects:0,timeout:5000});
  assert.equal(res.status(),200,'Asset indisponível ou redirecionado: '+d.path);
  return res;
+}
+function receivedAsset(audit,raw,expectedSha){
+ const key=coverReceiptKey(raw);assert.ok(key,'URL de capa fora do contrato');
+ const rs=audit.coverReceipts.filter(x=>x.url===key);
+ assert.ok(rs.length,'Sem bytes recebidos da capa: '+new URL(key).pathname);
+ assert.ok(rs.every(x=>x.http===200&&x.bytes>0&&x.sha256===expectedSha),'Hash dos bytes recebidos diverge da capa oficial');
+ return rs[rs.length-1];
 }
 function assertSafe(audit){
  assert.equal(audit.writesForwarded,0);
@@ -136,4 +190,4 @@ async function waitCoverAndActionable({cover,button,startedAt,budgetMs,label}){
   return ms;
  }catch(e){throw new Error('Métrica mobile não fechou em '+budgetMs+' ms ('+label+'): capa visível + botão acionável não alcançados; '+e.message);}
 }
-module.exports={ORIGIN,decision,newAudit,handler,readAsset,assertSafe,deadline,proveReady,classify,assertAllowed,installGuard,assertNoViolations,waitCoverAndActionable};
+module.exports={ORIGIN,decision,newAudit,handler,readAsset,receivedAsset,coverReceiptKey,assertSafe,deadline,proveReady,classify,assertAllowed,installGuard,assertNoViolations,waitCoverAndActionable};

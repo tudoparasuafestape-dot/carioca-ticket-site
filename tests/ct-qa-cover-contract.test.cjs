@@ -12,11 +12,12 @@ test('identidade capa via manifesto, não id legado',()=>{
  assert.equal(approvedImageUrl('https://evil.example/capa-bsw-folia.jpg',spec),null);
  assert.equal(approvedImageUrl('/capa-bsw-folia.jpg?token=123',spec),null);
 });
-test('hash diferente falha e não segue redirect, sem rede',async()=>{
+test('hash diferente ou ausente falha, sem nova requisição',async()=>{
  const loc={evaluate:async()=> 'https://cariocaticket.com.br/capa-bsw-folia.jpg'};
- const fake={request:{get:async(u,o)=>{assert.equal(o.maxRedirects,0);return {status:()=>200,headers:()=>({'content-type':'image/jpeg'}),body:async()=>Buffer.from('ficticio')};}}};
- await assert.rejects(()=>verifyOfficialCover(fake,loc,spec,approvedImageUrl('/capa-bsw-folia.jpg',spec)),/não corresponde/);
  const h=crypto.createHash('sha256').update('ficticio').digest('hex');
+ const fake={coverReceipts:[{url:'https://cariocaticket.com.br/capa-bsw-folia.jpg',path:'/capa-bsw-folia.jpg',sha256:h,http:200,bytes:8,contentType:'image/jpeg'}]};
+ await assert.rejects(()=>verifyOfficialCover(fake,loc,spec,approvedImageUrl('/capa-bsw-folia.jpg',spec)),/diverge/);
+ await assert.rejects(()=>verifyOfficialCover({coverReceipts:[]},loc,spec,approvedImageUrl('/capa-bsw-folia.jpg',spec)),/Sem bytes recebidos/);
  const synthetic={paths:{'/capa-bsw-folia.jpg':h}};
  await verifyOfficialCover(fake,loc,synthetic,approvedImageUrl('/capa-bsw-folia.jpg',synthetic));
 });

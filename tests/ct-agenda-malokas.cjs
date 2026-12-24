@@ -1,6 +1,6 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const guard=require('./ct-qa-readonly-guard.cjs');
-const {newAudit,handler,readAsset,assertSafe,deadline,proveReady}=guard;
+const {newAudit,handler,receivedAsset,assertSafe,deadline,proveReady}=guard;
 const ROOT=path.join(__dirname,'..');
 const overlay=path.join(ROOT,'release/agenda-malokas-transporte/overlay');
 const origin='https://cariocaticket.com.br', eid='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC';
@@ -200,11 +200,11 @@ async function live(browser){
    fullMs=budget.elapsed();
    proveReady({gridMs:readyMs,events:milestones,totalMs:fullMs,budget:orcamento});
    assert.equal(new URL(p.url()).pathname,'/','Trial não pode navegar');
-   // Integridade das capas em leitura separada, não mascara o tempo de primeira visita.
+   // Integridade da capa pelos bytes recebidos na primeira visita; não faz segundo GET.
    for(const {id,url,oficial,centavos,geom} of images){
-    const res=await readAsset(ctx,url,'agenda');
-    assert.match(res.headers()['content-type']||'',/^image\/jpeg(?:;|$)/i);
-    assert.ok((await res.body()).equals(oficial),'Capa entregue difere da arte oficial: '+id);
+    const receipt=receivedAsset(audit,url,crypto.createHash('sha256').update(oficial).digest('hex'));
+    assert.match(receipt.contentType,/^image\/jpeg(?:;|$)/i);
+    assert.equal(receipt.bytes,oficial.length,'Tamanho da capa recebida diverge: '+id);
     console.log('Capa e preço oficiais: '+JSON.stringify({id,preco:centavos,geom}));
    }
    assertSafe(audit);

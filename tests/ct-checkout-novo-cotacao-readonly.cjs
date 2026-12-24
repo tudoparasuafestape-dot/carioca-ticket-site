@@ -73,7 +73,7 @@ async function prova(browser,ref,visita){
    const chosen=await selectOfficialCover(p,spec,clock);
    capaBotaoMs=await guard.waitCoverAndActionable({cover:chosen.locator,button:p.locator('#pagar'),startedAt:t,budgetMs:20000,label:'checkout '+ref.lot});
    assert.ok(capaBotaoMs<=20000,'Capa visível + botão acionável fora de 20 s: '+capaBotaoMs);
-   capaOficial=await verifyOfficialCover(ctx,chosen.locator,spec,chosen.image);
+   capaOficial=await verifyOfficialCover(audit,chosen.locator,spec,chosen.image);
   }catch(e){capaGap=String(e.message);}
   // Quote quantity cases are separate read-only evidence. Preserve all 8
   // authorized assertions even when visual completeness fails; never pay.
