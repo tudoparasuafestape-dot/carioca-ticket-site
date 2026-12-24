@@ -1,10 +1,9 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const guard=require('./ct-qa-readonly-guard.cjs');
 const ROOT=path.join(__dirname,'..');
 const overlay=path.join(ROOT,'release/agenda-malokas-transporte/overlay');
 const origin='https://cariocaticket.com.br', eid='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC';
 const foto='/assets/event-covers/1002495545_15_40r2.jpg';
-const fotoHash='a24e5eda4ad12fb7dca8a0ef70757b3923afaa04fbc452b64389647e1a44a685';
-const abertoAte=Date.parse('2027-02-15T01:00:00Z');
 const orcamento=8000;
 const selector='article[data-event-id="'+eid+'"]';
 const mini='<div id="events-grid"></div><div id="catalog-status"><span id="catalog-status-message"></span><button id="catalog-retry"></button></div><form id="event-search-form"></form><input id="event-search-input"><input id="event-location-input"><button id="clear-event-search"></button><div id="event-search-feedback"></div><div id="event-count"></div><div id="no-events"></div>';
@@ -57,6 +56,9 @@ async function capa(p,espera,layout=false,esperada=foto){
 async function fixture(browser,visual,tempoIframe,usarDireto){
   const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block',bypassCSP:false});
   let gets=0,posts=0;
+  // Fixture é 100% local (tudo fulfilled/abortado, nada sai para a rede),
+  // mas a trava vale igual: rota fora da lista da fixture é violação e falha.
+  const violacoes=[];
   try{
    await ctx.route('**/*',r=>{
     const u=new URL(r.request().url());
@@ -79,68 +81,28 @@ async function fixture(browser,visual,tempoIframe,usarDireto){
       return new Promise(resolve=>setTimeout(resolve,tempoIframe)).then(()=>r.fulfill({contentType:'text/html',
         body:'<script>parent.postMessage('+JSON.stringify(payload)+',"https://cariocaticket.com.br")</script>'})).catch(()=>{});
     }
+    violacoes.push(r.request().method()+' '+r.request().url());
     return r.abort();
    });
-   const p=await ctx.newPage();p.on('pageerror', e=>console.error('page',e.message));await p.goto(origin+'/?ct-agenda-diagnostico=1',{waitUntil:'domcontentloaded'});
+   const p=await ctx.newPage();p.on('pageerror', e=>console.error('page',e.message));
+   // Trava 2: a métrica começa na navegação e só fecha com capa visível +
+   // botão de compra acionável — não no DOMContentLoaded nem no diagnóstico.
+   const t0=Date.now();
+   const card=p.locator(selector);
+   const metrica=guard.waitCoverAndActionable({cover:card.locator('.catalog-photo img'),
+    button:card.locator('a[href^="/checkout"]').first(),startedAt:t0,budgetMs:orcamento,label:'fixture agenda'});
+   metrica.catch(()=>{}); // erro real é relançado no await abaixo
+   await p.goto(origin+'/?ct-agenda-diagnostico=1',{waitUntil:'domcontentloaded'});
    for(const x of [300,1600])assert.doesNotThrow(()=>checkTempo(x));
    assert.throws(()=>checkTempo(orcamento+1),/fora do limite/);
    await capa(p,4000).catch(async e=>{console.error({gets,posts},await p.locator('#catalog-status').evaluate(x=>x.outerHTML));throw e;});const d=await diagnostico(p);assert.equal(d.transporte,usarDireto?'direto':'iframe');
    assert.equal(gets,usarDireto?1:0);assert.equal(posts,1);
+   const capaBotaoMs=await metrica;
+   checkTempo(capaBotaoMs);
+   await guard.assertHitTest(card.locator('a[href^="/checkout"]').first(),'fixture agenda');
+   guard.assertNoViolations(violacoes,'fixture agenda');
+   console.log('Fixture agenda capa visível + botão acionável: '+capaBotaoMs+' ms');
   }finally{await ctx.close();}
-}
-async function legacyLive(browser){
- const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,
-  userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
-  serviceWorkers:'block',bypassCSP:false,extraHTTPHeaders:{'Cache-Control':'no-cache'}});
- try{
-  await ctx.route('**/*',r=>{
-   const req=r.request();if(req.method()==='POST'){
-    const u=new URL(req.url()),m=new URLSearchParams(req.postData()||'').get('metodo');
-    if(u.hostname!=='script.google.com'||m!=='ctEventosPublicosListarPROD')return r.abort();
-   }
-   return r.continue();
-  });
-  const p=await ctx.newPage(),t=Date.now();
-  await p.goto(origin+'/?ct-agenda-diagnostico=1&qa='+crypto.randomUUID(),{waitUntil:'domcontentloaded',timeout:15000});
-  try{
-   await p.locator('#catalog-status[data-ct-agenda-diagnostic="ready"]').waitFor({state:'attached',timeout:orcamento+1000});
-  }catch(e){
-   const status=p.locator('#catalog-status');
-   const dados={totalMs:Date.now()-t,elemento:await status.count()};
-   if(dados.elemento===1){
-    for(const nome of ['data-ct-agenda-diagnostic','data-ct-agenda-ms','data-ct-agenda-transport','data-ct-agenda-backend-ms']){
-     dados[nome]=await status.getAttribute(nome,{timeout:500}).catch(()=>null);
-    }
-   }
-   console.error('Agenda mobile não pronta: '+JSON.stringify(dados));
-   throw e;
-  }
-  const d=await diagnostico(p);
-  assert.ok(Date.now()-t<=12000,'Home não ficou pronta em até 12 s incluindo o documento');
-  assert.ok(['direto','iframe'].includes(d.transporte),'Transporte público não identificado');
-  console.log('Agenda mobile antes da checagem de imagem: '+JSON.stringify(d));
-  if(Date.now()<abertoAte){
-   const manifesto=JSON.parse(fs.readFileSync(path.join(ROOT,'assets/event-cover-public.json'),'utf8'));
-   const oficial=manifesto[eid];
-   assert.ok(oficial,'Malokas sem entrada no manifesto oficial de capas');
-   assert.equal(oficial.source,foto,'O manifesto deve preservar a arte cadastrada');
-   assert.equal(oficial.sourceSha256,fotoHash,'A arte original deve manter sua identidade');
-   assert.match(oficial.mobile,/^\/assets\/ct-cover-[a-f0-9]{64}\.jpg$/);
-   const local=fs.readFileSync(path.join(ROOT,oficial.mobile.slice(1)));
-   assert.equal(local.length,oficial.bytes,'Arquivo móvel diverge do tamanho no manifesto');
-   await capa(p,8000,true,oficial.mobile);
-   const res=await ctx.request.get(origin+oficial.mobile);
-   assert.equal(res.status(),200);
-   assert.match(res.headers()['content-type']||'',/^image\/jpeg(?:;|$)/i);
-   const publicada=await res.body();
-   assert.ok(publicada.equals(local),'A capa móvel publicada difere do arquivo oficial do repositório');
-   const original=await ctx.request.get(origin+oficial.source);
-   assert.equal(original.status(),200);
-   assert.equal(crypto.createHash('sha256').update(await original.body()).digest('hex'),oficial.sourceSha256);
-  }
-  if(process.env.CT_EVIDENCIA)await p.screenshot({path:process.env.CT_EVIDENCIA});
-  console.log(JSON.stringify({viewport:'390 × 844, sem sessão e sem Service Worker',total:Date.now()-t,...d,check:'capa cadastral e compra sem efetuar pedido'}));
- }finally{await ctx.close();}
 }
 // The current official domain uses the new same-origin catalog; the old
 // Apps Script diagnostic attributes are not part of this contract.
@@ -154,12 +116,19 @@ async function live(browser){
  };
  const manifesto=JSON.parse(fs.readFileSync(path.join(ROOT,'assets/event-cover-public.json'),'utf8'));
  try{
-  // Never write to the live service; do not permit telemetry, order or payment requests.
-  await ctx.route('**/*',r=>{
-   const req=r.request();
-   return ['GET','HEAD','OPTIONS'].includes(req.method())?r.continue():r.abort();
-  });
+  // Trava 1: só as rotas públicas somente leitura da lista explícita da
+  // guarda; qualquer outra rota/método/host aborta, vira violação e falha.
+  const violacoes=await guard.installGuard(ctx);
   const p=await ctx.newPage(),t=Date.now(),errors=[];
+  // Trava 2: métrica por evento, da navegação até capa visível + botão de
+  // compra acionável (orçamento total de 9 s, o mesmo da home pronta).
+  const metricas=Object.keys(expected).map(id=>{
+   const card=p.locator('article[data-event-id="'+id+'"]');
+   const m=guard.waitCoverAndActionable({cover:card.locator('.catalog-photo img'),
+    button:card.locator('a[href^="/checkout"]').first(),startedAt:t,budgetMs:9000,label:'agenda live '+id});
+   m.catch(()=>{}); // erro real é relançado no await abaixo
+   return [id,m];
+  });
   let catalogResponse=null,docMs=null,readyMs=null;
   p.on('pageerror',e=>errors.push(String(e.message).slice(0,200)));
   p.on('response',res=>{
@@ -205,6 +174,8 @@ async function live(browser){
     const of=manifesto[id];assert.ok(of);
     const oficial=fs.readFileSync(path.join(ROOT,of.mobile.slice(1)));
     assert.equal(oficial.length,of.bytes);
+    // ctx.request não passa pelo route guard: conferir a trava antes.
+    guard.assertAllowed('GET',new URL(lot.capa_url,origin).href);
     const res=await ctx.request.get(new URL(lot.capa_url,origin).href);
     assert.equal(res.status(),200);
     assert.match(res.headers()['content-type']||'',/^image\/jpeg(?:;|$)/i);
@@ -218,6 +189,18 @@ async function live(browser){
     assert.ok(preco.replace(/\s/g,'').includes((ref.centavos/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}).replace(/\s/g,'')),'Preço exibido incorreto: '+preco);
     console.log('Capa e preço oficiais: '+JSON.stringify({id,preco:ref.centavos,geom}));
    }
+   // A métrica oficial fecha aqui: capa visível + botão acionável, por
+   // evento e no geral (máximo). Documento/catálogo prontos não bastam.
+   const capaBotaoPorEvento={};
+   for(const [id,m] of metricas)capaBotaoPorEvento[id]=await m;
+   const capaBotaoMs=Math.max(...Object.values(capaBotaoPorEvento));
+   assert.ok(capaBotaoMs<=9000,'Capa visível + botão acionável fora de 9 s: '+capaBotaoMs);
+   for(const id of Object.keys(expected)){
+    const card=p.locator('article[data-event-id="'+id+'"]');
+    await guard.assertHitTest(card.locator('a[href^="/checkout"]').first(),'agenda live '+id);
+   }
+   guard.assertNoViolations(violacoes,'agenda live');
+   console.log('Agenda mobile capa visível + botão acionável: '+JSON.stringify({capaBotaoMs,capaBotaoPorEvento,documentoMs:docMs,prontaMs:readyMs}));
    if(process.env.CT_EVIDENCIA)await p.screenshot({path:process.env.CT_EVIDENCIA});
   }catch(e){
    const grid=p.locator('#events-grid'),status=p.locator('#catalog-status-message');
@@ -230,7 +213,7 @@ async function live(browser){
 (async()=>{
  const b=await chromium.launch({headless:true,executablePath:process.env.CT_CHROMIUM||undefined,args:['--no-sandbox']});
  try{
-  if(process.argv.includes('--legacy-live'))await legacyLive(b);
+  if(process.argv.includes('--legacy-live'))throw new Error('--legacy-live desativado: POST ao Apps Script está fora da lista pública somente leitura (trava 1, PR #392).');
   else if(process.argv.includes('--live')){
    const failures=[];
    for(let i=1;i<=3;i++)try{console.log('Primeira visita anônima '+i+'/3');await live(b);}catch(e){console.error(e);failures.push(e.message);}
