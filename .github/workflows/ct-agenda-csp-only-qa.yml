@@ -1,0 +1,51 @@
+name: CT - Agenda e cotação mobile somente leitura
+on:
+  push:
+    branches: ['qa/agenda-csp-20261222-0711']
+    paths: ['tests/ct-agenda-malokas.cjs', 'tests/ct-qa-agenda-visibility.cjs', 'tests/ct-qa-agenda-scroll-fixture.cjs', 'tests/ct-checkout-novo-cotacao-readonly.cjs', 'tests/ct-qa-readonly-guard.cjs', 'tests/ct-qa-readonly-guard.test.cjs', 'tests/ct-capa-4x5.cjs', 'tests/ct-qa-public-readonly.test.cjs', 'tests/ct-qa-cover-contract.cjs', 'tests/ct-qa-cover-contract.test.cjs', 'tests/ct-qa-cover-browser-fixture.cjs', '.github/workflows/ct-agenda-csp-only-qa.yml']
+  workflow_dispatch:
+    inputs:
+      run_live:
+        description: 'Prova pública somente leitura autorizada expressamente'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  mobile-readonly:
+    if: github.repository == 'tudoparasuafestape-dot/carioca-ticket-site' && github.ref == 'refs/heads/qa/agenda-csp-20261222-0711'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Guard and full-readiness contracts (sem rede)
+        run: node --test tests/ct-qa-readonly-guard.test.cjs tests/ct-qa-public-readonly.test.cjs tests/ct-qa-cover-contract.test.cjs
+      - name: Prepare fixed-version Playwright
+        id: setup
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ct-agenda" --no-audit --no-fund --ignore-scripts playwright@1.51.1
+          "$RUNNER_TEMP/ct-agenda/node_modules/.bin/playwright" install chromium --with-deps
+      - name: Fixtures with CSP
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/ct-agenda/node_modules"
+          node tests/ct-agenda-malokas.cjs
+          node tests/ct-qa-cover-browser-fixture.cjs
+          node tests/ct-qa-agenda-scroll-fixture.cjs
+      - name: Live cover geometry
+        if: github.event_name == 'workflow_dispatch' && inputs.run_live == true
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/ct-agenda/node_modules"
+          node tests/ct-capa-4x5.cjs --live
+      - name: Live anonymous mobile agenda (5/5, 8s, cover + actionable link)
+        if: github.event_name == 'workflow_dispatch' && inputs.run_live == true
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/ct-agenda/node_modules"
+          node tests/ct-agenda-malokas.cjs --live
+      - name: Live anonymous checkout final quote (no purchase)
+        if: github.event_name == 'workflow_dispatch' && inputs.run_live == true
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/ct-agenda/node_modules"
+          node tests/ct-checkout-novo-cotacao-readonly.cjs
