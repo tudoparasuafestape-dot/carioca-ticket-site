@@ -1,0 +1,52 @@
+name: CT QA LIVE unica 24-12 rolagem
+on:
+  push:
+    branches: ['qa/agenda-csp-20261222-0711']
+    paths: ['.github/workflows/ct-qa-live-once-20261224-145420.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ct-qa-live-once-20261224-145420
+  cancel-in-progress: false
+jobs:
+  one-shot:
+    if: github.repository == 'tudoparasuafestape-dot/carioca-ticket-site' && github.ref == 'refs/heads/qa/agenda-csp-20261222-0711' && github.event_name == 'push' && github.event.before == '19033dab03abad63c147773798b30c478398c7c5' && github.event.head_commit.message == 'CT QA LIVE UNICA 20261224-145420 19033dab' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: '19033dab03abad63c147773798b30c478398c7c5'
+          persist-credentials: false
+      - name: Verify exact revision and runner direct network
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '19033dab03abad63c147773798b30c478398c7c5'
+          test -z "$(git status --porcelain)"
+          for name in HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy; do
+            if [ -n "$(printenv "$name" || true)" ]; then
+              echo "Proxy configured ($name): stop before any live request"
+              exit 1
+            fi
+          done
+          echo "Exact QA SHA $(git rev-parse HEAD); no proxy variables configured"
+      - name: Guard contracts (offline)
+        id: guard
+        run: node --test tests/ct-qa-readonly-guard.test.cjs tests/ct-qa-public-readonly.test.cjs tests/ct-qa-cover-contract.test.cjs
+      - name: Prepare fixed Playwright browser
+        id: setup
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ct-qa-one-shot" --no-audit --no-fund --ignore-scripts playwright@1.51.1
+          "$RUNNER_TEMP/ct-qa-one-shot/node_modules/.bin/playwright" install chromium --with-deps --only-shell
+      - name: ONE round - five anonymous agenda visits, covers and actionable links
+        id: agenda
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/ct-qa-one-shot/node_modules"
+          timeout -k 5s 120s node tests/ct-agenda-malokas.cjs --live
+      - name: ONE round - eight checkout quotes, covers from received bytes
+        if: always() && steps.verify.outcome == 'success' && steps.guard.outcome == 'success' && steps.setup.outcome == 'success'
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/ct-qa-one-shot/node_modules"
+          timeout -k 5s 180s node tests/ct-checkout-novo-cotacao-readonly.cjs
