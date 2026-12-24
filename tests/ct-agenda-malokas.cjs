@@ -1,6 +1,7 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const guard=require('./ct-qa-readonly-guard.cjs');
 const {newAudit,handler,receivedAsset,assertSafe,deadline,proveReady}=guard;
+const {bringCoverIntoView,trialAgendaButton}=require('./ct-qa-agenda-visibility.cjs');
 const ROOT=path.join(__dirname,'..');
 const overlay=path.join(ROOT,'release/agenda-malokas-transporte/overlay');
 const origin='https://cariocaticket.com.br', eid='EVT-14022027-BLOCO-MALOKAS-ANO-5-6C9170AC';
@@ -150,29 +151,7 @@ async function live(browser){
     const card=p.locator('article[data-event-id="'+id+'"]');
     progress[id]={stage:'localizar imagem',last:null};
     const img=card.locator('.catalog-photo img');
-    await img.waitFor({state:'visible',timeout:budget.remaining('imagem '+id)});
-    progress[id].stage='rolar até capa';
-    await img.scrollIntoViewIfNeeded({timeout:budget.remaining('rolagem '+id)});
-    let geom;
-    progress[id].stage='decodificar e verificar visibilidade';
-    do{
-     geom=await img.evaluate(i=>{
-      const a=i.getBoundingClientRect(),b=i.parentElement.getBoundingClientRect(),s=getComputedStyle(i);
-      const vx=Math.max(0,Math.min(a.right,innerWidth)-Math.max(a.left,0)),vy=Math.max(0,Math.min(a.bottom,innerHeight)-Math.max(a.top,0));
-      const x=Math.min(innerWidth-1,Math.max(0,a.left+a.width/2)),y=Math.min(innerHeight-1,Math.max(0,a.top+a.height/2));
-      const top=document.elementFromPoint(x,y);
-      const intersection=(vx*vy)/Math.max(1,a.width*a.height);
-      const photo=i.closest('.catalog-photo');
-      // A hit on the image's own wrapper is legitimate when the image has
-      // pointer-events:none; an unrelated overlay (even a sibling) is not. The trial remains mandatory.
-      const hit=Boolean(top&&(top===i||(photo&&photo.contains(top)&&top.contains(i))));
-      return {w:b.width,h:b.height,iw:a.width,ih:a.height,nw:i.naturalWidth,nh:i.naturalHeight,fit:s.objectFit,
-       complete:i.complete,intersection:Math.round(intersection*100),hitInsidePhoto:hit,
-       ready:i.complete&&i.naturalWidth>0&&s.visibility==='visible'&&Number(s.opacity)>0&&intersection>=.9&&hit};
-     },undefined,{timeout:budget.remaining('capa visível '+id)});
-     progress[id].last=geom;
-     if(!geom.ready)await new Promise(r=>setTimeout(r,Math.min(40,budget.remaining('capa visível '+id))));
-    }while(!geom.ready);
+    const geom=await bringCoverIntoView(img,budget,progress[id],id);
     const coverMs=budget.elapsed();
     assert.equal(await card.locator('.catalog-image-fallback').count(),0);
     const src=new URL(await img.evaluate(i=>i.currentSrc||i.src,undefined,{timeout:budget.remaining('src '+id)}),origin);
@@ -188,9 +167,7 @@ async function live(browser){
     const button=card.locator('a[href="'+link+'"]');
     assert.equal(await button.count(),1,'Link do lote incorreto');
     // Trial realiza as checagens de ação/overlay do Playwright, sem disparar clique ou navegar.
-    progress[id].stage='trial de toque no link';
-    await button.click({trial:true,timeout:budget.remaining('botão acionável '+id)});
-    const buttonMs=budget.elapsed();
+    const buttonMs=await trialAgendaButton(button,budget,progress[id],id);
     const preco=await card.locator('.catalog-price').innerText({timeout:budget.remaining('preço '+id)});
     assert.ok(preco.replace(/\s/g,'').includes((ref.centavos/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}).replace(/\s/g,'')),'Preço exibido incorreto: '+preco);
     progress[id].stage='utilizável';
