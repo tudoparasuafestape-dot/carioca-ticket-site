@@ -53,6 +53,11 @@ function decision(mode, method, raw) {
   const queryOk=(mode==='checkout'||mode==='all')&&exactQuery(u,'lot',LOTS,true);
   return {allowed:queryOk,reason:queryOk?'extras-publicos-get':'extras-fora-do-contrato',path,queryKeys:diagnosticQuery(u)};
  }
+ if(path==='/fotos/api/publico/home'){
+  // Teaser público: leitura confirmada pelo proprietário, sem parâmetros.
+  const ok=(mode==='agenda'||mode==='all')&&!u.search&&!u.hash;
+  return {allowed:ok,reason:ok?'fotos-home-get':'fotos-home-fora-do-contrato',path,queryKeys:diagnosticQuery(u)};
+ }
  if(AUX.has(path)){
   let queryOk=!u.search;
   if(path==='/pwa-register.js')queryOk=[...u.searchParams].every(([k,v])=>k==='v'&&/^[a-zA-Z0-9._-]+$/.test(v));
@@ -94,7 +99,7 @@ function handler(mode, audit) {
     audit.blockedRedirects.push(method+' '+d.path);
     return route.abort();
    }
-   if(['/anuncios/home','/extras'].includes(d.path)&&response.status()!==204&&
+   if(['/anuncios/home','/extras','/fotos/api/publico/home'].includes(d.path)&&response.status()!==204&&
       !/^application\/json(?:;|$)/i.test(response.headers()['content-type']||'')){
     audit.errors.push('GET '+d.path+': contrato de resposta JSON não confirmado');
     return route.abort();
