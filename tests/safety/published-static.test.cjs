@@ -7,8 +7,7 @@ function fixtureBody(check) {
   if (check.kind === 'config') {
     return JSON.stringify({
       sales: true,
-      modo: 'producao',
-      producao_pronta: true,
+      asaas_environment: 'production',
     });
   }
   if (check.kind === 'quote') {
@@ -27,6 +26,7 @@ function fixtureBody(check) {
 
 (async () => {
   let mode = 'ok';
+  let configOverride;
   let reachedWrite = 0;
   const calls = [];
   const readsByPath = new Map();
@@ -51,12 +51,8 @@ function fixtureBody(check) {
     const reads = (readsByPath.get(req.url) || 0) + 1;
     readsByPath.set(req.url, reads);
     let body = fixtureBody(check);
-    if (mode === 'sales-closed' && check.kind === 'config') {
-      body = JSON.stringify({
-        sales: false,
-        modo: 'producao',
-        producao_pronta: true,
-      });
+    if (mode === 'config-override' && check.kind === 'config') {
+      body = JSON.stringify(configOverride);
     }
     if (mode === 'changing' && check.path === '/' && reads > 1) {
       body += ' revisao-mista';
@@ -77,12 +73,34 @@ function fixtureBody(check) {
     assert.equal(result.javascriptExecuted, false);
     assert.equal(result.redirectsFollowed, 0);
 
-    mode = 'sales-closed';
-    await assert.rejects(runSmoke(base), error => {
-      assert.equal(error.report.success, false);
-      assert.equal(error.report.failure.path, '/config');
-      return /sales open/.test(error.message);
-    });
+    const production = { sales: true, asaas_environment: 'production' };
+    mode = 'config-override';
+    const configCheck = CHECKS.filter(check => check.kind === 'config');
+    const invalidConfigs = [
+      [{...production, sales: false}, /sales open/],
+      [{...production, sales: 'true'}, /sales open/],
+      [{asaas_environment: 'production'}, /sales open/],
+      [{sales: true}, /Asaas production/],
+      [{...production, asaas_environment: 'sandbox'}, /Asaas production/],
+      [{...production, asaas_environment: 'PRODUCTION'}, /Asaas production/],
+      [{...production, asaas_environment: null}, /Asaas production/],
+      [{sales: true, modo: 'producao', producao_pronta: true}, /Asaas production/],
+      [{...production, modo: 'homologacao'}, /legacy config must be production/],
+      [{...production, modo: null}, /legacy config must be production/],
+      [{...production, producao_pronta: false}, /production ready/],
+      [{...production, producao_pronta: 'true'}, /production ready/],
+    ];
+    for (const [config, expectedError] of invalidConfigs) {
+      configOverride = config;
+      await assert.rejects(runSmoke(base, undefined, configCheck), error => {
+        assert.equal(error.report.success, false);
+        assert.equal(error.report.failure.path, '/config');
+        return expectedError.test(error.message);
+      });
+    }
+    configOverride = {...production, modo: 'producao', producao_pronta: true};
+    assert.equal((await runSmoke(base, undefined, configCheck)).success, true);
+    console.log('PASS config: contrato atual, 12 negativas e compatibilidade sem divergência');
 
     mode = 'changing';
     readsByPath.clear();

@@ -123,9 +123,18 @@ function validateCheck(check, body) {
   if (check.kind === 'config') {
     const config = JSON.parse(text);
     assert.equal(config.sales, true, 'Published config must have sales open');
-    assert.equal(config.modo, 'producao', 'Published config must be production');
-    assert.equal(config.producao_pronta, true,
-      'Published config must report production ready');
+    // Contrato do Core de produção confirmado em 24/12: ambiente Asaas
+    // explícito e vendas abertas, sem dependência do campo legado modo.
+    assert.equal(config.asaas_environment, 'production',
+      'Published config must use Asaas production');
+    // Se o Core ainda enviar marcadores legados, jamais aceitar divergência.
+    if (Object.hasOwn(config, 'modo')) {
+      assert.equal(config.modo, 'producao', 'Published legacy config must be production');
+    }
+    if (Object.hasOwn(config, 'producao_pronta')) {
+      assert.equal(config.producao_pronta, true,
+        'Published legacy config must report production ready');
+    }
   }
   if (check.kind === 'quote') {
     const quote = JSON.parse(text);
