@@ -105,3 +105,42 @@ test('trava 2: ação tardia não fecha métrica mesmo se trial retornar', async
   const button=fakeButton(true); button.click=async opts=>{assert.equal(opts.trial,true);await new Promise(r=>setTimeout(r,40));};
   await assert.rejects(()=>guard.waitCoverAndActionable({cover:fakeCover(true),button,startedAt:Date.now(),budgetMs:20,label:'trial tardio'}),/não alcançados/);
 });
+
+test('teaser Home: somente GET exato, origem oficial e sem parâmetros', () => {
+  const url=guard.ORIGIN+'/fotos/api/publico/home';
+  for(const mode of ['agenda','all']) assert.equal(guard.decision(mode,'GET',url).allowed,true);
+  for(const [mode,method,target] of [
+    ['checkout','GET',url],['agenda','POST',url],['agenda','HEAD',url],
+    ['agenda','PUT',url],['agenda','DELETE',url],['agenda','GET',url+'?id=1'],
+    ['agenda','GET',url+'/'],['agenda','GET',url+'/extra'],['agenda','GET',url+'#x'],
+    ['agenda','GET',url.replace('https:','http:')],
+    ['agenda','GET',url.replace('cariocaticket.com.br','externo.example')],
+    ['agenda','GET',url.replace('https://','https://user@')],
+    ['agenda','GET',guard.ORIGIN+'/fotos/api/publico/admin'],
+  ]) assert.equal(guard.decision(mode,method,target).allowed,false,method+' '+target);
+});
+
+test('teaser Home: resposta JSON ou 204, sem retry, redirecionamento ou escrita', async () => {
+  const url=guard.ORIGIN+'/fotos/api/publico/home';
+  for(const [status,contentType,pass] of [[200,'application/json; charset=utf-8',true],[204,'',true],[200,'text/html',false],[302,'application/json',false]]){
+    const a=guard.newAudit();let fetched=0,fulfilled=0,aborted=0;
+    const response={status:()=>status,headers:()=>({'content-type':contentType})};
+    await guard.handler('agenda',a)({
+      request:()=>({method:()=> 'GET',url:()=>url,resourceType:()=> 'fetch'}),
+      fetch:async o=>{assert.equal(o.maxRedirects,0);assert.equal(o.maxRetries,0);fetched++;return response;},
+      fulfill:async o=>{assert.equal(o.response,response);fulfilled++;},
+      abort:async()=>{aborted++;}
+    });
+    assert.equal(fetched,1);assert.equal(a.writesForwarded,0);
+    assert.equal(fulfilled,pass?1:0);assert.equal(aborted,pass?0:1);
+    if(pass)guard.assertSafe(a);else assert.throws(()=>guard.assertSafe(a));
+  }
+  const audit=guard.newAudit();let fetched=0;let aborted=0;
+  await guard.handler('agenda',audit)({
+    request:()=>({method:()=> 'POST',url:()=>url}),
+    fetch:async()=>{fetched++;throw Error('não deve sair');},
+    abort:async()=>{aborted++;}
+  });
+  assert.equal(fetched,0);assert.equal(aborted,1);assert.equal(audit.writesForwarded,0);
+  assert.throws(()=>guard.assertSafe(audit),/Método não autorizado/);
+});
