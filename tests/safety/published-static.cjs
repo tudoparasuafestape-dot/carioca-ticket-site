@@ -21,6 +21,9 @@ const https = require('node:https');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 
 const CHECKS = Object.freeze([
   { path: '/', type: 'text/html', static: true,
@@ -41,8 +44,12 @@ const CHECKS = Object.freeze([
     markers: ['Carioca Ticket'] },
   { path: '/manifest.webmanifest', type: 'application/manifest+json', static: true,
     markers: ['Carioca Ticket'] },
-  { path: '/sw.js', type: 'text/javascript', static: true,
-    markers: ['Carioca Ticket'] },
+  // Contrato do worker, nao literal: v159 nao contem 'Carioca Ticket'.
+  // SHA desta revisao e evidencia, nao trava para releases futuros.
+  // Este monitor NAO certifica comportamento do SW (interceptacao/cache):
+  // regex aqui so cobre release e nao-HTML; comportamento so em HML com
+  // fixtures reais isoladas, nunca garantia semantica sobre o JS publicado.
+  { path: '/sw.js', type: 'text/javascript', static: true, kind: 'sw' },
   { path: '/config', type: 'application/json', kind: 'config' },
   { path: '/quote?lot=BSW-ABADA&qtd=1', type: 'application/json',
     kind: 'quote', lot: 'BSW-ABADA' },
@@ -110,6 +117,23 @@ function revisionFromResults(results) {
   return sha256(Buffer.from(canonical, 'utf8'));
 }
 
+
+// Sintaxe sem executar: parser do Node em processo filho isolado (env vazio,
+// sem objetos do host, timeout). --check so compila, nunca executa.
+function assertSyntaxIsolated(src) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'published-sw-syntax-'));
+  try {
+    const file = path.join(dir, 'sw.js');
+    fs.writeFileSync(file, src);
+    const child = spawnSync(process.execPath, ['--check', file], {
+      env: {}, cwd: dir, timeout: 5000, maxBuffer: 64 * 1024, encoding: 'utf8',
+    });
+    assert.equal(child.status, 0, 'Published sw.js syntax invalid');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function validateCheck(check, body) {
   const text = body.toString('utf8');
   for (const marker of FORBIDDEN_MARKERS) {
@@ -119,6 +143,13 @@ function validateCheck(check, body) {
   for (const marker of check.markers || []) {
     assert(text.includes(marker),
       'Published marker missing (' + marker + '): ' + check.path);
+  }
+  if (check.kind === 'sw') {
+    assert(!/^\s*<!doctype html|^\s*<html/i.test(text),
+      'Published sw.js must not be HTML');
+    assert(/ct-pwa-v\d+-[A-Za-z0-9-]+/.test(text),
+      'Published sw.js release marker missing');
+    assertSyntaxIsolated(text); // sintaxe valida; nunca executa
   }
   if (check.kind === 'config') {
     const config = JSON.parse(text);
@@ -167,10 +198,9 @@ async function runSmoke(base, _legacyRootIgnored, checks = CHECKS) {
     revision: null,
     results,
   };
-  let currentRoute;
-  try {
-    for (const check of checks) {
-      currentRoute = check.path;
+  const failures = [];
+  for (const check of checks) {
+    try {
       const first = await readStatic(base, check.path);
       assert.equal(first.contentType, check.type,
         'Published content type mismatch: ' + check.path);
@@ -196,15 +226,29 @@ async function runSmoke(base, _legacyRootIgnored, checks = CHECKS) {
         result.reads = 1;
       }
       results.push(result);
+    } catch (error) {
+      // Independencia: falha de uma rota (ex. /sw.js) nao impede
+      // /config e cotacoes; nenhuma falha vira verde.
+      failures.push({ path: check.path, message: error.message });
     }
-    report.revision = revisionFromResults(results);
-    report.success = true;
-    return report;
-  } catch (error) {
-    report.failure = { path: currentRoute, message: error.message };
+  }
+  // Fail-closed (P0 Vega): revisao so existe se TODAS as rotas passarem e
+  // todas as estaticas esperadas tiverem duas leituras identicas. Em qualquer
+  // falha (ex.: /sw.js 404 literal ou HTML 200 com SHA divergente) a revisao
+  // e null — nunca publicar hash parcial das rotas que sobraram.
+  const expectedStatic = checks.filter(check => check.static).length;
+  const okStatic = results.filter(result => result.static).length;
+  report.revision = (!failures.length && expectedStatic > 0 &&
+    okStatic === expectedStatic) ? revisionFromResults(results) : null;
+  if (failures.length) {
+    report.failure = failures[0];
+    report.failures = failures;
+    const error = new Error(failures.map(f => f.path + ': ' + f.message).join('; '));
     error.report = report;
     throw error;
   }
+  report.success = true;
+  return report;
 }
 
 function saveReport(report) {
