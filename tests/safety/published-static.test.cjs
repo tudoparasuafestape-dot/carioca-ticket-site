@@ -10,6 +10,9 @@ function fixtureBody(check) {
       asaas_environment: 'production',
     });
   }
+  if (check.kind === 'sw') {
+    return 'const r="ct-pwa-v159-fixture";self.addEventListener("fetch",e=>{});';
+  }
   if (check.kind === 'quote') {
     return JSON.stringify({
       lot: check.lot,
@@ -42,6 +45,11 @@ function fixtureBody(check) {
       res.end();
       return;
     }
+    if (mode === 'sw-404' && req.url === '/sw.js') {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('not found');
+      return;
+    }
     const check = CHECKS.find(item => item.path === req.url);
     if (!check) {
       res.writeHead(404);
@@ -57,6 +65,23 @@ function fixtureBody(check) {
     if (mode === 'changing' && check.path === '/' && reads > 1) {
       body += ' revisao-mista';
     }
+    if (mode === 'sw-html-changing' && check.kind === 'sw') {
+      body = '<!doctype html><title>erro ' + reads + '</title>';
+    }
+    if (mode === 'sw-changing-js' && check.kind === 'sw' && reads > 1) {
+      body += '// revisao-mista';
+    }
+    if (mode === 'sw-no-release' && check.kind === 'sw') {
+      body = 'self.addEventListener("fetch",e=>{});';
+    }
+    if (mode === 'sw-bad-syntax' && check.kind === 'sw') {
+      body = 'const r="ct-pwa-v159-fixture";function broken( {';
+    }
+    if (mode === 'sw-wrong-mime' && check.kind === 'sw') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(body);
+      return;
+    }
     res.writeHead(200, { 'Content-Type': check.type + '; charset=utf-8' });
     res.end(body);
   });
@@ -69,6 +94,9 @@ function fixtureBody(check) {
     assert.match(result.revision, /^[a-f0-9]{64}$/);
     assert.equal(result.results.length, ROUTES.length);
     assert(calls.every(call => call.method === 'GET' && ROUTES.includes(call.path)));
+    // Sem leitor duplicado: 13 rotas, 10 estaticas x2 + 3 = 23 GETs no total.
+    assert.equal(ROUTES.length, 13);
+    assert.equal(calls.length, 23);
     assert.equal(result.rpcCalls, 0);
     assert.equal(result.javascriptExecuted, false);
     assert.equal(result.redirectsFollowed, 0);
@@ -106,15 +134,39 @@ function fixtureBody(check) {
     readsByPath.clear();
     await assert.rejects(runSmoke(base), error => {
       assert.equal(error.report.failure.path, '/');
+      assert.equal(error.report.revision, null); // fail-closed: sem revisao parcial
       return /revision changed/.test(error.message);
     });
+
+    // P0 Vega: /sw.js 404 literal, HTML 200 (SHA divergente entre leituras) e
+    // JS com SHA divergente fecham sem revisao; /config e cotacoes independentes
+    // continuam tentadas e presentes, sem mascarar a falha do SW.
+    for (const swMode of ['sw-404', 'sw-html-changing', 'sw-changing-js',
+      'sw-no-release', 'sw-bad-syntax', 'sw-wrong-mime']) {
+      mode = swMode;
+      readsByPath.clear();
+      await assert.rejects(runSmoke(base), error => {
+        assert.equal(error.report.success, false, swMode);
+        assert.equal(error.report.revision, null, swMode + ' nao publica revisao');
+        assert(error.report.failures.some(f => f.path === '/sw.js'), swMode);
+        const paths = error.report.results.map(r => r.path);
+        assert(!paths.includes('/sw.js'), swMode);
+        assert(paths.includes('/config'), swMode + ' config independente');
+        assert(paths.includes('/quote?lot=BSW-ABADA&qtd=1'), swMode);
+        assert(paths.includes('/quote?lot=MAL-CAMISA&qtd=1'), swMode);
+        return true;
+      });
+    }
+    console.log('PASS sw fail-closed: 404/HTML/SHA divergente/sem release/sintaxe/MIME sem revisao');
+
 
     mode = 'redirect';
     await assert.rejects(readStatic(base, '/'), /302/);
     await assert.rejects(runSmoke(base), error => {
       assert.equal(error.report.success, false);
       assert.equal(error.report.failure.path, '/');
-      assert.deepEqual(error.report.results, []);
+      assert.equal(error.report.failures.length, ROUTES.length); // todas tentadas, nenhuma mascarada
+      assert.equal(error.report.revision, null);
       return /302/.test(error.message);
     });
     assert.equal(reachedWrite, 0, 'Redirect target must never be requested');
